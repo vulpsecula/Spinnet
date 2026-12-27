@@ -11,10 +11,19 @@ final class PinnedWindowsTests: XCTestCase {
 
     private final class Picture: PinnedWindowPicture {
         var onStop: (() -> Void)?
+        let windowID: CGWindowID
         var shownAt: CGRect?
+        var takesClicks = false
+        var below: CGWindowID?
+        var onRaise: () -> Void = {}
         var click: (() -> Void)?
         var isStopped = false
-        func show(at frame: CGRect, onClick: @escaping () -> Void) { shownAt = frame; click = onClick }
+        init(windowID: CGWindowID) { self.windowID = windowID }
+        func show(at frame: CGRect, takesClicks: Bool, onClick: @escaping () -> Void) {
+            shownAt = frame; self.takesClicks = takesClicks; click = onClick
+        }
+        func raise() { below = nil; onRaise() }
+        func place(below windowID: CGWindowID) { below = windowID }
         func hide() { shownAt = nil }
         func stop() { shownAt = nil; isStopped = true }
     }
@@ -26,14 +35,20 @@ final class PinnedWindowsTests: XCTestCase {
     private var pictures: [CGWindowID: Picture] = [:]
     private var messages: [String] = []
     private var broughtToFront: XCTestExpectation?
+    private var now: TimeInterval = 100
+    private var raised: [CGWindowID] = []
+    private var focusChanged: (() -> Void)?
 
     private lazy var pinned = PinnedWindows(
         native: .init(windows: { [unowned self] in windows }, exists: { [unowned self] in existing.contains($0) },
                       frontmost: { [unowned self] in frontmost },
                       anotherWindowHasFocus: { [unowned self] _ in anotherWindowHasFocus },
                       bringToFront: { [unowned self] _ in broughtToFront?.fulfill() },
+                      watchFocus: { [unowned self] _, changed in focusChanged = changed; return nil },
+                      now: { [unowned self] in now },
                       makePicture: { [unowned self] target in
-                          let picture = Picture()
+                          let picture = Picture(windowID: 1000 + target.windowID)
+                          picture.onRaise = { [unowned self] in raised.append(target.windowID) }
                           pictures[target.windowID] = picture
                           return picture
                       }),
@@ -59,27 +74,75 @@ final class PinnedWindowsTests: XCTestCase {
         return try XCTUnwrap(pictures[id])
     }
 
-    func testThePictureShowsOnlyWhileAnotherAppCouldCoverTheWindow() throws {
-        windows = [window(1, of: Self.app), window(2, of: Self.otherApp)]
+    func testThePictureIsUpBeforeAnotherAppsWindowCanCoverTheWindow() throws {
+        let elsewhere = CGRect(x: 900, y: 100, width: 200, height: 200)
+        windows = [window(1, of: Self.app), window(2, of: Self.otherApp, at: elsewhere)]
         let picture = try pin()
-        XCTAssertNil(picture.shownAt, "The window itself is in front")
+        XCTAssertNil(picture.shownAt, "The window itself is in use")
 
         frontmost = Self.otherApp
         pinned.refresh()
-        XCTAssertEqual(picture.shownAt, Self.frame, "Ready before the other window comes forward")
+        XCTAssertEqual(picture.shownAt, Self.frame, "Ready before a window is dragged or opened over it")
+        XCTAssertFalse(picture.takesClicks, "The uncovered window itself stays usable")
 
         let moved = Self.frame.offsetBy(dx: 50, dy: 0)
         windows = [window(2, of: Self.otherApp), window(1, of: Self.app, at: moved)]
         pinned.refresh()
         XCTAssertEqual(picture.shownAt, moved)
+        XCTAssertTrue(picture.takesClicks)
 
-        windows = [window(2, of: Self.otherApp, at: CGRect(x: 900, y: 100, width: 200, height: 200)), window(1, of: Self.app)]
+        frontmost = Self.app
         pinned.refresh()
-        XCTAssertNil(picture.shownAt, "Side by side, the window itself stays usable")
+        XCTAssertNotNil(picture.shownAt, "Its App is in front, but the window is not up yet")
+        windows.reverse()
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt)
 
+        frontmost = Self.otherApp
         windows = [window(3, of: Self.otherApp, layer: 25), window(1, of: Self.app)]
         pinned.refresh()
-        XCTAssertNil(picture.shownAt, "Menus and panels above ordinary windows cover it as they do any window")
+        XCTAssertFalse(picture.takesClicks, "Menus above ordinary windows do not cover it")
+    }
+
+    func testAClickOnAWindowBehindShowsThePictureAtOnce() throws {
+        let behind = Self.frame.offsetBy(dx: 200, dy: 0)
+        windows = [window(1, of: Self.app), window(2, of: Self.app, at: behind)]
+        let picture = try pin()
+        pinned.mouseDown(at: CGPoint(x: 150, y: 150))
+        XCTAssertNil(picture.shownAt, "A click on the window itself changes nothing")
+
+        pinned.mouseDown(at: CGPoint(x: 650, y: 150))
+        XCTAssertEqual(picture.shownAt, Self.frame)
+
+        now += 1
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt, "The click raised nothing")
+    }
+
+    func testPinnedWindowsKeepTheirOrderAndNeverCoverTheOneInUse() throws {
+        frontmost = 503
+        windows = [window(1, of: Self.app), window(2, of: Self.otherApp)]
+        let first = try pin(1), second = try pin(2)
+        raised = []
+        windows = [window(9, of: 503), window(2, of: Self.otherApp), window(1, of: Self.app)]
+        pinned.refresh()
+        XCTAssertEqual(raised, [1, 2], "The window used last ends up in front")
+        pinned.refresh()
+        XCTAssertEqual(raised, [1, 2], "An unchanged order is left alone")
+
+        frontmost = Self.app
+        windows = [window(1, of: Self.app), window(9, of: 503), window(2, of: Self.otherApp)]
+        pinned.refresh()
+        XCTAssertNil(first.shownAt)
+        XCTAssertNotNil(second.shownAt)
+        XCTAssertEqual(second.below, 1)
+
+        frontmost = 503
+        windows = [window(9, of: 503), window(1, of: Self.app), window(1002, of: 1), window(2, of: Self.otherApp)]
+        raised = []
+        pinned.refresh()
+        XCTAssertEqual(raised, [2, 1])
+        XCTAssertNil(second.below)
     }
 
     func testInItsOwnAppThePictureShowsForAnotherWindowButNotForASheet() throws {
@@ -89,7 +152,7 @@ final class PinnedWindowsTests: XCTestCase {
         XCTAssertNil(picture.shownAt, "A sheet or pop-up of the window must stay usable")
 
         anotherWindowHasFocus = true
-        pinned.refresh()
+        focusChanged?()
         settle()
         XCTAssertEqual(picture.shownAt, Self.frame)
     }

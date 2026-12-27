@@ -289,12 +289,16 @@ focused window. Scope the Capability to the Commands that pin, so that the
 Plugin's other Commands work without Screen Recording.
 
 macOS does not let one App raise another App's window above the rest, so while
-another App is in front and any window overlaps the pinned one, the Host shows
-a live picture of it exactly where it is, above ordinary windows. Clicking the picture
-brings the window itself to the front, where it is used as usual; the click
-goes no further. While the window's own App is in front the picture shows only
-when another of its standard windows has focus. The picture is captured by the
-Host, never saved, and never reaches the Plugin.
+another App is in front the Host shows a live picture of the pinned window
+exactly where it is, above ordinary windows. While no window covers the pinned
+one, the mouse goes through the picture to the window itself; once one does,
+clicking the picture brings the window to the front, and the click goes no
+further. While the window's own App is in front the picture shows only when
+another of its standard windows has focus. The picture is captured by the Host,
+never saved, and never reaches the Plugin.
+
+Several windows can be pinned at once. They stay above every other window and
+keep their own order among themselves: the one used last is in front.
 
 A pin lasts until it is toggled again, the window closes, its App quits, the
 Plugin is removed, disabled, updated or loses its access, the user stops the

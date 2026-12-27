@@ -11,16 +11,25 @@ struct PinnedWindowTarget {
 protocol PinnedWindowPicture: AnyObject {
     /// Called on any thread when the capture ends without `stop()`.
     var onStop: (() -> Void)? { get set }
+    var windowID: CGWindowID { get }
     /// `frame` is in global points from the top-left of the primary display.
-    func show(at frame: CGRect, onClick: @escaping () -> Void)
+    /// Without `takesClicks` the mouse reaches the window under the picture.
+    /// `raise()` or `place(below:)` puts the picture on screen.
+    func show(at frame: CGRect, takesClicks: Bool, onClick: @escaping () -> Void)
+    /// Above every ordinary window, and above pictures raised earlier.
+    func raise()
+    /// Among ordinary windows, directly behind another App's window.
+    func place(below windowID: CGWindowID)
     func hide()
     func stop()
 }
 
 /// macOS lets no App change the level of another App's window, so a pinned
-/// window is a live picture in a floating panel of Spinnet's own, shown over
-/// the window whenever another window could cover it. The pins are read and
-/// changed only on the main thread.
+/// window is a live picture in a floating panel of Spinnet's own. macOS tells
+/// of a covering window only after drawing it, so the picture is up before one
+/// can come: all the time another App is in front, letting the mouse through
+/// while the window itself is uncovered. The pins are read and changed only on
+/// the main thread.
 final class PinnedWindows {
     struct Native {
         var windows: () -> [OnScreenWindow] = OnScreenWindow.current
@@ -29,6 +38,10 @@ final class PinnedWindows {
         /// Asks the window's App, which may be slow to answer. Never on main.
         var anotherWindowHasFocus: (PinnedWindowTarget) -> Bool
         var bringToFront: (PinnedWindowTarget) -> Void
+        /// Calls back on main when the App's focused window may have changed,
+        /// for as long as the answer is kept. Never on main.
+        var watchFocus: (PinnedWindowTarget, @escaping () -> Void) -> AnyObject? = { AppFocusObserver(of: $0, onChange: $1) }
+        var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
         /// Blocks until the capture has started. Never on main.
         var makePicture: (PinnedWindowTarget) throws -> PinnedWindowPicture = { try CapturedWindowPicture(of: $0) }
     }
@@ -39,6 +52,8 @@ final class PinnedWindows {
         let picture: PinnedWindowPicture
         var anotherWindowHasFocus = false
         var isAskingForFocus = false
+        var expectsCoverUntil: TimeInterval = 0
+        var focusObserver: AnyObject?
 
         init(target: PinnedWindowTarget, owner: PluginID, picture: PinnedWindowPicture) {
             self.target = target
@@ -49,13 +64,16 @@ final class PinnedWindows {
 
     static let limit = 8
     private static let refreshInterval: TimeInterval = 0.1
+    private static let expectedCoverLifetime: TimeInterval = 0.3
 
     private let native: Native
     private let report: (String) -> Void
     private let appMessaging = DispatchQueue(label: "com.vulpsecula.Spinnet.pinned-windows", qos: .userInteractive)
     private var pins: [Pin] = []
+    private var raised: [CGWindowID] = []
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
+    private var clickMonitor: Any?
 
     init(native: Native, report: @escaping (String) -> Void) {
         self.native = native
@@ -90,27 +108,83 @@ final class PinnedWindows {
 
     func refresh() {
         guard !pins.isEmpty else { return }
-        let windows = native.windows()
+        let pictures = Set(pins.map(\.picture.windowID))
+        let onScreen = native.windows()
+        let windows = onScreen.filter { !pictures.contains($0.id) }
         let frontmost = native.frontmost()
+        var shown: [(pin: Pin, frame: CGRect)] = []
+        var inFront: [OnScreenWindow] = []
         for pin in pins {
-            switch PinnedWindowVisibility(of: pin.target, among: windows, frontmost: frontmost) {
+            let expectsCover = native.now() < pin.expectsCoverUntil
+            let visibility = PinnedWindowVisibility(of: pin.target, among: windows, frontmost: frontmost)
+            if case .behindItsOwnApp = visibility { askForFocus(pin) } else { pin.anotherWindowHasFocus = false }
+            switch visibility {
             case .offScreen:
                 if native.exists(pin.target.windowID) { pin.picture.hide() } else { remove(pin) }
-            case .clear:
-                pin.anotherWindowHasFocus = false
-                pin.picture.hide()
-            case .behindItsOwnApp(let frame):
-                askForFocus(pin)
-                if pin.anotherWindowHasFocus { show(pin, at: frame) } else { pin.picture.hide() }
-            case .coverable(let frame):
-                pin.anotherWindowHasFocus = false
-                show(pin, at: frame)
+            case .inFront(let frame), .behindItsOwnApp(let frame):
+                if expectsCover || pin.anotherWindowHasFocus {
+                    show(pin, at: frame, takesClicks: pin.anotherWindowHasFocus)
+                    shown.append((pin, frame))
+                } else {
+                    pin.picture.hide()
+                    inFront += windows.filter { $0.id == pin.target.windowID }
+                }
+            case .uncovered(let frame):
+                show(pin, at: frame, takesClicks: false)
+                shown.append((pin, frame))
+            case .covered(let frame):
+                show(pin, at: frame, takesClicks: true)
+                shown.append((pin, frame))
             }
         }
+        arrange(shown, behind: inFront, among: windows, onScreen: onScreen)
     }
 
-    private func show(_ pin: Pin, at frame: CGRect) {
-        pin.picture.show(at: frame) { [appMessaging, native] in
+    /// Pictures keep the order of their windows. A pinned window in use is no
+    /// picture, so the pictures it overlaps go behind it instead of above.
+    private func arrange(_ shown: [(pin: Pin, frame: CGRect)], behind inFront: [OnScreenWindow],
+                         among windows: [OnScreenWindow], onScreen: [OnScreenWindow]) {
+        let ranks = Dictionary(windows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: min)
+        var floating: [Pin] = []
+        for (pin, frame) in shown.sorted(by: { ranks[$0.pin.target.windowID, default: 0] < ranks[$1.pin.target.windowID, default: 0] }) {
+            let rank = ranks[pin.target.windowID, default: 0]
+            let lowest = inFront.filter { $0.frame.intersects(frame) && ranks[$0.id, default: 0] < rank }
+                .max { ranks[$0.id, default: 0] < ranks[$1.id, default: 0] }
+            guard let lowest else { floating.append(pin); continue }
+            if !Self.isPlaced(pin.picture.windowID, below: lowest, among: onScreen, ignoring: pins.map(\.picture.windowID)) {
+                pin.picture.place(below: lowest.id)
+            }
+        }
+        let order = floating.map(\.target.windowID)
+        guard order != raised else { return }
+        raised = order
+        floating.reversed().forEach { $0.picture.raise() }
+    }
+
+    private static func isPlaced(_ picture: CGWindowID, below window: OnScreenWindow, among windows: [OnScreenWindow],
+                                 ignoring pictures: [CGWindowID]) -> Bool {
+        guard let upper = windows.firstIndex(where: { $0.id == window.id }),
+              let lower = windows.firstIndex(where: { $0.id == picture }), upper < lower else { return false }
+        return windows[(upper + 1)..<lower].allSatisfy { pictures.contains($0.id) }
+    }
+
+    /// A click raises the window it lands on, and macOS tells of that only
+    /// after drawing it, so the picture goes up on the click itself.
+    func mouseDown(at point: CGPoint) {
+        let pictures = Set(pins.map(\.picture.windowID))
+        let windows = native.windows().filter { !pictures.contains($0.id) }
+        guard let clicked = windows.firstIndex(where: { $0.frame.contains(point) }) else { return }
+        for pin in pins {
+            guard let index = windows.firstIndex(where: { $0.id == pin.target.windowID }), index < clicked,
+                  windows[clicked].layer == windows[index].layer,
+                  windows[clicked].frame.intersects(windows[index].frame) else { continue }
+            pin.expectsCoverUntil = native.now() + Self.expectedCoverLifetime
+        }
+        refresh()
+    }
+
+    private func show(_ pin: Pin, at frame: CGRect, takesClicks: Bool) {
+        pin.picture.show(at: frame, takesClicks: takesClicks) { [appMessaging, native] in
             appMessaging.async { native.bringToFront(pin.target) }
         }
     }
@@ -142,10 +216,16 @@ final class PinnedWindows {
         report(localized("Window pinned"))
         startWatching()
         refresh()
+        appMessaging.async { [native, weak self, weak pin] in
+            guard let target = pin?.target else { return }
+            let observer = native.watchFocus(target) { [weak self] in self?.refresh() }
+            DispatchQueue.main.async { pin?.focusObserver = observer }
+        }
     }
 
     private func remove(_ pin: Pin) {
         pins.removeAll { $0 === pin }
+        raised.removeAll { $0 == pin.target.windowID }
         pin.picture.stop()
         if pins.isEmpty { stopWatching() }
     }
@@ -154,8 +234,6 @@ final class PinnedWindows {
         pins.first { $0.target.windowID == windowID }
     }
 
-    /// Notifications cover the picture's most visible changes at once; the
-    /// timer covers windows that move, close or come forward within one App.
     private func startWatching() {
         guard timer == nil else { return }
         let timer = Timer(timeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in self?.refresh() }
@@ -166,6 +244,10 @@ final class PinnedWindows {
                 self?.refresh()
             }
         }
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let point = event.cgEvent?.location else { return }
+            self?.mouseDown(at: point)
+        }
     }
 
     private func stopWatching() {
@@ -173,6 +255,8 @@ final class PinnedWindows {
         timer = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         observers = []
+        clickMonitor.map(NSEvent.removeMonitor)
+        clickMonitor = nil
     }
 
     private func onMain<T>(_ work: () -> T) -> T {
@@ -218,22 +302,51 @@ struct OnScreenWindow: Equatable {
 
 enum PinnedWindowVisibility: Equatable {
     case offScreen
-    case clear
+    case inFront(CGRect)
     /// Its App is in front, with something of the App's own over the window.
     /// That may be a sheet or a pop-up of the window, which must stay usable.
     case behindItsOwnApp(CGRect)
-    case coverable(CGRect)
+    case uncovered(CGRect)
+    case covered(CGRect)
 
     init(of target: PinnedWindowTarget, among windows: [OnScreenWindow], frontmost: pid_t?) {
         guard let index = windows.firstIndex(where: { $0.id == target.windowID }) else { self = .offScreen; return }
         let window = windows[index]
-        func overlaps(_ other: OnScreenWindow) -> Bool {
-            other.id != window.id && other.layer == window.layer && other.frame.intersects(window.frame)
-        }
-        if frontmost == window.processIdentifier {
-            self = windows[..<index].contains(where: overlaps) ? .behindItsOwnApp(window.frame) : .clear
+        let covering = windows[..<index].filter { $0.layer == window.layer && $0.frame.intersects(window.frame) }
+        if covering.contains(where: { $0.processIdentifier != window.processIdentifier }) {
+            self = .covered(window.frame)
+        } else if frontmost == window.processIdentifier {
+            self = covering.isEmpty ? .inFront(window.frame) : .behindItsOwnApp(window.frame)
         } else {
-            self = windows.contains(where: overlaps) ? .coverable(window.frame) : .clear
+            self = covering.isEmpty ? .uncovered(window.frame) : .covered(window.frame)
         }
+    }
+}
+
+final class AppFocusObserver {
+    private let observer: AXObserver
+    private let onChange: () -> Void
+
+    init?(of target: PinnedWindowTarget, onChange: @escaping () -> Void) {
+        var created: AXObserver?
+        let callback: AXObserverCallback = { _, _, _, context in
+            guard let context else { return }
+            Unmanaged<AppFocusObserver>.fromOpaque(context).takeUnretainedValue().onChange()
+        }
+        guard AXObserverCreate(target.processIdentifier, callback, &created) == .success, let created else { return nil }
+        observer = created
+        self.onChange = onChange
+        let application = AXUIElementCreateApplication(target.processIdentifier)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        for notification in [kAXFocusedWindowChangedNotification, kAXWindowCreatedNotification, kAXApplicationDeactivatedNotification] {
+            AXObserverAddNotification(created, application, notification as CFString, context)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
+    }
+
+    /// The callback holds no reference, so it must not run during or after
+    /// this: the last reference goes on the main thread, where it runs.
+    deinit {
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 }

@@ -9,7 +9,7 @@ import SpinnetWindowing
 final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput, SCStreamDelegate {
     private static let startTimeout: TimeInterval = 3
     private static let shownRate: CMTimeScale = 60
-    private static let hiddenRate: CMTimeScale = 2
+    private static let hiddenRate: CMTimeScale = 10
 
     var onStop: (() -> Void)?
     private let panel: PinnedWindowPanel
@@ -38,9 +38,12 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         let _: Bool = try Self.wait { done in stream.startCapture { done($0 == nil ? true : nil) } }
     }
 
-    func show(at frame: CGRect, onClick: @escaping () -> Void) {
+    var windowID: CGWindowID { CGWindowID(max(0, panel.windowNumber)) }
+
+    func show(at frame: CGRect, takesClicks: Bool, onClick: @escaping () -> Void) {
         let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
         panel.onClick = onClick
+        if panel.requestedIgnoresMouseEvents == takesClicks { panel.ignoresMouseEvents = !takesClicks }
         panel.setFrame(NSRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height),
                        display: true)
         if !isShown || frame.size != size {
@@ -48,7 +51,16 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
             size = frame.size
             stream.updateConfiguration(configuration)
         }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func raise() {
+        panel.level = .floating
+        panel.orderFrontRegardless()
+    }
+
+    func place(below windowID: CGWindowID) {
+        panel.level = .normal
+        panel.order(.below, relativeTo: Int(windowID))
     }
 
     func hide() {
