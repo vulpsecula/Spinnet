@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
@@ -282,6 +283,17 @@ final class PinnedWindowsTests: XCTestCase {
     }
 
     /// Answers cross the pins' own queue and come back to main.
+    func testAWindowOffScreenStillExists() {
+        _ = NSApplication.shared
+        let panel = HostPanel(contentRect: NSRect(x: 0, y: 0, width: 20, height: 20), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let id = CGWindowID(panel.windowNumber)
+        XCTAssertFalse(OnScreenWindow.current().contains { $0.id == id })
+        XCTAssertTrue(OnScreenWindow.exists(id), "A minimised or hidden window stays pinned")
+        XCTAssertFalse(OnScreenWindow.exists(CGWindowID(Int32.max)))
+    }
+
     private func settle() {
         let settled = expectation(description: "answers delivered")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { settled.fulfill() }

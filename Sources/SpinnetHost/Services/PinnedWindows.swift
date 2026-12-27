@@ -305,9 +305,13 @@ struct OnScreenWindow: Equatable {
         }
     }
 
+    /// Counts a minimised or hidden window too, which
+    /// `CGWindowListCopyWindowInfo` leaves out when asked for one window.
     static func exists(_ id: CGWindowID) -> Bool {
-        let windows = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
-        return windows.contains { $0[kCGWindowNumber as String] as? CGWindowID == id }
+        var ids = [UnsafeRawPointer(bitPattern: UInt(id))]
+        guard let list = CFArrayCreate(nil, &ids, 1, nil),
+              let windows = CGWindowListCreateDescriptionFromArray(list) as? [Any] else { return false }
+        return !windows.isEmpty
     }
 
     /// While a window is captured, macOS lays its indicator over the window's

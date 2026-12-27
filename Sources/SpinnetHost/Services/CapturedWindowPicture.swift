@@ -121,6 +121,8 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.showsCursor = false
         if #available(macOS 14, *) { configuration.ignoreShadowsSingleWindow = true }
+        // A sheet or pop-up reaching past the window would shrink the picture.
+        if #available(macOS 14.2, *) { configuration.includeChildWindows = false }
         return configuration
     }
 
