@@ -320,7 +320,6 @@ struct HostSpring {
         velocity = 0
     }
 
-    /// Moves where the spring is and keeps its speed.
     mutating func shift(by distance: CGFloat) { value += distance }
 
     mutating func step(_ dt: CGFloat) {

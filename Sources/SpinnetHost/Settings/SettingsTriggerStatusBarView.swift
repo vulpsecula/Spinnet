@@ -183,8 +183,6 @@ final class SettingsTriggerStatusBarView: HostView {
         trigger.isEnabled = true
     }
 
-    // MARK: Turning on
-
     var isTurningOn: Bool { turnOnFrames != nil }
 
     private var moment: SettingsTurnOnMoment {
@@ -239,8 +237,6 @@ final class SettingsTriggerStatusBarView: HostView {
         }
     }
 
-    // MARK: Pointer
-
     /// Only the card that turns Spinnet on answers the pointer with its size.
     private func updatePointerLook() {
         guard let layer, !isTurningOn else { return }
@@ -268,8 +264,6 @@ final class SettingsTriggerStatusBarView: HostView {
     }
 }
 
-/// What the card shows only while it turns on: the accent that floods it, the
-/// rings around it and the dots leaving the mark.
 @MainActor
 private final class SettingsTurnOnEffects {
     let flood = HostView()

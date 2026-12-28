@@ -133,6 +133,40 @@ final class HostPointerFeedbackTests: XCTestCase {
         XCTAssertEqual(states(), [.rest, .rest])
     }
 
+    func testTheSliderTintsItsThumbUnderThePointerAndWhileItIsDragged() throws {
+        let slider = HostCapsuleSlider(value: 0, range: 0...1, step: 0.1) { _ in }
+        show(slider)
+        let feedback = try XCTUnwrap(slider.pointerFeedback)
+        let away = slider.convert(NSPoint(x: 100, y: 300), to: nil)
+        XCTAssertEqual(alpha(slider), 0)
+        XCTAssertFalse(feedback.isHidden)
+        slider.mouseEntered(with: try enterExit(.mouseEntered))
+        let hovered = alpha(slider)
+        XCTAssertGreaterThan(hovered, 0.03)
+        slider.mouseDown(with: try mouse(.leftMouseDown, at: slider.convert(NSPoint(x: 100, y: 10), to: nil)))
+        XCTAssertGreaterThan(alpha(slider), hovered)
+        slider.mouseDragged(with: try mouse(.leftMouseDragged, at: away))
+        XCTAssertEqual(feedback.state, .pressed, "The thumb still follows the pointer")
+        slider.mouseUp(with: try mouse(.leftMouseUp, at: away))
+        XCTAssertEqual(feedback.state, .rest)
+        slider.layoutSubtreeIfNeeded()
+        XCTAssertEqual(feedback.bounds.size, NSSize(width: 20, height: 20))
+        slider.mouseEntered(with: try enterExit(.mouseEntered))
+        slider.isEnabled = false
+        XCTAssertEqual(feedback.state, .rest)
+        XCTAssertTrue(slider.hitTest(slider.convert(NSPoint(x: 10, y: 10), to: slider.superview)) === slider)
+    }
+
+    func testTheSlidersTintShowsOnItsWhiteThumbInDark() throws {
+        let slider = HostCapsuleSlider(value: 0, range: 0...1, step: 0.1) { _ in }
+        window.appearance = NSAppearance(named: .darkAqua)
+        show(slider)
+        slider.mouseEntered(with: try enterExit(.mouseEntered))
+        let tint = try XCTUnwrap(slider.pointerFeedback?.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
+        XCTAssertEqual(tint.brightnessComponent, 0, accuracy: 0.01)
+        XCTAssertGreaterThan(tint.alphaComponent, 0.03)
+    }
+
     func testReduceMotionKeepsTheTint() throws {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
@@ -150,7 +184,8 @@ final class HostPointerFeedbackTests: XCTestCase {
             HostCapsuleButton(title: "Save", action: {}), HostCircleButton(icon: .plus, label: "Add", action: {}),
             PluginLibraryToolButton(icon: .plus, label: "Add"), PluginActionButton(title: "Run"),
             SettingsNavigationButton(page: .general, onSelect: {}), PanelPillButton(title: "Retry", prominent: false) {},
-            GlassStateSwitch(label: "Spinnet", offTitle: "Off", onTitle: "On", isOn: true) { _ in }
+            GlassStateSwitch(label: "Spinnet", offTitle: "Off", onTitle: "On", isOn: true) { _ in },
+            HostCapsuleSlider(value: 0, range: 0...1, step: 0.1) { _ in }
         ]
         for view in views {
             show(view)

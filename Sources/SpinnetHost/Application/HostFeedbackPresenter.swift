@@ -225,7 +225,7 @@ enum HostFailureWording {
              "A Plugin Storage value could not be read", // Not localized: failure-record reasons, matched
              "Plugin Storage could not be changed", // Not localized: failure-record reasons, matched
              "Plugin Storage could not be written": // Not localized: failure-record reasons, matched
-            return localized("Its Plugin's saved data could not be read or changed.")
+            return localized("Its Plugin Storage could not be read or changed.")
         case "The Plugin is no longer active", // Not localized: failure-record reasons, matched
              "The Plugin is no longer installed", // Not localized: failure-record reasons, matched
              "The Plugin or its Command is no longer available", // Not localized: failure-record reasons, matched
@@ -233,7 +233,7 @@ enum HostFailureWording {
              "Command is no longer registered": // Not localized: failure-record reasons, matched
             return localized("Its Plugin was removed or updated. Run the Action again.")
         case "Connect the External App in Plugin Settings before using this Command": // Not localized: failure-record reasons, matched
-            return localized("Connect the App in the Plugin's Settings first.")
+            return localized("Connect the External App in Plugin Settings first.")
         case "App Script sandbox could not be entered", // Not localized: failure-record reasons, matched
              "App Script runner returned an invalid answer", // Not localized: failure-record reasons, matched
              "App Script runner ended unexpectedly", // Not localized: failure-record reasons, matched

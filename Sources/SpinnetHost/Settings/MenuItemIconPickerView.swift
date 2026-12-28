@@ -84,7 +84,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
         foot.sidePadding = (Self.fieldInset, Self.fieldInset)
         if let problem {
             let line = PluginSheetRow([
-                (HostStatusDotView(color: .systemRed), .fixed(6)),
+                (HostStatusDotView(color: HostStyle.Status.failed), .fixed(6)),
                 (HostLabel(problem, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refused), .remaining),
             ], spacing: HostStyle.Settings.glyphGap)
             foot.replaceItems([buttons, line])

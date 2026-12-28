@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetTestSupport
 import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
@@ -589,6 +590,11 @@ final class PinnedWindowsTests: XCTestCase {
         }
     }
 
+    func testTheLimitMatchesThePublishedPage() {
+        XCTAssertPublished("no more than 8 windows can be pinned at once", in: "reference/host-services.md")
+        XCTAssertEqual(PinnedWindows.limit, 8)
+    }
+
     func testTheFocusedWindowIsTheFrontmostOfItsAppWithItsFrame() {
         let list = [window(5, of: Self.otherApp), window(6, of: Self.app, at: Self.frame.insetBy(dx: 40, dy: 40)),
                     window(7, of: Self.app), window(8, of: Self.app)]
@@ -596,7 +602,6 @@ final class PinnedWindowsTests: XCTestCase {
         XCTAssertNil(OnScreenWindow.frontmost(of: 503, at: Self.frame, among: list))
     }
 
-    /// Answers cross the pins' own queue and come back to main.
     func testAWindowOffScreenStillExists() {
         _ = NSApplication.shared
         let panel = HostPanel(contentRect: NSRect(x: 0, y: 0, width: 20, height: 20), styleMask: .borderless,
@@ -608,6 +613,7 @@ final class PinnedWindowsTests: XCTestCase {
         XCTAssertFalse(OnScreenWindow.exists(CGWindowID(Int32.max)))
     }
 
+    /// Answers cross the pins' own queue and come back to main.
     private func settle() {
         let settled = expectation(description: "answers delivered")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { settled.fulfill() }

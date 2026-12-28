@@ -8,7 +8,6 @@ final class PointerFeedbackGuardTests: XCTestCase {
         "PageCheckbox": system, "PluginViewSettingCheckBox": system, "AppearanceMotionSwitch": system, "SheetSwitch": system,
         "GeneralSettingsToggle": system, "TrackingSlider": system,
         "SettingsTriggerPanelButton": "SettingsTriggerStatusBarView installs its cell and feedback",
-        "HostCapsuleSlider": "its thumb grows and shrinks",
         "KeyboardShortcutCaptureView": "shows that it records", "MouseButtonCaptureView": "shows that it records",
         "ShortcutCaptureView": "shows that it records", "OpenMenuColumnView": "raises its key under the pointer",
         "OpenMenuPanelView": "keeps clicks from what lies behind it", "SettingsOpenMenuPanelLayer": "closes the panel for a click outside it",

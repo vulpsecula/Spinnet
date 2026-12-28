@@ -370,8 +370,8 @@ focus there, never after a click. Controls AppKit draws keep AppKit's looks.
 A collapsible group opens on `disclosure`.
 Turning Spinnet on from the sidebar foot is the one showy motion, about 1.3 s:
 the accent floods the card from the button, the mark swells in white without
-turning, two rings leave the card, and Open Menu opens from the mark with its
-dot and glyphs popping in one by one. Under Reduce Motion the card just changes. The stage's
+turning, two rings leave the card, and Open Menu opens from the mark in a burst
+of small dots, its status dot pulsing once and its glyphs popping in one by one. Under Reduce Motion the card just changes. The stage's
 wallpaper flows onward through a seamless 24 s loop, never swaying in place. Under Reduce Motion every spring
 becomes the `reduceMotion` cross-fade and the wallpaper holds still.
 
@@ -400,7 +400,7 @@ unit keeps both ("128 entries", "23 days left").
 | Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Undo and Redo on the stage, as a stage control; a button dims when it has nothing to do |
 | Switch | 52 × 24 | accent when on, `fill` when off |
 | Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset, segments 2 apart; 12 pt titles, at least 6 clear on each side, semibold Label when chosen, medium Secondary otherwise |
-| Slider with stops | 20 high, its scale 18 more | 4 high `fill` track, accent up to the 20 white thumb and never crossed by marks; under it a 2 pt Tertiary dot at each stop when they are not all named, then 11 pt Secondary names, the chosen one semibold accent; names stay within the track's ends. A scale of unnamed stops fades in only while the pointer is on the slider, in room it always keeps. The thumb follows the pointer and settles on the nearest stop when let go; a click or an arrow key glides it there. The value with its unit stands at the right of the title |
+| Slider with stops | 20 high, its scale 18 more | 4 high `fill` track, accent up to the 20 white thumb and never crossed by marks; under it a 2 pt Tertiary dot at each stop when they are not all named, then 11 pt Secondary names, the chosen one semibold accent; names stay within the track's ends. The thumb takes the hover tint with the pointer anywhere on the slider, the pressed one until it is let go, and keeps its size. A scale of unnamed stops fades in only while the pointer is on the slider, in room it always keeps. The thumb follows the pointer and settles on the nearest stop when let go; a click or an arrow key glides it there. The value with its unit stands at the right of the title |
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |

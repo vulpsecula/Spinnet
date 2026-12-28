@@ -1,7 +1,5 @@
 import AppKit
 
-/// The first row of a group card that carries one large icon for the group,
-/// so that the rows under it need none of their own.
 final class SettingsGroupHeaderView: PrivacyLayoutView {
     static let iconSide = HostStyle.Settings.Control.lg
     static let textIndent = HostStyle.Settings.Space.s4 + iconSide + HostStyle.Settings.Space.s3

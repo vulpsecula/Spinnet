@@ -87,7 +87,6 @@ final class PluginDataRow: SettingsControlRow {
     }
 }
 
-/// A Plugin's icon centred under the group's, so both names start together.
 private final class PluginDataIconView: HostView {
     let badge = PluginBadgeView(side: 32, glyphSize: 20, cornerRadius: HostStyle.Settings.Radius.iconWell)
 

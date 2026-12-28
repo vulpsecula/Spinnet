@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 

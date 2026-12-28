@@ -198,6 +198,21 @@ final class HostConfirmationViewTests: XCTestCase {
         XCTAssertEqual(outline.selectedRow, -1)
     }
 
+    func testChangingPageShowsTheFirstEntryClearOfTheFade() throws {
+        let overlay = HostConfirmationOverlayView(confirmation: try paged(actions: 250), requester: nil, respond: { _ in })
+        let window = mount(overlay, size: NSSize(width: 640, height: 520))
+        defer { window.close() }
+        let outline = try XCTUnwrap(views(NSOutlineView.self, in: overlay).first)
+        let list = try XCTUnwrap(outline.enclosingScrollView as? HostScrollView)
+        let last = outline.numberOfRows - 1
+        outline.scrollRowToVisible(last)
+        XCTAssertGreaterThan(list.documentVisibleRect.minY, outline.rect(ofRow: 1).maxY)
+        try button("Next", in: pager(at: last, in: outline)).performClick(nil)
+        XCTAssertTrue(try rowText(1, in: outline).contains("Target 101"))
+        let shown = list.documentVisibleRect
+        XCTAssertTrue(shown.minY <= 0 || shown.minY + list.fadeLength <= outline.rect(ofRow: 1).minY, "\(shown)")
+    }
+
     func testSelectableTextCanBeCopiedWithoutSelectingRows() throws {
         let overlay = HostConfirmationOverlayView(confirmation: try boardConfirmation(), requester: nil, respond: { _ in })
         let size = NSSize(width: 640, height: 520)

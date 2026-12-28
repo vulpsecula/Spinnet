@@ -184,7 +184,6 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
     }
 }
 
-/// Tells which frames of a window to draw, and when it has stopped changing.
 struct CapturedFrames {
     enum News { case unchanged, returning, new }
 

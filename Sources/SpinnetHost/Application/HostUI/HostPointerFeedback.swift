@@ -92,7 +92,6 @@ final class HostPointerFeedback: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerCurve = .continuous
-        isHidden = !tracksPointer
         // AppKit leaves a view without a mask out when a button changes its size.
         autoresizingMask = [.width, .height]
         setAccessibilityElement(false)
@@ -278,13 +277,14 @@ extension NSView {
     }
 
     /// Without `sibling` the tint lies below every subview, so a fill that is a
-    /// subview has to be named or it hides the tint.
+    /// subview has to be named or it hides the tint. Without `tracksPointer` the
+    /// control sets `hovered` itself, since the tint covers only a part of it.
     @discardableResult
     func answerPointer(_ style: HostFeedbackStyle, in surface: NSView? = nil, above sibling: NSView? = nil,
-                       moving: NSView? = nil) -> HostPointerFeedback {
+                       moving: NSView? = nil, tracksPointer: Bool = true) -> HostPointerFeedback {
         pointerFeedback?.removeFromSuperview()
         wantsLayer = true
-        let feedback = HostPointerFeedback(style, control: self, moving: moving ?? self, tracksPointer: true)
+        let feedback = HostPointerFeedback(style, control: self, moving: moving ?? self, tracksPointer: tracksPointer)
         objc_setAssociatedObject(self, &feedbackKey, feedback, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         if let surface = surface as? HostFeedbackSurface {
             surface.place(feedback)
@@ -299,6 +299,7 @@ extension NSView {
         let feedback = HostPointerFeedback(.init(tint: .none, shape: .rounded(0), motion: .still), control: self,
                                            moving: self, tracksPointer: false)
         objc_setAssociatedObject(self, &feedbackKey, feedback, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        feedback.isHidden = true
         addSubview(feedback)
         focusRingType = .none
     }

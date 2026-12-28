@@ -45,8 +45,9 @@ final class PinnedWindows {
         /// The window's frame as its App has it. Never on main.
         var frame: (PinnedWindowTarget) -> CGRect?
         /// Calls back on main when the App's focused window may have changed,
-        /// with `true` when the App has just made an ordinary window, for as
-        /// long as the answer is kept. Never on main.
+        /// or the pinned one moves, resizes, is minimised, comes back or
+        /// closes, with `true` when the App has just made an ordinary window.
+        /// It does so for as long as the answer is kept. Never on main.
         var watchFocus: (PinnedWindowTarget, @escaping (Bool) -> Void) -> AnyObject? = { AppFocusObserver(of: $0, onChange: $1) }
         /// Whether what covers the window at a frame is no window of the App's
         /// but a sheet or a pop-up. Never on main.
@@ -74,7 +75,7 @@ final class PinnedWindows {
         var isAskingForFocus = false
         var needsNewerFocus = false
         var expectsCoverUntil: TimeInterval = 0
-        /// Where the window was when the cover was first expected.
+        /// Where the window was when the cover was last expected.
         var expectedAt: CGRect?
         /// The size the window list and the window's App last agreed on.
         var fullSize: CGSize
@@ -371,7 +372,6 @@ final class PinnedWindows {
         startExpecting()
     }
 
-    /// Follows the windows closely while one is about to change, or moves.
     private func startExpecting() {
         guard expectingTimer == nil else { return }
         let timer = Timer(timeInterval: Self.expectedRefreshInterval, repeats: true) { [weak self] timer in
@@ -563,7 +563,6 @@ struct OnScreenWindow: Equatable {
             && frame.width <= 100 && frame.height <= 32
     }
 
-    /// Whether `point` is on this window, with nothing over it there.
     func isClicked(at point: CGPoint, among windows: [OnScreenWindow]) -> Bool {
         let clicked = Self.clicked(at: point, layer: layer, frame: frame, among: windows)
         return clicked.map { $0.id == id || $0.isSharingIndicator(on: self) } ?? false

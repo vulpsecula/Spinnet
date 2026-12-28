@@ -9,9 +9,7 @@ struct SettingsTurnOnMoment: Equatable {
 
     let time: TimeInterval
 
-    /// The accent spreading from the button over the card, 0 to 1.
     var flood: Double { easeOut(part(0.06, 0.4)) }
-    /// Open Menu opening from the mark, 0 to 1.
     var reveal: Double { easeOut(part(0.55, 0.92)) }
     var showsOpenMenu: Bool { time >= 0.42 }
 
@@ -25,7 +23,6 @@ struct SettingsTurnOnMoment: Equatable {
     }
 
     var markScale: Double { 1 + 0.3 * swell(0.1, 0.75) }
-    /// The mark's colour goes from off to white, then to on.
     var markWhite: Double { part(0.08, 0.2) }
     var markOn: Double { part(0.55, 0.7) }
 
@@ -33,7 +30,6 @@ struct SettingsTurnOnMoment: Equatable {
     var dotScale: Double { 1 + 0.6 * swell(0.74, 1) }
     var dotPulse: Double { part(0.78, 1.2) }
 
-    /// The two rings leaving the card, and the dots leaving the mark.
     var rings: [Double] { [part(0.28, 0.88), part(0.46, 1.06)] }
     var burst: Double { part(0.5, 0.95) }
 

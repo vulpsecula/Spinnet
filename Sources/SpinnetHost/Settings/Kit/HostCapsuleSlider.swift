@@ -17,22 +17,24 @@ final class HostCapsuleSlider: NSControl {
     private(set) var stops: [TimeInterval]
     private let step: TimeInterval
     var onChange: (TimeInterval) -> Void
-    /// The pointer is over the slider or drags its thumb.
     var onEngagedChange: ((Bool) -> Void)?
     private(set) var isEngaged = false {
-        didSet { if isEngaged != oldValue { onEngagedChange?(isEngaged) } }
+        didSet {
+            pointerFeedback?.hovered = isEngaged
+            if isEngaged != oldValue { onEngagedChange?(isEngaged) }
+        }
     }
 
     private static let thumbWidth = HostStyle.Settings.Control.xs
     private let track = SettingsCapsuleLayer()
     private let fill = SettingsCapsuleLayer()
     private let thumb = SettingsCapsuleLayer()
+    private let thumbFace = HostCapsuleSliderThumbFace()
     private var currentValue: TimeInterval
-    private var isDragging = false
+    private var isDragging = false { didSet { pointerFeedback?.pressed = isDragging } }
     /// Where along its travel the thumb belongs, 0 to 1: under the pointer
     /// during a drag, at the value otherwise.
     private var place: CGFloat = 0
-    /// How far the thumb still is from its place.
     private var glide = HostSpring(0, motion: .settle)
     private var frames: DisplayFrames?
     private var lastFrame: TimeInterval = 0
@@ -46,8 +48,11 @@ final class HostCapsuleSlider: NSControl {
         super.init(frame: .zero)
         place = fraction(of: currentValue)
         wantsLayer = true
-        showKeyboardFocusOnly()
         for part in [track, fill, thumb] { layer?.addSublayer(part) }
+        // The thumb is white in Dark too, where the tint would be white on white.
+        thumbFace.appearance = NSAppearance(named: .aqua)
+        addSubview(thumbFace)
+        answerPointer(.init(tint: .quiet, shape: .pill, motion: .still), in: thumbFace, tracksPointer: false)
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
         setAccessibilityChildren([])
@@ -60,6 +65,7 @@ final class HostCapsuleSlider: NSControl {
     override var isEnabled: Bool {
         didSet {
             if !isEnabled { endInput() }
+            pointerFeedback?.refresh()
             refreshColors()
         }
     }
@@ -84,6 +90,7 @@ final class HostCapsuleSlider: NSControl {
             thumb.resize(to: CGRect(x: center - Self.thumbWidth / 2, y: bounds.midY - Self.thumbWidth / 2,
                                     width: Self.thumbWidth, height: Self.thumbWidth))
         }
+        thumbFace.frame = thumb.frame
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -165,7 +172,6 @@ final class HostCapsuleSlider: NSControl {
 
     private var span: TimeInterval { range.upperBound - range.lowerBound }
     private var travel: CGFloat { max(0, bounds.width - Self.thumbWidth) }
-    /// Where the thumb's centre stands for a value.
     func center(of value: TimeInterval) -> CGFloat {
         bounds.minX + Self.thumbWidth / 2 + travel * fraction(of: value)
     }
@@ -184,7 +190,6 @@ final class HostCapsuleSlider: NSControl {
         needsLayout = true
     }
 
-    /// The thumb glides to its new place from where it shows, at the speed it has.
     private func move(to place: CGFloat) {
         guard window != nil else { return rest(at: place) }
         glide.shift(by: self.place - place)
@@ -260,4 +265,8 @@ final class HostCapsuleSlider: NSControl {
             }
         }
     }
+}
+
+private final class HostCapsuleSliderThumbFace: HostView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

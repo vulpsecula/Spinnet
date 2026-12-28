@@ -6,7 +6,6 @@ import SpinnetCore
 final class SettingsWindowController: NSWindowController {
     private(set) var model: SettingsWindowModel
     private let openURL: (URL) -> Bool
-    /// Nil until the window is first needed.
     private var settingsRoot: SettingsRootViewController?
     private var workspaceObservers: [NSObjectProtocol] = []
     private var windowButtons: InsetWindowButtons?

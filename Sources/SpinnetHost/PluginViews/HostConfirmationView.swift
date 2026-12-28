@@ -473,7 +473,7 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
         outline.reloadData()
         if expanded, let verification { outline.expandItem(verification) }
         let row = ofVerification ? outline.row(forItem: verification) + 1 : 1
-        if row < outline.numberOfRows { outline.scrollRowToVisible(row) }
+        if row < outline.numberOfRows { list.reveal(outline.rect(ofRow: row), of: outline) }
     }
 
     private final class Page {

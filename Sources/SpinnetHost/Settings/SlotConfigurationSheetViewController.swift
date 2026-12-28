@@ -357,8 +357,6 @@ final class SlotConfigurationSheetContentView: HostView {
         return NSSize(width: largest.width, height: min(largest.height, ceil(heights.top + content + heights.bottom)))
     }
 
-    /// What the title above the scrolling content and the buttons below it
-    /// take, each with its gap to that content.
     private func rowHeights(forWidth width: CGFloat) -> (top: CGFloat, bottom: CGFloat) {
         let inset = HostStyle.Settings.Space.s5
         let inner = max(1, width - 2 * inset)
