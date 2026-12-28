@@ -310,15 +310,6 @@ again.
 [SpinnetBuildIdentity](Sources/SpinnetCore/Configuration/SpinnetBuildIdentity.swift)
 and the launcher hold the identities.
 
-1.0.0-beta.6.1 and earlier could install a background component that ran as
-root, in `/Library`, where reinstalling the app does not reach it. Only
-1.0.0-beta.6.2 removes it at launch; otherwise remove it by hand, with
-`com.vulpsecula.SpinnetHost.dev` for a development build:
-
-```bash
-label=com.vulpsecula.SpinnetHost.privileged-tools; sudo sh -c "launchctl bootout system/$label; rm -f /Library/LaunchDaemons/$label.plist; rm -rf /Library/PrivilegedHelperTools/$label"
-```
-
 Reserve `swift run SpinnetHost` for targeted debugging. Quit existing Hosts
 before switching entrypoints because they share saved user data. Confirm the
 running app path and Plugin versions when reporting packaged-app acceptance.
