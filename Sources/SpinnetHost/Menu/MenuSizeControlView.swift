@@ -147,7 +147,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
         let input = field.currentEditor()?.string ?? field.stringValue
         if let percentage = Double(input.trimmingCharacters(in: .whitespacesAndNewlines)), percentage.isFinite {
             let value = MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: percentage)
-            if appearanceModel.menuSize != value { appearanceModel.menuSize = value }
+            if !MenuAppearanceConfiguration.isSameMenuSize(appearanceModel.menuSize, value) { appearanceModel.menuSize = value }
         }
         syncInput()
         if let editor = field.currentEditor(), editor.string != field.stringValue {

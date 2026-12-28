@@ -135,6 +135,67 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
         }
     }
 
+    func testOnlyARealChangeInTheSizeFieldMakesAnUndoStep() throws {
+        try withAppearanceModels { appearance, trigger in
+            let panel = makePanel(appearance, trigger)
+            let window = mount(panel)
+            defer { window.close() }
+            let field = try control(NSTextField.self, label: "Menu Size Percentage", in: panel)
+
+            func edit(_ text: String? = nil) throws {
+                XCTAssertTrue(window.makeFirstResponder(field))
+                if let text {
+                    let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+                    editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+                }
+                XCTAssertTrue(window.makeFirstResponder(nil))
+                window.contentView?.layoutSubtreeIfNeeded()
+            }
+
+            XCTAssertTrue(window.makeFirstResponder(nil))
+            appearance.theme = "Dark"
+            appearance.undo()
+            for text in [nil, "100"] {
+                try edit(text)
+                XCTAssertEqual(appearance.menuSize, "Medium")
+                XCTAssertFalse(appearance.canUndo, "The size did not change")
+                XCTAssertTrue(appearance.canRedo, "The undone theme can still come back")
+            }
+
+            try edit("120")
+            XCTAssertFalse(appearance.canRedo)
+            try edit("100")
+            XCTAssertEqual(appearance.menuSize, "100")
+            appearance.undo()
+            XCTAssertEqual(appearance.menuSize, "120")
+            appearance.undo()
+            XCTAssertEqual(appearance.menuSize, "Medium")
+            XCTAssertFalse(appearance.canUndo, "Each change made one step")
+        }
+    }
+
+    func testPressingTheSliderWithoutMovingItMakesNoUndoStep() throws {
+        try withAppearanceModels { appearance, trigger in
+            appearance.menuSize = "100"
+            appearance.theme = "Dark"
+            appearance.undo()
+            let panel = makePanel(appearance, trigger)
+            let slider = try control(MenuSizeSliderView.self, in: panel)
+            slider.onEditingChanged?(true)
+            slider.onValueChanged?(100)
+            slider.onEditingChanged?(false)
+            XCTAssertEqual(appearance.menuSize, "100")
+            XCTAssertTrue(appearance.canRedo)
+
+            slider.onEditingChanged?(true)
+            slider.onValueChanged?(130)
+            slider.onEditingChanged?(false)
+            XCTAssertEqual(appearance.menuSize, "130")
+            appearance.undo()
+            XCTAssertEqual(appearance.menuSize, "100")
+        }
+    }
+
     func testHistoryShortcutsReachThePanelWhileTheFieldHasFocus() throws {
         try withAppearanceModels { appearance, trigger in
             let panel = makePanel(appearance, trigger)

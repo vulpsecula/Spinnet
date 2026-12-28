@@ -113,7 +113,7 @@ final class MenuAppearanceModel: ObservableObject {
         guard let before = menuSizeAdjustmentBefore else { return }
         if let dragged = draggedMenuSize {
             draggedMenuSize = nil
-            if menuSize != dragged { menuSize = dragged }
+            if !MenuAppearanceConfiguration.isSameMenuSize(menuSize, dragged) { menuSize = dragged }
             menuSizeDrags.send(configuration)
         }
         menuSizeAdjustmentBefore = nil

@@ -153,6 +153,11 @@ struct MenuAppearanceConfiguration: Equatable {
         return clampedMenuSizePercentage(numericValue)
     }
 
+    /// One size has two spellings: "Medium" and "100".
+    static func isSameMenuSize(_ first: String, _ second: String) -> Bool {
+        menuSizePercentage(from: first) == menuSizePercentage(from: second)
+    }
+
     static func menuSizeValue(forPercentage percentage: Double) -> String {
         let clampedPercentage = clampedMenuSizePercentage(percentage)
         if let snapPoint = Size.allCases.first(where: {
