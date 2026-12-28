@@ -151,11 +151,14 @@ final class HostToastChip: HostView {
         return shadow
     }
 
+    static func fill(dark: Bool) -> NSColor { HostStyle.rgb(dark ? 0xF5F7FC : 0x1E2232) }
+    static func ink(dark: Bool) -> NSColor { dark ? HostStyle.rgb(0x10131F) : .white }
+
     override func updateLayerColors() {
         let dark = effectiveAppearance.isDark
-        layer?.backgroundColor = HostStyle.rgb(dark ? 0xF5F7FC : 0x1E2232, alpha: dark ? 0.90 : 0.84).cgColor
+        layer?.backgroundColor = Self.fill(dark: dark).withAlphaComponent(dark ? 0.90 : 0.84).cgColor
         shadow = castsShadow ? Self.shadow(dark: dark) : nil
-        label.textColor = dark ? HostStyle.rgb(0x10131F) : .white
+        label.textColor = Self.ink(dark: dark)
         reasonLabel.textColor = dark ? HostStyle.rgb(0x10131F, alpha: 0.62) : NSColor.white.withAlphaComponent(0.7)
         symbol.contentTintColor = isWarning
             ? HostStyle.rgb(dark ? 0x9A4A00 : 0xFFB454)

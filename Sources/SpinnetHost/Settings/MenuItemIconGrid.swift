@@ -4,7 +4,15 @@ import SpinnetCore
 struct MenuItemIconChoice {
     let name: String
     let icon: MenuItemOwnIcon
-    let lucide: LucideIcon?
+    let picture: Picture
+
+    enum Picture {
+        case lucide(LucideIcon)
+        case glyph(SymbolGlyphs.Glyph)
+        case symbol
+        /// Its glyph is still being drawn.
+        case pending
+    }
 }
 
 struct MenuItemIconSection {
@@ -54,6 +62,12 @@ final class MenuItemIconGrid: HostScrollView {
         reflectScrolledClipView(contentView)
     }
 
+    /// The same icons, now with their pictures.
+    func replacePictures(_ sections: [MenuItemIconSection]) {
+        self.sections = sections
+        refreshCells()
+    }
+
     func mark(selected: MenuItemOwnIcon?, color: MenuItemIconColor?) {
         self.selected = selected
         self.color = color
@@ -67,6 +81,11 @@ final class MenuItemIconGrid: HostScrollView {
     }
 
     private var revealsSelected = false
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        iconHint?.hide()
+    }
 
     override func layout() {
         super.layout()
@@ -208,6 +227,7 @@ private final class IconCollectionView: NSCollectionView {
 
     override func resignFirstResponder() -> Bool {
         showsCursor = false
+        grid?.iconHint?.hide()
         grid?.refreshCells()
         return super.resignFirstResponder()
     }
@@ -219,6 +239,7 @@ private final class IconCollectionView: NSCollectionView {
         grid.layoutSubtreeIfNeeded()
         grid.refreshCells()
         if let cell = item(at: path) as? IconCell {
+            if showsCursor { cell.button.showHint() }
             NSAccessibility.post(element: cell.button, notification: .focusedUIElementChanged)
         }
     }
@@ -295,7 +316,6 @@ private final class IconCell: NSCollectionViewItem {
 }
 
 private final class IconCellButton: HostFeedbackButton {
-    private static let glyph: CGFloat = 16
     private var choice: MenuItemIconChoice?
     private var color = NSColor.labelColor
     private var isChosen = false
@@ -304,13 +324,18 @@ private final class IconCellButton: HostFeedbackButton {
 
     init() {
         super.init(frame: .zero)
-        installSettingsCell(title: "", action: #selector(choose), feedback: .row(radius: HostStyle.Settings.Radius.sm))
+        installSettingsCell(title: "", action: #selector(choose), feedback: .row(radius: HostStyle.Settings.Radius.sm)) { [weak self] state in
+            guard let self else { return }
+            if state == .rest { iconHint?.hide(over: self) } else { showHint() }
+        }
         refusesFirstResponder = true
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     @objc private func choose() { run() }
+
+    func showHint() { choice.map { iconHint?.show($0.name, over: self) } }
 
     func show(_ choice: MenuItemIconChoice, color: NSColor, isSelected: Bool, isFocused: Bool, run: @escaping () -> Void) {
         self.choice = choice
@@ -320,7 +345,7 @@ private final class IconCellButton: HostFeedbackButton {
         isChosen = isSelected
         setAccessibilityLabel(choice.name)
         cell?.setAccessibilityLabel(choice.name)
-        toolTip = choice.name
+        if iconHint?.isShown(over: self) == true { showHint() }
         needsDisplay = true
     }
 
@@ -335,16 +360,21 @@ private final class IconCellButton: HostFeedbackButton {
     override func draw(_ dirtyRect: NSRect) {
         guard let choice, let context = NSGraphicsContext.current?.cgContext else { return }
         if isChosen { MenuItemIconMark.draw(in: bounds) }
-        if let lucide = choice.lucide {
-            lucide.draw(at: CGPoint(x: bounds.midX, y: bounds.midY), size: (Self.glyph * MenuIconProportion.lucide).rounded(),
-                        color: color, in: context, isFlipped: isFlipped)
-        } else if let image = NSImage(systemSymbolName: choice.name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: Self.glyph, weight: .regular).applying(.init(paletteColors: [color]))) {
-            let fit = min(1, (bounds.width - 6) / image.size.width, (bounds.height - 6) / image.size.height)
-            let size = NSSize(width: image.size.width * fit, height: image.size.height * fit)
-            image.draw(in: NSRect(x: pixelRounded(bounds.midX - size.width / 2), y: pixelRounded(bounds.midY - size.height / 2),
-                                  width: size.width, height: size.height),
-                       from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        func centred(_ size: NSSize) -> NSRect {
+            NSRect(x: pixelRounded(bounds.midX - size.width / 2), y: pixelRounded(bounds.midY - size.height / 2),
+                   width: size.width, height: size.height)
+        }
+        switch choice.picture {
+        case let .lucide(icon):
+            icon.draw(at: CGPoint(x: bounds.midX, y: bounds.midY), size: (SymbolGlyphs.pointSize * MenuIconProportion.lucide).rounded(),
+                      color: color, in: context, isFlipped: isFlipped)
+        case let .glyph(glyph):
+            glyph.draw(in: centred(glyph.size), color: color, in: context, isFlipped: isFlipped)
+        case .symbol:
+            guard let image = SymbolGlyphs.image(of: choice.name, color: color) else { break }
+            image.draw(in: centred(SymbolGlyphs.fitted(image.size)), from: .zero, operation: .sourceOver, fraction: 1,
+                       respectFlipped: true, hints: nil)
+        case .pending: break
         }
         if isFocused { MenuItemIconMark.drawFocus(in: bounds) }
     }

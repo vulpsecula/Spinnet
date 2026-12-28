@@ -29,8 +29,8 @@ URL = f"https://codeload.github.com/lucide-icons/lucide/tar.gz/refs/tags/{VERSIO
 OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "Sources/SpinnetHost/Resources/LucideIcons.deflate"
 
 # MenuItemIconGroup's raw values, in its order.
-GROUPS = ["general", "files", "text", "media", "communication", "web", "development",
-          "devices", "time", "people", "shapes"]
+GROUPS = ["files", "text", "media", "communication", "web", "development",
+          "devices", "time", "people", "shapes", "objects"]
 
 # The first rule that fits decides. A rule is a pattern for the name or a set
 # of Lucide's own categories.
@@ -59,22 +59,31 @@ RULES = [
     ("files", {"files"}),
     ("people", {"people", "account", "buildings", "travel", "transportation", "navigation", "home"}),
     ("shapes", {"arrows", "shapes", "layout", "cursors", "math", "charts", "design"}),
+    ("files", re.compile(r"^(tag|scroll-text|square-library|receipt-text)")),
+    ("text", re.compile(r"^(undo|redo|replace|columns|rows|table-(?!tennis)|spell|margin|copy|lasso)")),
+    ("media", re.compile(r"^(eye|captions|picture|camcorder|cctv|radio-|tv-|paint(-gun|brush)|wand|guitar|orbit|lens)")),
+    ("communication", re.compile(r"^(reply|megaphone|siren|bot-message)")),
+    ("web", re.compile(r"^(search|signal|screen-share|cookie|barcode)")),
+    ("development", re.compile(r"^(bot|shield|funnel|robot|git|inspection)")),
+    ("devices", re.compile(r"^(lamp|flashlight|touchpad|webcam|power|settings|lightbulb|zap|mouse-pointer|pointer|laser|app-window)")),
+    ("people", re.compile(r"^(bed|bus|car-|ship|truck|house|building|id-card|signpost|route|locate|door|flag|brain|briefcase|glasses|ear(-|$)|mouth)")),
+    ("shapes", re.compile(r"^(star|chart|layers|grip|equal|check|x-|rotate|refresh|trending|circle|square|grid|weight-tilde)")),
 ]
 
 # Belong to this group whatever the rules say and are shown first in it, in
 # this order; the rest follow by name.
 FEATURED = {
-    "general": "star heart flag house zap bookmark tag gift lightbulb sparkles target key lock wrench hammer settings search rocket crown trophy leaf coffee shopping-cart credit-card",
-    "files": "folder folder-open file file-text files archive inbox trash clipboard notebook book-open library paperclip save",
+    "files": "folder folder-open file file-text files archive inbox trash clipboard notebook book-open library paperclip save bookmark tag",
     "text": "type text-align-start text-cursor pencil highlighter languages list list-checks quote italic heading-1",
-    "media": "eighth-notes play pause mic camera image film headphones palette volume-2 video disc-3",
+    "media": "eighth-notes play pause mic camera image film headphones palette sparkles volume-2 video disc-3",
     "communication": "mail message-circle message-square phone send bell megaphone face-slightly-smiling thumbs-up",
-    "web": "globe link share-2 download upload cloud wifi rss external-link qr-code",
+    "web": "globe link share-2 download upload cloud wifi rss external-link qr-code search",
     "development": "terminal code braces bug git-branch database server package puzzle workflow bot blocks",
-    "devices": "monitor laptop smartphone tablet keyboard mouse printer cpu battery hard-drive plug bluetooth",
+    "devices": "monitor laptop smartphone tablet keyboard mouse printer cpu battery hard-drive plug bluetooth settings lightbulb zap",
     "time": "clock alarm-clock timer calendar hourglass watch rotate-ccw-clock sun moon cloud-rain snowflake umbrella",
-    "people": "user users contact map-pin map navigation compass building car plane train-front person-cycling",
-    "shapes": "circle square triangle hexagon diamond arrow-right arrow-left arrow-up arrow-down layout-grid panel-left maximize",
+    "people": "user users contact map-pin map navigation compass building car plane train-front person-cycling house flag",
+    "shapes": "circle square triangle hexagon diamond arrow-right arrow-left arrow-up arrow-down layout-grid panel-left maximize star heart target chart-column",
+    "objects": "gift key lock wrench hammer rocket crown trophy leaf coffee shopping-cart credit-card",
 }
 
 
@@ -85,7 +94,7 @@ def group(name, categories):
     for key, rule in RULES:
         if rule & categories if isinstance(rule, set) else rule.search(name):
             return key
-    return "general"
+    return "objects"
 
 
 def number(value):

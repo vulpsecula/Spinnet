@@ -13,13 +13,14 @@ struct MenuItemIconState {
 
 final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     enum Page: Int, CaseIterable {
-        case lucide, symbols, images
+        case symbols, lucide, images
 
         static func showing(_ state: MenuItemIconState) -> Page {
             switch state.icon {
             case .symbol?: return .symbols
             case .picture?: return .images
-            case .lucide?, nil: return .lucide
+            case .lucide?: return .lucide
+            case nil: return .symbols
             }
         }
     }
@@ -35,7 +36,9 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     private(set) var page: Page
     private let onChange: (MenuItemOwnIcon?, MenuItemIconColor?) -> Void
     private let onChooseFile: () -> Void
-    private var lucide: [LucideLibrary.Entry]
+    /// Read once the Lucide page or a search needs it.
+    private lazy var lucide = LucideLibrary.entries()
+    private lazy var glyphs = SymbolGlyphs.Store.shared.glyphs { [weak self] in self?.glyphsAreReady() }
     private var group: MenuItemIconGroup?
     private var query = ""
     private var symbolMatches: [MenuItemIconPicker.Symbol] = []
@@ -50,6 +53,7 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     private let colours: MenuItemIconColourRow
     private let lines = [HostLineView(), HostLineView()]
     private let reset: PluginLibraryButton
+    fileprivate let hint = MenuItemIconHint()
 
     init(state: MenuItemIconState, page: Page? = nil, problem: String? = nil,
          onChooseFile: @escaping () -> Void, onChange: @escaping (MenuItemOwnIcon?, MenuItemIconColor?) -> Void) {
@@ -57,7 +61,6 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
         self.page = page ?? .showing(state)
         self.onChooseFile = onChooseFile
         self.onChange = onChange
-        lucide = LucideLibrary.entries()
         groups = SettingsCapsulePopUpButton(label: localized("Icon Group"),
                                             titles: [localized("All Groups")] + MenuItemIconGroup.allCases.map(\.title),
                                             selectedIndex: 0, onSelect: { _ in })
@@ -67,11 +70,11 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
         let resetLabel = SettingsGlyphLabel(.rotateCcw, localized("Reset Icon and Color"))
         reset = PluginLibraryButton(title: localized("Reset Icon and Color"), content: resetLabel, feedback: .quiet())
         super.init()
-        for view in [search, groups, pages, grid, images, empty, colours, reset] + lines { addSubview(view) }
+        for view in [search, groups, pages, grid, images, empty, colours, reset] + lines + [hint] { addSubview(view) }
         search.field.delegate = self
         search.onClear = { [weak self] in self?.show(query: "") }
         groups.onSelect = { [weak self] in self?.show(group: $0) }
-        pages.onSelect = { [weak self] in self?.show(page: Page(rawValue: $0) ?? .lucide) }
+        pages.onSelect = { [weak self] in self?.show(page: Page(rawValue: $0) ?? .symbols) }
         empty.onShowOther = { [weak self] in
             guard let self else { return }
             show(page: self.page == .symbols ? .lucide : .symbols)
@@ -113,7 +116,7 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
         let inset = Self.inset, inner = bounds.width - 2 * inset
         let groupsWidth = min(groups.intrinsicContentSize.width, 160)
         groups.frame = NSRect(x: bounds.width - inset - groupsWidth, y: inset, width: groupsWidth, height: controlHeight)
-        search.frame = NSRect(x: inset, y: inset, width: groups.isHidden ? inner : inner - groupsWidth - Space.s2, height: controlHeight)
+        search.frame = NSRect(x: inset, y: inset, width: inner - groupsWidth - Space.s2, height: controlHeight)
         pages.frame = NSRect(x: inset, y: search.frame.maxY + Space.s3, width: inner, height: controlHeight)
         let top = pages.frame.maxY + Space.s1
         let resetTop = bounds.height - Space.s2_5 - controlHeight
@@ -131,7 +134,9 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     // MARK: Showing
 
     func show(page: Page) {
+        let hadLucide = needsLucide
         self.page = page
+        if !hadLucide { refreshLucide() }
         if pages.selectedIndex != page.rawValue { pages.selectedIndex = page.rawValue }
         refreshPage()
         if query.isEmpty { grid.revealSelected() }
@@ -155,19 +160,46 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
 
     private func refreshMatches() {
         symbolMatches = MenuItemIconPicker.symbols(matching: query, in: group)
-        lucideMatches = MenuItemIconQuery(query).matches(in: lucide.filter { group == nil || $0.group == group?.rawValue },
-                                                         name: \.icon.name, words: \.words)
+        refreshLucide()
         func title(_ name: String, _ count: Int) -> String { isSearching ? "\(name) \(count)" : name }
-        let titles = [title("Lucide", lucideMatches.count), title("SF Symbols", symbolMatches.count), localized("Images")] // Not localized: names
+        let titles = [title("SF Symbols", symbolMatches.count), title("Lucide", lucideMatches.count), localized("Images")] // Not localized: names
         if pages.titles != titles { pages.titles = titles }
         refreshPage()
     }
 
+    private var needsLucide: Bool { page == .lucide || isSearching }
+
+    private func refreshLucide() {
+        guard needsLucide else { return lucideMatches = [] }
+        let offered: [LucideLibrary.Entry]
+        if group == .essentials {
+            let byName = Dictionary(uniqueKeysWithValues: lucide.map { ($0.icon.name, $0) })
+            offered = MenuItemIconPicker.essentialLucideIcons.compactMap { byName[$0] }
+        } else {
+            offered = lucide.filter { group == nil || $0.group == group?.rawValue }
+        }
+        lucideMatches = MenuItemIconQuery(query).matches(in: offered, name: \.icon.name, words: \.words)
+    }
+
+    private func glyphsAreReady() {
+        glyphs = SymbolGlyphs.Store.shared.glyphs {}
+        if page == .symbols { grid.replacePictures(sections()) }
+    }
+
+    private func picture(of symbol: String) -> MenuItemIconChoice.Picture {
+        switch glyphs {
+        case let .ready(glyphs): return glyphs[symbol].map { .glyph($0) } ?? .symbol
+        case .drawing: return .pending
+        case .unavailable: return .symbol
+        }
+    }
+
     private func refreshPage() {
+        hint.hide()
         let showsImages = page == .images
         let count = page == .symbols ? symbolMatches.count : lucideMatches.count
         let other = page == .symbols ? lucideMatches.count : symbolMatches.count
-        groups.isHidden = showsImages
+        groups.isEnabled = !showsImages
         images.isHidden = !showsImages
         colours.isHidden = showsImages
         lines[0].isHidden = showsImages
@@ -187,17 +219,25 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
 
     private func sections() -> [MenuItemIconSection] {
         let choices: [(group: String, choice: MenuItemIconChoice)] = page == .symbols
-            ? symbolMatches.map { ($0.group.rawValue, MenuItemIconChoice(name: $0.name, icon: .symbol($0.name), lucide: nil)) }
-            : lucideMatches.map { ($0.group, MenuItemIconChoice(name: $0.icon.name, icon: .lucide($0.icon.name), lucide: $0.icon)) }
+            ? symbolMatches.map { ($0.group.rawValue, MenuItemIconChoice(name: $0.name, icon: .symbol($0.name), picture: picture(of: $0.name))) }
+            : lucideMatches.map { ($0.group, MenuItemIconChoice(name: $0.icon.name, icon: .lucide($0.icon.name), picture: .lucide($0.icon))) }
         guard !choices.isEmpty else { return [] }
         guard !isSearching else {
             let title = query.trimmingCharacters(in: .whitespacesAndNewlines)
             return [MenuItemIconSection(title: localized("Matches for “\(title)”"), choices: choices.map(\.choice))]
         }
+        if let group, group == .essentials { return [MenuItemIconSection(title: group.title, choices: choices.map(\.choice))] }
         let grouped = Dictionary(grouping: choices, by: \.group)
-        return MenuItemIconGroup.allCases.compactMap { group in
+        let essentials: [MenuItemIconSection] = group == nil ? [essentials(of: choices.map(\.choice))] : []
+        return essentials + MenuItemIconGroup.allCases.compactMap { group in
             grouped[group.rawValue].map { MenuItemIconSection(title: group.title, choices: $0.map(\.choice)) }
         }
+    }
+
+    private func essentials(of choices: [MenuItemIconChoice]) -> MenuItemIconSection {
+        let byName = Dictionary(choices.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let names = page == .symbols ? MenuItemIconPicker.essentialSymbols : MenuItemIconPicker.essentialLucideIcons
+        return MenuItemIconSection(title: MenuItemIconGroup.essentials.title, choices: names.compactMap { byName[$0] })
     }
 
     // MARK: Choosing
@@ -359,16 +399,27 @@ final class MenuItemIconColourRow: HostView {
             super.init(frame: .zero)
             let title = MenuItemIconColourRow.title(color)
             installSettingsCell(title: title, action: #selector(choose),
-                                feedback: .init(tint: .round, shape: .pill, motion: .round))
+                                feedback: .init(tint: .round, shape: .pill, motion: .round)) { [weak self] in
+                self?.hint(title, isShown: $0 != .rest)
+            }
             setAccessibilityRole(.radioButton)
             setAccessibilityLabel(title)
             cell?.setAccessibilityLabel(title)
-            toolTip = title
         }
 
         required init?(coder: NSCoder) { fatalError("Not supported") }
 
         @objc private func choose() { run(color) }
+
+        override func becomeFirstResponder() -> Bool {
+            if NSApp.currentEvent?.type == .keyDown { hint(MenuItemIconColourRow.title(color), isShown: true) }
+            return super.becomeFirstResponder()
+        }
+
+        override func resignFirstResponder() -> Bool {
+            iconHint?.hide(over: self)
+            return super.resignFirstResponder()
+        }
         override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 
         override func viewDidChangeEffectiveAppearance() {
@@ -426,6 +477,11 @@ final class MenuItemIconImagesView: HostScrollView {
     override func layout() {
         super.layout()
         content.setFrameSize(NSSize(width: contentSize.width, height: content.arrange(width: contentSize.width)))
+    }
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        iconHint?.hide()
     }
 
     func show(_ state: MenuItemIconState, matching query: String) {
@@ -518,10 +574,11 @@ final class MenuItemIconImagesView: HostScrollView {
             self.isChosen = isChosen
             self.run = run
             super.init(frame: .zero)
-            installSettingsCell(title: title, action: #selector(choose), feedback: .row(radius: HostStyle.Settings.Radius.sm))
+            installSettingsCell(title: title, action: #selector(choose), feedback: .row(radius: HostStyle.Settings.Radius.sm)) { [weak self] in
+                self?.hint(title, isShown: $0 != .rest)
+            }
             setAccessibilityLabel(title)
             cell?.setAccessibilityLabel(title)
-            toolTip = title
             label.accessibilityKind = .hidden
             label.lineLimit = 1
             label.truncationMode = .middle
@@ -564,5 +621,71 @@ final class MenuItemIconImagesView: HostScrollView {
             HostStyle.Settings.fill.setFill()
             NSBezierPath(roundedRect: pictureFrame, xRadius: HostStyle.Settings.Radius.sm, yRadius: HostStyle.Settings.Radius.sm).fill()
         }
+    }
+}
+
+/// The name of the icon, colour or picture under the pointer or the keyboard
+/// cursor, at once, where a tool tip would wait. It lies above what it names,
+/// clear of the pointer and inside the panel.
+final class MenuItemIconHint: HostView {
+    private let label = HostLabel(style: HostStyle.Settings.Font.bodySmMedium)
+    private weak var anchor: NSView?
+
+    override init() {
+        super.init()
+        isHidden = true
+        setAccessibilityElement(false)
+        label.accessibilityKind = .hidden
+        label.lineLimit = 1
+        label.truncationMode = .middle
+        layer?.cornerRadius = HostStyle.Settings.Radius.xs
+        layer?.cornerCurve = .continuous
+        addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(_ text: String, over view: NSView) {
+        guard let superview else { return }
+        typealias Space = HostStyle.Settings.Space
+        anchor = view
+        label.text = text
+        var visible = superview.convert(view.bounds, from: view)
+        if let scroll = view.enclosingScrollView { visible = visible.intersection(scroll.frame) }
+        guard !visible.isEmpty else { return hide() }
+        let size = label.intrinsicContentSize
+        let width = min(size.width.rounded(.up) + 2 * Space.s2, superview.bounds.width - 2 * Space.s2)
+        let height = size.height.rounded(.up) + 2 * Space.s1
+        frame = NSRect(x: pixelRounded(min(max(Space.s2, visible.midX - width / 2), superview.bounds.width - Space.s2 - width)),
+                       y: pixelRounded(max(Space.s1, visible.minY - Space.s1 - height)), width: width, height: height)
+        label.frame = bounds.insetBy(dx: Space.s2, dy: Space.s1)
+        isHidden = false
+    }
+
+    func isShown(over view: NSView) -> Bool { !isHidden && anchor === view }
+    func hide(over view: NSView) { if anchor === view { hide() } }
+
+    func hide() {
+        anchor = nil
+        isHidden = true
+    }
+
+    override func updateLayerColors() {
+        layer?.backgroundColor = HostToastChip.fill(dark: effectiveAppearance.isDark).cgColor
+        label.textColor = HostToastChip.ink(dark: effectiveAppearance.isDark)
+    }
+}
+
+extension NSView {
+    var iconHint: MenuItemIconHint? {
+        var view = superview
+        while let next = view, !(next is MenuItemIconPanel) { view = next.superview }
+        return (view as? MenuItemIconPanel)?.hint
+    }
+
+    fileprivate func hint(_ text: String, isShown: Bool) {
+        if isShown { iconHint?.show(text, over: self) } else { iconHint?.hide(over: self) }
     }
 }

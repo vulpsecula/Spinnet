@@ -8608,6 +8608,8 @@
     "Devices": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设备"}}}},
     "Time & Weather": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "时间与天气"}}}},
     "People & Places": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "人物与地点"}}}},
+    "Essentials": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "精选"}}}},
+    "Objects": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "物品"}}}},
     "Shapes & Arrows": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "形状与箭头"}}}},
     "Icons": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "图标"}}}},
     "Search icons": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索图标"}}}},

@@ -48,6 +48,11 @@ final class MenuItemIconPickerView: PluginSheetStack {
         invalidateSheetLayout()
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { SymbolGlyphs.Store.shared.prepare() }
+    }
+
     private func change(icon: MenuItemOwnIcon?, color: MenuItemIconColor?) {
         update(icon: icon, color: color, defaultIcon: defaultIcon)
         onChange(icon, color)

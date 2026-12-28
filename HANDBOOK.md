@@ -38,7 +38,7 @@ to run it, or elsewhere outside the Menu to cancel. Items without Alternate
 Actions have no ring, and unavailable Actions remain visible but disabled. Its
 Configuration Sheet saves or cancels edits together; Menu arrangement,
 appearance and triggers save automatically. The sheet's icon picker offers
-Lucide icons, system symbols, the icons of what the Menu Item opens and, with
+system symbols, Lucide icons, the icons of what the Menu Item opens and, with
 Choose, a picture of the user's own, and nine colours for an icon in a single
 colour. Typing the name of any system symbol finds it, listed or not. Spinnet
 keeps a copy of a picture, so the icon stays when the original file is moved or

@@ -69,16 +69,16 @@ final class MenuItemIconPanelTests: XCTestCase {
         guard let reserved = NSDictionary(contentsOf: list) as? [String: String] else { throw XCTSkip("This macOS has no list") }
         XCTAssertEqual(MenuItemIconPicker.catalog.map(\.name).filter { reserved[$0] != nil }, [])
         XCTAssertEqual(Set(MenuItemIconPicker.catalog.map(\.name)).count, MenuItemIconPicker.catalog.count)
-        XCTAssertEqual(Set(MenuItemIconPicker.catalog.map(\.group)), Set(MenuItemIconGroup.allCases))
+        XCTAssertEqual(Set(MenuItemIconPicker.catalog.map(\.group)), Set(MenuItemIconGroup.allCases).subtracting([.essentials]))
     }
 
     func testThePanelOpensOnThePageOfTheIcon() {
         let picture = MenuItemIcon(picture: .init(url: URL(fileURLWithPath: "/a.png"), darkURL: nil, isTemplate: false))
-        XCTAssertEqual(panel().page, .lucide)
+        XCTAssertEqual(panel().page, .symbols)
         XCTAssertEqual(panel(icon: "star").page, .symbols)
         XCTAssertEqual(panel(icon: .lucide("rocket")).page, .lucide)
         XCTAssertEqual(panel(icon: .picture(String(repeating: "a", count: 64) + ".png")).page, .images)
-        XCTAssertEqual(panel(defaultIcon: picture).page, .lucide)
+        XCTAssertEqual(panel(defaultIcon: picture).page, .symbols)
     }
 
     func testTheChosenIconIsOnViewAndOnlyCellsOnViewExist() throws {
@@ -89,24 +89,24 @@ final class MenuItemIconPanelTests: XCTestCase {
 
     func testSearchCountsBothSetsAndOffersTheOther() throws {
         let panel = panel()
-        XCTAssertEqual(try titles(of: panel), ["Lucide", "SF Symbols", "Images"])
+        XCTAssertEqual(try titles(of: panel), ["SF Symbols", "Lucide", "Images"])
         panel.show(page: .symbols)
         panel.show(query: "time")
         let grid = try grid(of: panel)
         XCTAssertEqual(grid.sections.map(\.title), ["Matches for “time”"])
-        XCTAssertEqual(try titles(of: panel)[1], "SF Symbols \(grid.sections[0].choices.count)")
+        XCTAssertEqual(try titles(of: panel)[0], "SF Symbols \(grid.sections[0].choices.count)")
         XCTAssertTrue(grid.sections[0].choices.contains { $0.name == "clock" }, "Found by what it shows")
 
         panel.show(query: "zodiac")
-        XCTAssertEqual(try titles(of: panel)[1], "SF Symbols 0")
+        XCTAssertEqual(try titles(of: panel)[0], "SF Symbols 0")
         XCTAssertTrue(grid.isHidden)
-        let count = try XCTUnwrap(titles(of: panel)[0].split(separator: " ").last)
+        let count = try XCTUnwrap(titles(of: panel)[1].split(separator: " ").last)
         try button("Show \(count) in Lucide", in: panel).performClick(nil)
         XCTAssertEqual(panel.page, .lucide)
         XCTAssertFalse(grid.isHidden)
 
         panel.show(query: "")
-        XCTAssertEqual(try titles(of: panel), ["Lucide", "SF Symbols", "Images"])
+        XCTAssertEqual(try titles(of: panel), ["SF Symbols", "Lucide", "Images"])
     }
 
     func testAnIconStandsUprightInTheGrid() throws {
@@ -139,7 +139,7 @@ final class MenuItemIconPanelTests: XCTestCase {
         XCTAssertEqual(try grid(of: panel).color, .purple)
         XCTAssertTrue(reset.isEnabled)
         try button("heart", in: panel).performClick(nil)
-        XCTAssertEqual(changes.last?.icon, .lucide("heart"))
+        XCTAssertEqual(changes.last?.icon, "heart")
         XCTAssertEqual(changes.last?.color, .purple)
         reset.performClick(nil)
         XCTAssertNil(try XCTUnwrap(changes.last).icon)
@@ -153,7 +153,7 @@ final class MenuItemIconPanelTests: XCTestCase {
         panel.show(page: .images)
         XCTAssertEqual(panel.intrinsicContentSize, size)
         XCTAssertTrue(try XCTUnwrap(panel.subviews.first { $0 is MenuItemIconColourRow }).isHidden)
-        XCTAssertTrue(try XCTUnwrap(panel.subviews.first { $0 is SettingsCapsulePopUpButton }).isHidden)
+        XCTAssertFalse(try XCTUnwrap(panel.subviews.compactMap { $0 as? SettingsCapsulePopUpButton }.first).isEnabled)
     }
 
     func testTheKeyboardMovesThroughTheGridAndChooses() throws {
@@ -219,5 +219,100 @@ final class MenuItemIconPanelTests: XCTestCase {
         XCTAssertEqual(drawn.lucide?.name, "square")
         XCTAssertEqual(drawn.color, HostStyle.rgb(0x5F9843))
         XCTAssertNotNil(view.menuIconImage(at: 0))
+    }
+
+    func testEssentialsComeFirstAndStayInTheirGroups() throws {
+        let symbols = Set(MenuItemIconPicker.catalog.map(\.name)), lucide = Set(LucideLibrary.entries().map(\.icon.name))
+        for (names, known) in [(MenuItemIconPicker.essentialSymbols, symbols), (MenuItemIconPicker.essentialLucideIcons, lucide)] {
+            XCTAssertEqual(names.filter { !known.contains($0) }, [])
+            XCTAssertEqual(Set(names).count, names.count)
+            XCTAssertTrue((100...140).contains(names.count), "\(names.count)")
+            XCTAssertEqual(names.filter { $0.hasSuffix(".fill") }, [])
+        }
+        for page in [MenuItemIconPanel.Page.symbols, .lucide] {
+            let panel = panel()
+            panel.show(page: page)
+            let sections = try grid(of: panel).sections, names = sections.map { $0.choices.map(\.name) }
+            XCTAssertEqual(sections.map(\.title).first, "Essentials")
+            XCTAssertFalse(sections.map(\.title).contains("General"))
+            XCTAssertEqual(Set(names[0]).subtracting(names.dropFirst().joined()), [])
+            panel.show(group: 1)
+            XCTAssertEqual(try grid(of: panel).sections.map { $0.choices.map(\.name) }, [names[0]])
+            panel.show(group: 0)
+            panel.show(query: "folder")
+            let found = try grid(of: panel).sections[0].choices.map(\.name)
+            XCTAssertEqual(Set(found).count, found.count, "Found once")
+        }
+    }
+
+    func testTheNameShowsAtOnceAboveTheIcon() throws {
+        let panel = panel()
+        let hint = try XCTUnwrap(panel.subviews.compactMap { $0 as? MenuItemIconHint }.first)
+        func text() -> String? { hint.isHidden ? nil : all(HostLabel.self, in: hint).first?.text }
+        let star = try button("star", in: panel), heart = try button("heart", in: panel)
+        star.pointerFeedback?.hovered = true
+        XCTAssertEqual(text(), "star")
+        XCTAssertLessThanOrEqual(hint.frame.maxY, panel.convert(star.bounds, from: star).minY)
+        XCTAssertTrue(panel.bounds.contains(hint.frame))
+        XCTAssertLessThan(abs(hint.frame.midX - panel.convert(star.bounds, from: star).midX), 12)
+        heart.pointerFeedback?.hovered = true
+        star.pointerFeedback?.hovered = false
+        XCTAssertEqual(text(), "heart", "The icon left behind does not take the next one's name away")
+        let grid = try grid(of: panel)
+        grid.contentView.scroll(to: NSPoint(x: 0, y: 60))
+        grid.reflectScrolledClipView(grid.contentView)
+        XCTAssertNil(text())
+        try button("Purple", in: panel).pointerFeedback?.hovered = true
+        XCTAssertEqual(text(), "Purple")
+        panel.show(page: .images)
+        XCTAssertNil(text())
+        XCTAssertNil(star.toolTip)
+        XCTAssertNil(hint.hitTest(NSPoint(x: hint.frame.midX, y: hint.frame.midY)))
+    }
+
+    func testTheHostDrawsNoSymbolItself() throws {
+        let program = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("SpinnetHost")
+        guard FileManager.default.isExecutableFile(atPath: program.path) else { throw XCTSkip("No built Host") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Glyphs-\(UUID())")
+        let previous = SymbolGlyphs.Store.shared
+        SymbolGlyphs.Store.shared = .init(file: folder.appendingPathComponent("glyphs"), program: program)
+        addTeardownBlock { @MainActor in
+            SymbolGlyphs.Store.shared = previous
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let panel = panel()
+        func pictures() throws -> [MenuItemIconChoice.Picture] { try grid(of: panel).sections.flatMap { $0.choices.map(\.picture) } }
+        XCTAssertTrue(try pictures().allSatisfy { if case .pending = $0 { return true } else { return false } })
+        let deadline = Date().addingTimeInterval(15)
+        func areReady() throws -> Bool { try pictures().allSatisfy { if case .glyph = $0 { return true } else { return false } } }
+        while try !areReady(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        XCTAssertTrue(try areReady())
+        XCTAssertTrue(try self.grid(of: self.panel()).sections[0].choices.allSatisfy { if case .glyph = $0.picture { return true } else { return false } })
+    }
+
+    func testWithoutASecondHostThePanelDrawsTheSymbols() throws {
+        let store = SymbolGlyphs.Store(file: URL(fileURLWithPath: "/nonexistent/glyphs"), program: URL(fileURLWithPath: "/usr/bin/false"))
+        let failed = expectation(description: "The drawing failed")
+        guard case .drawing = store.glyphs(onChange: { failed.fulfill() }) else { return XCTFail("Nothing draws") }
+        wait(for: [failed], timeout: 10)
+        guard case .unavailable = store.glyphs(onChange: {}) else { return XCTFail("The panel would stay empty") }
+    }
+
+    func testChangingPagesMovesNothingAroundThePage() throws {
+        let panel = panel()
+        let field = try XCTUnwrap(panel.subviews.compactMap { $0 as? SettingsSearchRow }.first)
+        let groups = try XCTUnwrap(panel.subviews.compactMap { $0 as? SettingsCapsulePopUpButton }.first)
+        let pages = try XCTUnwrap(panel.subviews.compactMap { $0 as? CapsuleSegmentedControl }.first)
+        func frames() -> [NSRect] {
+            panel.layoutSubtreeIfNeeded()
+            return [panel.frame, field.frame, groups.frame, pages.frame]
+        }
+        let before = frames()
+        for page in [MenuItemIconPanel.Page.images, .lucide, .images, .symbols] {
+            panel.show(page: page)
+            XCTAssertEqual(frames(), before)
+            XCTAssertFalse(groups.isHidden)
+            XCTAssertEqual(groups.isEnabled, page != .images)
+        }
     }
 }
