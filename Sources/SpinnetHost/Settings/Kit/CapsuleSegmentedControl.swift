@@ -130,6 +130,10 @@ final class CapsuleSegmentedControl: HostView {
         let index = button.tag
         guard button.isEnabled, buttons.indices.contains(index), selectedIndex != index else { return }
         selectedIndex = index
+        // The selection sets off before the new page is built, not with it.
+        layoutSubtreeIfNeeded()
+        displayIfNeeded()
+        CATransaction.flush()
         onSelect(index)
     }
 }
