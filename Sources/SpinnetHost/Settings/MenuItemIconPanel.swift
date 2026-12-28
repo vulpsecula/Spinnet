@@ -36,10 +36,16 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     private(set) var page: Page
     private let onChange: (MenuItemOwnIcon?, MenuItemIconColor?) -> Void
     private let onChooseFile: () -> Void
-    /// Read once the Lucide page or a search needs it.
+    /// Read once another Lucide group than Common, or a search, needs it.
     private lazy var lucide = LucideLibrary.entries()
+    private lazy var commonLucide = LucideLibrary.entries(named: MenuItemIconPicker.commonLucideIcons)
     private lazy var glyphs = SymbolGlyphs.Store.shared.glyphs { [weak self] in self?.glyphsAreReady() }
-    private var group: MenuItemIconGroup?
+    /// The group each icon set shows, nil for all of them.
+    private var symbolGroup: MenuItemIconGroup? = .common
+    private var lucideGroup: MenuItemIconGroup? = .common
+    /// A search starts in every group, and leaves the groups above alone.
+    private var searchGroup: MenuItemIconGroup?
+    private var group: MenuItemIconGroup? { isSearching ? searchGroup : page == .lucide ? lucideGroup : symbolGroup }
     private var query = ""
     private var symbolMatches: [MenuItemIconPicker.Symbol] = []
     private var lucideMatches: [LucideLibrary.Entry] = []
@@ -65,11 +71,13 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
                                             titles: [localized("All Groups")] + MenuItemIconGroup.allCases.map(\.title),
                                             selectedIndex: 0, onSelect: { _ in })
         groups.shownTitle = { $0 == 0 ? localized("All") : MenuItemIconGroup.allCases[$0 - 1].title }
+        groups.keepsWidth = true
         pages = CapsuleSegmentedControl(titles: [], selectedIndex: self.page.rawValue, onSelect: { _ in })
         colours = MenuItemIconColourRow(selected: state.color)
         let resetLabel = SettingsGlyphLabel(.rotateCcw, localized("Reset Icon and Color"))
         reset = PluginLibraryButton(title: localized("Reset Icon and Color"), content: resetLabel, feedback: .quiet())
         super.init()
+        showGroupOfChosenIcon()
         for view in [search, groups, pages, grid, images, empty, colours, reset] + lines + [hint] { addSubview(view) }
         search.field.delegate = self
         search.onClear = { [weak self] in self?.show(query: "") }
@@ -96,7 +104,6 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     /// The whole Lucide set and its outlines are only for the open panel.
     deinit { LucideIcon.forgetShapes() }
 
-    private var extra: CGFloat { max(0, hostEnvironment.textScale - 1) }
     private var controlHeight: CGFloat { HostStyle.Settings.Control.sm }
 
     override var intrinsicContentSize: NSSize {
@@ -134,11 +141,9 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     // MARK: Showing
 
     func show(page: Page) {
-        let hadLucide = needsLucide
         self.page = page
-        if !hadLucide { refreshLucide() }
         if pages.selectedIndex != page.rawValue { pages.selectedIndex = page.rawValue }
-        refreshPage()
+        if isSearching { refreshPage() } else { refreshMatches() }
         if query.isEmpty { grid.revealSelected() }
     }
 
@@ -146,39 +151,46 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
         if search.field.stringValue != query { search.field.stringValue = query }
         search.refreshClear()
         guard query != self.query else { return }
+        let wasSearching = isSearching
         self.query = query
+        if !wasSearching { searchGroup = nil }
         refreshMatches()
+        if wasSearching, !isSearching { grid.revealSelected() }
     }
 
     func show(group index: Int) {
-        groups.selectedIndex = index
-        group = index == 0 ? nil : MenuItemIconGroup.allCases[index - 1]
+        let group = index == 0 ? nil : MenuItemIconGroup.allCases[index - 1]
+        if isSearching { searchGroup = group } else { (symbolGroup, lucideGroup) = (group, group) }
         refreshMatches()
+    }
+
+    /// Common hides most icons, so the page of a chosen one that it lacks
+    /// opens on that icon's own group.
+    private func showGroupOfChosenIcon() {
+        switch state.icon {
+        case let .symbol(name)? where !MenuItemIconPicker.commonSymbols.contains(name):
+            symbolGroup = MenuItemIconPicker.catalog.first { $0.name == name }?.group ?? .common
+        case let .lucide(name)? where !MenuItemIconPicker.commonLucideIcons.contains(name):
+            lucideGroup = LucideLibrary.entries(named: [name]).first.flatMap { MenuItemIconGroup(rawValue: $0.group) } ?? .common
+        default: break
+        }
     }
 
     private var isSearching: Bool { !MenuItemIconQuery(query).isEmpty }
 
     private func refreshMatches() {
-        symbolMatches = MenuItemIconPicker.symbols(matching: query, in: group)
-        refreshLucide()
+        symbolMatches = page == .symbols || isSearching ? MenuItemIconPicker.symbols(matching: query, in: group) : []
+        lucideMatches = page == .lucide || isSearching ? lucideIcons(matching: query, in: group) : []
+        groups.selectedIndex = group.flatMap(MenuItemIconGroup.allCases.firstIndex).map { $0 + 1 } ?? 0
         func title(_ name: String, _ count: Int) -> String { isSearching ? "\(name) \(count)" : name }
         let titles = [title("SF Symbols", symbolMatches.count), title("Lucide", lucideMatches.count), localized("Images")] // Not localized: names
         if pages.titles != titles { pages.titles = titles }
         refreshPage()
     }
 
-    private var needsLucide: Bool { page == .lucide || isSearching }
-
-    private func refreshLucide() {
-        guard needsLucide else { return lucideMatches = [] }
-        let offered: [LucideLibrary.Entry]
-        if group == .essentials {
-            let byName = Dictionary(uniqueKeysWithValues: lucide.map { ($0.icon.name, $0) })
-            offered = MenuItemIconPicker.essentialLucideIcons.compactMap { byName[$0] }
-        } else {
-            offered = lucide.filter { group == nil || $0.group == group?.rawValue }
-        }
-        lucideMatches = MenuItemIconQuery(query).matches(in: offered, name: \.icon.name, words: \.words)
+    private func lucideIcons(matching query: String, in group: MenuItemIconGroup?) -> [LucideLibrary.Entry] {
+        let offered = group == .common ? commonLucide : lucide.filter { group == nil || $0.group == group?.rawValue }
+        return MenuItemIconQuery(query).matches(in: offered, name: \.icon.name, words: \.words)
     }
 
     private func glyphsAreReady() {
@@ -226,18 +238,18 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
             let title = query.trimmingCharacters(in: .whitespacesAndNewlines)
             return [MenuItemIconSection(title: localized("Matches for “\(title)”"), choices: choices.map(\.choice))]
         }
-        if let group, group == .essentials { return [MenuItemIconSection(title: group.title, choices: choices.map(\.choice))] }
+        if let group, group == .common { return [MenuItemIconSection(title: group.title, choices: choices.map(\.choice))] }
         let grouped = Dictionary(grouping: choices, by: \.group)
-        let essentials: [MenuItemIconSection] = group == nil ? [essentials(of: choices.map(\.choice))] : []
-        return essentials + MenuItemIconGroup.allCases.compactMap { group in
+        let common: [MenuItemIconSection] = group == nil ? [common(of: choices.map(\.choice))] : []
+        return common + MenuItemIconGroup.allCases.compactMap { group in
             grouped[group.rawValue].map { MenuItemIconSection(title: group.title, choices: $0.map(\.choice)) }
         }
     }
 
-    private func essentials(of choices: [MenuItemIconChoice]) -> MenuItemIconSection {
+    private func common(of choices: [MenuItemIconChoice]) -> MenuItemIconSection {
         let byName = Dictionary(choices.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let names = page == .symbols ? MenuItemIconPicker.essentialSymbols : MenuItemIconPicker.essentialLucideIcons
-        return MenuItemIconSection(title: MenuItemIconGroup.essentials.title, choices: names.compactMap { byName[$0] })
+        let names = page == .symbols ? MenuItemIconPicker.commonSymbols : MenuItemIconPicker.commonLucideIcons
+        return MenuItemIconSection(title: MenuItemIconGroup.common.title, choices: names.compactMap { byName[$0] })
     }
 
     // MARK: Choosing
@@ -382,7 +394,7 @@ final class MenuItemIconColourRow: HostView {
         }
     }
 
-    private final class Swatch: HostFeedbackButton {
+    private final class Swatch: MenuItemIconNamedButton {
         static let circle: CGFloat = 22
         static let side: CGFloat = 32
         let color: MenuItemIconColor?
@@ -398,10 +410,7 @@ final class MenuItemIconColourRow: HostView {
             self.color = color
             super.init(frame: .zero)
             let title = MenuItemIconColourRow.title(color)
-            installSettingsCell(title: title, action: #selector(choose),
-                                feedback: .init(tint: .round, shape: .pill, motion: .round)) { [weak self] in
-                self?.hint(title, isShown: $0 != .rest)
-            }
+            install(name: title, action: #selector(choose), feedback: .init(tint: .round, shape: .pill, motion: .round))
             setAccessibilityRole(.radioButton)
             setAccessibilityLabel(title)
             cell?.setAccessibilityLabel(title)
@@ -411,15 +420,6 @@ final class MenuItemIconColourRow: HostView {
 
         @objc private func choose() { run(color) }
 
-        override func becomeFirstResponder() -> Bool {
-            if NSApp.currentEvent?.type == .keyDown { hint(MenuItemIconColourRow.title(color), isShown: true) }
-            return super.becomeFirstResponder()
-        }
-
-        override func resignFirstResponder() -> Bool {
-            iconHint?.hide(over: self)
-            return super.resignFirstResponder()
-        }
         override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 
         override func viewDidChangeEffectiveAppearance() {
@@ -559,7 +559,7 @@ final class MenuItemIconImagesView: HostScrollView {
         }
     }
 
-    final class Tile: HostFeedbackButton, HostEnvironmentReading {
+    final class Tile: MenuItemIconNamedButton, HostEnvironmentReading {
         private static let picture: CGFloat = 40
         private let icon: MenuItemIconImageView?
         private let plus: HostIconView?
@@ -574,9 +574,7 @@ final class MenuItemIconImagesView: HostScrollView {
             self.isChosen = isChosen
             self.run = run
             super.init(frame: .zero)
-            installSettingsCell(title: title, action: #selector(choose), feedback: .row(radius: HostStyle.Settings.Radius.sm)) { [weak self] in
-                self?.hint(title, isShown: $0 != .rest)
-            }
+            install(name: title, action: #selector(choose), feedback: .row(radius: HostStyle.Settings.Radius.sm))
             setAccessibilityLabel(title)
             cell?.setAccessibilityLabel(title)
             label.accessibilityKind = .hidden
@@ -621,6 +619,35 @@ final class MenuItemIconImagesView: HostScrollView {
             HostStyle.Settings.fill.setFill()
             NSBezierPath(roundedRect: pictureFrame, xRadius: HostStyle.Settings.Radius.sm, yRadius: HostStyle.Settings.Radius.sm).fill()
         }
+    }
+}
+
+/// Shows its name while the pointer is over it or the keyboard brought the
+/// focus to it.
+class MenuItemIconNamedButton: HostFeedbackButton {
+    private var name = ""
+
+    fileprivate func install(name: String, action: Selector, feedback: HostFeedbackStyle) {
+        self.name = name
+        installSettingsCell(title: name, action: action, feedback: feedback) { [weak self] state in
+            guard let self else { return }
+            if state == .rest { iconHint?.hide(over: self) } else { iconHint?.show(name, over: self) }
+        }
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        if NSApp.currentEvent?.type == .keyDown {
+            // Scrolling hides the name, so it comes first.
+            (enclosingScrollView as? HostScrollView)?.reveal(bounds, of: self)
+            iconHint?.show(name, over: self)
+        }
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        iconHint?.hide(over: self)
+        return super.resignFirstResponder()
     }
 }
 
@@ -683,9 +710,5 @@ extension NSView {
         var view = superview
         while let next = view, !(next is MenuItemIconPanel) { view = next.superview }
         return (view as? MenuItemIconPanel)?.hint
-    }
-
-    fileprivate func hint(_ text: String, isShown: Bool) {
-        if isShown { iconHint?.show(text, over: self) } else { iconHint?.hide(over: self) }
     }
 }

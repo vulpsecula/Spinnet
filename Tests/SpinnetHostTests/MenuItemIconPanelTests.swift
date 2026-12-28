@@ -69,7 +69,7 @@ final class MenuItemIconPanelTests: XCTestCase {
         guard let reserved = NSDictionary(contentsOf: list) as? [String: String] else { throw XCTSkip("This macOS has no list") }
         XCTAssertEqual(MenuItemIconPicker.catalog.map(\.name).filter { reserved[$0] != nil }, [])
         XCTAssertEqual(Set(MenuItemIconPicker.catalog.map(\.name)).count, MenuItemIconPicker.catalog.count)
-        XCTAssertEqual(Set(MenuItemIconPicker.catalog.map(\.group)), Set(MenuItemIconGroup.allCases).subtracting([.essentials]))
+        XCTAssertEqual(Set(MenuItemIconPicker.catalog.map(\.group)), Set(MenuItemIconGroup.allCases).subtracting([.common]))
     }
 
     func testThePanelOpensOnThePageOfTheIcon() {
@@ -221,9 +221,9 @@ final class MenuItemIconPanelTests: XCTestCase {
         XCTAssertNotNil(view.menuIconImage(at: 0))
     }
 
-    func testEssentialsComeFirstAndStayInTheirGroups() throws {
+    func testCommonIconsComeFirstAndStayInTheirGroups() throws {
         let symbols = Set(MenuItemIconPicker.catalog.map(\.name)), lucide = Set(LucideLibrary.entries().map(\.icon.name))
-        for (names, known) in [(MenuItemIconPicker.essentialSymbols, symbols), (MenuItemIconPicker.essentialLucideIcons, lucide)] {
+        for (names, known) in [(MenuItemIconPicker.commonSymbols, symbols), (MenuItemIconPicker.commonLucideIcons, lucide)] {
             XCTAssertEqual(names.filter { !known.contains($0) }, [])
             XCTAssertEqual(Set(names).count, names.count)
             XCTAssertTrue((100...140).contains(names.count), "\(names.count)")
@@ -232,8 +232,9 @@ final class MenuItemIconPanelTests: XCTestCase {
         for page in [MenuItemIconPanel.Page.symbols, .lucide] {
             let panel = panel()
             panel.show(page: page)
+            panel.show(group: 0)
             let sections = try grid(of: panel).sections, names = sections.map { $0.choices.map(\.name) }
-            XCTAssertEqual(sections.map(\.title).first, "Essentials")
+            XCTAssertEqual(sections.map(\.title).first, "Common")
             XCTAssertFalse(sections.map(\.title).contains("General"))
             XCTAssertEqual(Set(names[0]).subtracting(names.dropFirst().joined()), [])
             panel.show(group: 1)
@@ -314,5 +315,114 @@ final class MenuItemIconPanelTests: XCTestCase {
             XCTAssertFalse(groups.isHidden)
             XCTAssertEqual(groups.isEnabled, page != .images)
         }
+        for index in 0...MenuItemIconGroup.allCases.count {
+            panel.show(group: index)
+            XCTAssertEqual(frames(), before)
+        }
+        panel.show(query: "arrow")
+        XCTAssertEqual(frames(), before, "Typing does not move the field")
     }
+
+    func testTheKeyboardShowsTheNameOfAPicture() throws {
+        let icon = MenuItemIcon(symbolName: "star")
+        let panel = panel(offers: (1...40).map { .init(title: "Picture \($0)", icon: icon) })
+        panel.show(page: .images)
+        panel.layoutSubtreeIfNeeded()
+        let hint = try XCTUnwrap(panel.subviews.compactMap { $0 as? MenuItemIconHint }.first)
+        let window = try XCTUnwrap(panel.window)
+        let tab = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                 windowNumber: window.windowNumber, context: nil, characters: "\t",
+                                                 charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))
+        NSApplication.shared.postEvent(tab, atStart: true)
+        _ = NSApp.nextEvent(matching: .keyDown, until: Date(), inMode: .default, dequeue: true)
+        for name in ["Picture 1", "Picture 38"] {
+            let tile = try button(name, in: panel)
+            tile.refusesFirstResponder = false
+            XCTAssertTrue(window.makeFirstResponder(tile))
+            panel.layoutSubtreeIfNeeded()
+            XCTAssertFalse(hint.isHidden, name)
+            XCTAssertEqual(all(HostLabel.self, in: hint).first?.text, name)
+            XCTAssertLessThanOrEqual(hint.frame.maxY, panel.convert(tile.bounds, from: tile).minY)
+        }
+        window.makeFirstResponder(nil)
+        XCTAssertTrue(hint.isHidden)
+    }
+
+    private func shownGroup(of panel: MenuItemIconPanel) throws -> String {
+        let groups = try XCTUnwrap(panel.subviews.compactMap { $0 as? SettingsCapsulePopUpButton }.first)
+        return groups.shownTitle?(groups.selectedIndex) ?? ""
+    }
+
+    func testThePanelOpensOnCommonOrTheGroupOfItsIcon() throws {
+        let cases: [(MenuItemOwnIcon?, String)] = [
+            (nil, "Common"), ("star", "Common"), (.lucide("heart"), "Common"),
+            ("creditcard.fill", MenuItemIconPicker.catalog.first { $0.name == "creditcard.fill" }?.group.title ?? "missing"),
+            (.lucide("rocket"), LucideLibrary.entries(named: ["rocket"]).first.flatMap { MenuItemIconGroup(rawValue: $0.group)?.title } ?? "missing")
+        ]
+        for (icon, group) in cases {
+            let panel = panel(icon: icon), grid = try grid(of: panel)
+            XCTAssertEqual(try shownGroup(of: panel), group)
+            XCTAssertEqual(grid.sections.map(\.title), [group])
+            if let icon {
+                XCTAssertTrue(grid.sections[0].choices.contains { $0.icon == icon })
+                let name = panel.page == .symbols ? icon.symbolNameForTests : icon.lucideNameForTests
+                XCTAssertNotEqual(try button(name, in: panel).visibleRect, .zero, "\(name) is on view")
+            }
+            panel.show(page: panel.page == .symbols ? .lucide : .symbols)
+            XCTAssertEqual(try shownGroup(of: panel), "Common", "The other set has no chosen icon")
+            panel.show(group: 0)
+            XCTAssertGreaterThan(grid.sections.count, 5)
+        }
+    }
+
+    func testAClosedPanelLeavesNoIconsBehind() throws {
+        weak var closed: MenuItemIconPanel?
+        weak var closedGrid: MenuItemIconGrid?
+        try autoreleasepool {
+            let panel = panel()
+            panel.layoutSubtreeIfNeeded()
+            for page in [MenuItemIconPanel.Page.symbols, .lucide] {
+                panel.show(page: page)
+                panel.show(group: 0)
+                panel.show(query: "arrow")
+                panel.show(query: "")
+            }
+            closed = panel
+            closedGrid = try grid(of: panel)
+            panel.window?.contentView = nil
+            panel.removeFromSuperview()
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertNil(closed)
+        XCTAssertNil(closedGrid)
+    }
+
+    func testASearchCoversEveryGroupAndLeavesTheGroupAlone() throws {
+        for page in [MenuItemIconPanel.Page.symbols, .lucide] {
+            let panel = panel(), grid = try grid(of: panel)
+            panel.show(page: page)
+            let common = grid.sections[0].choices.count
+            panel.show(query: "arrow")
+            XCTAssertEqual(try shownGroup(of: panel), "All")
+            let found = grid.sections[0].choices.count
+            XCTAssertGreaterThan(found, 20)
+            panel.show(group: 1)
+            XCTAssertEqual(try shownGroup(of: panel), "Common")
+            XCTAssertLessThan(grid.sections.first?.choices.count ?? 0, found)
+            panel.show(query: "arrows")
+            XCTAssertEqual(try shownGroup(of: panel), "Common", "Typing on keeps the group picked for this search")
+            panel.show(query: "")
+            XCTAssertEqual(try shownGroup(of: panel), "Common")
+            XCTAssertEqual(grid.sections[0].choices.count, common)
+            panel.show(group: 0)
+            panel.show(query: "arrow")
+            panel.show(query: "")
+            XCTAssertEqual(try shownGroup(of: panel), "All")
+        }
+    }
+}
+
+private extension MenuItemOwnIcon {
+    var symbolNameForTests: String { if case let .symbol(name) = self { return name } else { return "" } }
+    var lucideNameForTests: String { if case let .lucide(name) = self { return name } else { return "" } }
 }

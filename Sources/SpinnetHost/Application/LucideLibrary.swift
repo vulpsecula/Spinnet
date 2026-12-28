@@ -40,6 +40,19 @@ enum LucideLibrary {
         return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap(entry)
     }
 
+    /// Reads only these icons of the set, in the order of `names`.
+    static func entries(named names: [String]) -> [Entry] {
+        guard let data = unpacked() else { return [] }
+        let wanted = Set(names.map { Data($0.utf8) })
+        var found: [String: Entry] = [:]
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            guard wanted.contains(Data(line.prefix { $0 != UInt8(ascii: "\t") })),
+                  let entry = entry(String(decoding: line, as: UTF8.self)[...]) else { continue }
+            found[entry.icon.name] = entry
+        }
+        return names.compactMap { found[$0] }
+    }
+
     private static func entry(_ line: Substring) -> Entry? {
         let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
         guard fields.count == 4 else { return nil }

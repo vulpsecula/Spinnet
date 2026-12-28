@@ -5,6 +5,8 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     var selectedIndex: Int { didSet { updateTitle() } }
     var shownTitle: ((Int) -> String)? { didSet { updateTitle() } }
     var onSelect: (Int) -> Void
+    /// As wide as its widest title, for a place where the others must not move.
+    var keepsWidth = false { didSet { invalidateIntrinsicContentSize() } }
     var presents: ((NSView) -> Void)?
     var icon: NSImage? {
         didSet {
@@ -75,7 +77,14 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     override var isFlipped: Bool { true }
     override var isEnabled: Bool { didSet { refreshColors(); pointerFeedback?.refresh() } }
     override var intrinsicContentSize: NSSize {
-        NSSize(width: textX + titleLabel.intrinsicContentSize.width + 8 + caret.size + 8, height: HostStyle.Settings.Control.sm)
+        let title = keepsWidth ? widestTitle : titleLabel.intrinsicContentSize.width
+        return NSSize(width: textX + title + 8 + caret.size + 8, height: HostStyle.Settings.Control.sm)
+    }
+
+    private var widestTitle: CGFloat {
+        let font = titleLabel.style.nsFont(scale: hostEnvironment.textScale)
+        return titles.indices.map { NSAttributedString(string: shownTitle?($0) ?? titles[$0], attributes: [.font: font]).size().width }
+            .max()?.rounded(.up) ?? 0
     }
 
     private var textX: CGFloat {

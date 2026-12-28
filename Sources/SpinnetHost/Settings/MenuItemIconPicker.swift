@@ -2,11 +2,11 @@ import AppKit
 
 /// The raw values are the groups' names in LucideIcons.deflate.
 enum MenuItemIconGroup: String, CaseIterable {
-    case essentials, files, text, media, communication, web, development, devices, time, people, shapes, objects
+    case common, files, text, media, communication, web, development, devices, time, people, shapes, objects
 
     var title: String {
         switch self {
-        case .essentials: return localized("Essentials")
+        case .common: return localized("Common")
         case .files: return localized("Files & Documents")
         case .text: return localized("Text & Editing")
         case .media: return localized("Media")
@@ -73,9 +73,9 @@ enum MenuItemIconPicker {
     }
 
     static func offered(in group: MenuItemIconGroup?) -> [Symbol] {
-        guard group == .essentials else { return catalog.filter { group == nil || $0.group == group } }
+        guard group == .common else { return catalog.filter { group == nil || $0.group == group } }
         let byName = Dictionary(uniqueKeysWithValues: catalog.map { ($0.name, $0) })
-        return essentialSymbols.compactMap { byName[$0] }
+        return commonSymbols.compactMap { byName[$0] }
     }
 
     static func isDrawable(_ name: String) -> Bool { PackagePictures.hasSymbol(name) }
@@ -99,7 +99,7 @@ enum MenuItemIconPicker {
     }
 
     /// Shown first, each icon in its own group as well.
-    static let essentialSymbols = """
+    static let commonSymbols = """
         star heart bolt sparkles bell bookmark tag flag magnifyingglass gearshape house person folder doc doc.text doc.on.doc \
         clipboard note.text tray archivebox trash paperclip book newspaper globe link square.and.arrow.up square.and.arrow.down \
         arrow.up.right.square cloud wifi qrcode envelope paperplane bubble.left bubble.left.and.bubble.right phone megaphone \
@@ -113,7 +113,7 @@ enum MenuItemIconPicker {
         bed.double lock key shield eye slider.horizontal.3 chart.bar creditcard cart gift briefcase graduationcap cup.and.saucer \
         fork.knife leaf flame plus checkmark xmark arrow.clockwise questionmark.circle info.circle exclamationmark.triangle
         """.split(whereSeparator: \.isWhitespace).map(String.init)
-    static let essentialLucideIcons = """
+    static let commonLucideIcons = """
         star heart zap sparkles bell bookmark tag flag search settings house user folder file file-text copy clipboard sticky-note \
         inbox archive trash paperclip book-open newspaper globe link share upload download external-link cloud wifi qr-code mail \
         send message-circle messages-square phone megaphone thumbs-up face-slightly-smiling play pause skip-forward eighth-notes mic \

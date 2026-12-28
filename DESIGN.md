@@ -311,8 +311,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Choosing an icon** uses a panel under the icon that stays open while icons
   and colours are tried, each shown at once. Its pages are SF Symbols, Lucide
   and Images; it opens on the chosen icon's page, else on SF Symbols. Both icon
-  sets start with Essentials, some 130 common icons that also stay in their own
-  groups. Changing pages moves nothing around the page. The name of the icon,
+  sets open on Common, some 130 icons that also stay in their own groups; the
+  group of a chosen icon that Common lacks opens instead. A search covers all
+  groups until one is picked, and leaves the group as it was. Changing pages moves nothing around the page. The name of the icon,
   colour or picture under the pointer or the keyboard cursor shows at once in a
   small inverse chip above it, never as a tool tip that waits. A search counts its matches in both icon sets on their segments, and a
   page without any offers the other's. Reset Icon and Color is its last row.
@@ -415,6 +416,10 @@ unit keeps both ("128 entries", "23 days left").
 | Switch | 52 × 24 | accent when on, `fill` when off |
 | Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset, segments 2 apart; 12 pt titles, at least 6 clear on each side, semibold Label when chosen, medium Secondary otherwise |
 | Slider with stops | 20 high, its scale 18 more | 4 high `fill` track, accent up to the 20 white thumb and never crossed by marks; under it a 2 pt Tertiary dot at each stop when they are not all named, then 11 pt Secondary names, the chosen one semibold accent; names stay within the track's ends. The thumb takes the hover tint with the pointer anywhere on the slider, the pressed one until it is let go, and keeps its size. A scale of unnamed stops fades in only while the pointer is on the slider, in room it always keeps. The thumb follows the pointer and settles on the nearest stop when let go; a click or an arrow key glides it there. The value with its unit stands at the right of the title |
+| Icon cell | 40 high, eight in a row, 2 apart | radius 10, a 16 pt icon in the chosen colour, else Label; chosen: accent at 14% inside a 1.5 pt accent edge; the keyboard cursor is a 3 pt focus ring inside the cell |
+| Colour swatch | 22 circle in a 32 target | the icon colour; the default is a 15% hairline circle with a Secondary slash; chosen: a 1.5 pt Label ring, 2 clear of the circle |
+| Picture tile | 40 picture, four in a row, 8 apart | the picture over a 12 pt Secondary name, chosen like an icon cell; Choose is a `fill` square of radius 10 with a 16 plus |
+| Name chip | text, 4 × 8 padding | radius 8, the toast's inverse colours but opaque, 12 pt medium; 4 above what it names, inside the panel |
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |
