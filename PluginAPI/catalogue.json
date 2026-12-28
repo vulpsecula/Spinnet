@@ -761,7 +761,8 @@
       "system_permission": null,
       "failures": [
         "capability_denied",
-        "host_service_failed"
+        "host_service_failed",
+        "path_not_found"
       ],
       "targets": null,
       "needs_user_action": true,

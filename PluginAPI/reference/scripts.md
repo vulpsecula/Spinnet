@@ -53,7 +53,8 @@ holds.
 A refused Capability or System Permission ends the whole invocation even if the
 script catches the error, and so does a [call that waits for the
 user](host-services.md#calls-that-wait-for-the-user) made without one. A Plugin
-Storage write over a limit is catchable, with `code` `storage_limit_exceeded`.
+Storage write over a limit is catchable, with `code` `storage_limit_exceeded`,
+and so is `open.path` where nothing exists, with `code` `path_not_found`.
 A business error, such as a service answering 404, is a result the script handles,
 not a failure.
 
@@ -68,10 +69,11 @@ A Host Service fails with one of these categories:
 | `external_app_operation_unsupported` | The External App cannot handle the requested operation |
 | `host_service_failed` | The input was invalid, or the provider or request failed |
 | `storage_limit_exceeded` | A Plugin Storage write would pass a limit, and stored nothing |
+| `path_not_found` | Nothing exists at the path `open.path` was given, and nothing opened |
 
 The Action then ends with the same category, which the Host shows with repair
-guidance where there is one; an uncaught `storage_limit_exceeded` ends it as
-`host_service_failed`. An Action may also end with
+guidance where there is one; an uncaught `storage_limit_exceeded` or
+`path_not_found` ends it as `host_service_failed`. An Action may also end with
 `scripted_action_failed` (the script threw), `timed_out`, `cancelled` (the user cancelled its progress),
 `helper_unavailable` (the helper could not be started), `helper_crashed` (the
 helper exited by a signal), `helper_terminated` (it was

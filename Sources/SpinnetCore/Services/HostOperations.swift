@@ -258,7 +258,7 @@ public enum HostOperationReason: String, CaseIterable, Hashable {
         case .insertion(let failure): self = failure.reason
         case .tool(let failure): self = HostOperationReason(rawValue: failure.rawValue) ?? .hostServiceFailed
         case .toolReadFailed: self = .toolFailed
-        case .invalidInput, .unavailable, .failed, .storageLimitExceeded: self = .hostServiceFailed
+        case .invalidInput, .unavailable, .failed, .storageLimitExceeded, .pathNotFound: self = .hostServiceFailed
         }
     }
 }

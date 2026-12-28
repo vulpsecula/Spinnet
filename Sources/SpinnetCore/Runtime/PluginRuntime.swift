@@ -595,12 +595,13 @@ public enum PluginRuntimeFailureCategory: String, Codable, Equatable, Hashable {
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
     case storageLimitExceeded = "storage_limit_exceeded"
+    case pathNotFound = "path_not_found"
     case insertionTargetChanged = "insertion_target_changed"
 
     /// Every other failure must end the invocation, so a refusal can never fall
     /// through to a later protected operation.
     public var isCatchableByScript: Bool {
-        [.appScriptFailed, .externalAppNotRunning, .automationPermissionNeeded, .storageLimitExceeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge].contains(self)
+        [.appScriptFailed, .externalAppNotRunning, .automationPermissionNeeded, .storageLimitExceeded, .pathNotFound, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge].contains(self)
     }
 }
 
@@ -1490,7 +1491,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
                 runtimeError = .externalAppOperationUnsupported(failure.message)
             case .appScriptFailed:
                 runtimeError = .hostServiceFailed(AppReportedFailure.lead + failure.message)
-            case .externalAppNotRunning, .automationPermissionNeeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge, .hostServiceFailed, .storageLimitExceeded:
+            case .externalAppNotRunning, .automationPermissionNeeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge, .hostServiceFailed, .storageLimitExceeded, .pathNotFound:
                 runtimeError = .hostServiceFailed(failure.message)
             case .insertionTargetChanged:
                 runtimeError = .insertionTargetChanged(failure.message)

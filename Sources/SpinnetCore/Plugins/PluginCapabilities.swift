@@ -209,6 +209,7 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
     case unavailable(String)
     case failed(String)
     case storageLimitExceeded(String)
+    case pathNotFound(String)
     case insertion(InsertionFailure)
     case tool(ReviewedToolFailure)
     case toolReadFailed(String)
@@ -231,7 +232,7 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
             return message
         case .invalidInput(let message):
             return "Host Service input is invalid: \(message)"
-        case .unavailable(let message):
+        case .unavailable(let message), .pathNotFound(let message):
             return FailureMessagePrefix.hostServiceUnavailable.rawValue + message
         case .failed(let message):
             return FailureMessagePrefix.hostServiceFailed.rawValue + message
@@ -264,6 +265,8 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
             return .hostServiceFailed
         case .storageLimitExceeded:
             return .storageLimitExceeded
+        case .pathNotFound:
+            return .pathNotFound
         case .appScriptFailed: return .appScriptFailed
         case .appScriptAvailability(let failure): return PluginRuntimeFailureCategory(rawValue: failure.rawValue)!
         case .tool(let failure): return PluginRuntimeFailureCategory(rawValue: failure.rawValue)!
@@ -285,7 +288,7 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
             return .externalAppMissing
         case .externalAppOperationUnsupported:
             return .externalAppOperationUnsupported
-        case .invalidInput, .unavailable, .failed, .storageLimitExceeded:
+        case .invalidInput, .unavailable, .failed, .storageLimitExceeded, .pathNotFound:
             return .hostServiceFailed
         case .tool, .toolReadFailed, .appScriptAvailability, .appScriptFailed: return .hostServiceFailed
         case .insertion(let failure):

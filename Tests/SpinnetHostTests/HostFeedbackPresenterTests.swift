@@ -180,7 +180,8 @@ final class HostFeedbackPresenterTests: XCTestCase {
             (.nothingToRestore, "Spinnet has not moved this window."),
             (.failed("Focused application has no readable text selection (cannotComplete)"), "The selected text could not be read."),
             (.insertion(.notShown), "The App is not in front. Nothing was inserted."),
-            (.tool(.missing), "Homebrew was not found.")
+            (.tool(.missing), "Homebrew was not found."),
+            (.pathNotFound("The local file or folder does not exist"), "The file or folder does not exist.")
         ]
         for (error, words) in reasons {
             XCTAssertEqual(try reason(ofScriptFailing: error), words)
@@ -205,7 +206,7 @@ final class HostFeedbackPresenterTests: XCTestCase {
 
     func testEveryReasonAHostServiceFailsWithHasWords() throws {
         let services = LocalizedSurfaces.hostSources.appendingPathComponent("Services")
-        let raised = try NSRegularExpression(pattern: #"Error\.(?:unavailable|failed)\(\s*"([^"\\]+)""#)
+        let raised = try NSRegularExpression(pattern: #"Error\.(?:unavailable|failed|pathNotFound)\(\s*"([^"\\]+)""#)
         var found = 0
         for file in try FileManager.default.contentsOfDirectory(at: services, includingPropertiesForKeys: nil)
         where file.pathExtension == "swift" {

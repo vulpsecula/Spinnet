@@ -46,6 +46,7 @@ public enum HostServiceFailure: String, Hashable {
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
     case storageLimitExceeded = "storage_limit_exceeded"
+    case pathNotFound = "path_not_found"
     case insertionTargetChanged = "insertion_target_changed"
     case toolBusy = "tool_busy", packageNotFound = "package_not_found", sourceNotAllowed = "source_not_allowed", alreadyInstalled = "already_installed", notOutdated = "not_outdated", taskNotFound = "task_not_found", taskFinished = "task_finished", planChanged = "plan_changed"
     case toolMissing = "tool_missing", toolTimedOut = "tool_timed_out", toolFailed = "tool_failed", outputTooLarge = "output_too_large"
@@ -204,7 +205,7 @@ public enum HostServiceCatalogue {
         define("open.url", performed, capabilities: [.openURL], failures: failures, primary: "url", input: ["url", "application"],
                commandCapabilities: [], needsUserAction: true, services: [.openURL], commands: [.openURL]),
         define("open.path", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
-               capabilities: [.openLocalPath], failures: failures, primary: "path", input: ["path", "application"],
+               capabilities: [.openLocalPath], failures: failures + [.pathNotFound], primary: "path", input: ["path", "application"],
                commandCapabilities: [], needsUserAction: true, services: [.openLocalPath], commands: [.openFile, .openFolder]),
         define("open.application", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.openLocalPath], failures: failures, primary: "application", input: ["application"],

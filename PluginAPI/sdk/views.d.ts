@@ -119,6 +119,11 @@ export interface StorageLimitError extends Error {
   readonly code: "storage_limit_exceeded";
 }
 
+/** What `spinnet.open.path` throws when nothing exists at the path. */
+export interface PathNotFoundError extends Error {
+  readonly code: "path_not_found";
+}
+
 /**
  * Pure builders for Plugin Views: each returns a new plain object in the
  * shape of `schemas/plugin-view.schema.json`, leaving out members that are

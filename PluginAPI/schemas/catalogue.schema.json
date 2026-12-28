@@ -170,6 +170,7 @@
         "external_app_operation_unsupported",
         "host_service_failed",
         "storage_limit_exceeded",
+        "path_not_found",
         "insertion_target_changed",
         "tool_missing",
         "tool_busy",

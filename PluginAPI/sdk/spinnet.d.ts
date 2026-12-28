@@ -784,7 +784,7 @@ export interface ClipboardHistoryNamespace {
 export interface OpenNamespace {
   /** Opens an http or https link, optionally in a specified registered App. @id open.url @entry call request view_action */
   readonly url: Callable<"open.url"> & Performable<"open.url">;
-  /** Opens an absolute or `~/` path, optionally in a specified App. @id open.path @entry call request view_action */
+  /** Opens an absolute or `~/` path, optionally in a specified App. Throws a PathNotFoundError the script may catch. @id open.path @entry call request view_action */
   readonly path: Callable<"open.path"> & Performable<"open.path">;
   /** Opens an application by path or bundle identifier; needs open_local_path. @id open.application @entry call request view_action */
   readonly application: Callable<"open.application"> & Performable<"open.application">;

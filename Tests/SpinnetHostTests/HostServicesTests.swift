@@ -820,6 +820,25 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(adapter.openedPathsInApps, [[directory.path, terminal]])
     }
 
+    func testOnlyAMissingPathFailsAsNotFound() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let missing = directory.appendingPathComponent("missing.txt")
+        let document = directory.appendingPathComponent("notes.txt")
+        try Data().write(to: document)
+        let provider = AppKitPluginHostServiceProvider()
+        let notFound = PluginHostServiceError.pathNotFound("The local file or folder does not exist")
+
+        XCTAssertThrowsError(try provider.openLocalPath(missing)) { XCTAssertEqual($0 as? PluginHostServiceError, notFound) }
+        XCTAssertThrowsError(try provider.openLocalPath(missing, application: "com.apple.TextEdit")) {
+            XCTAssertEqual($0 as? PluginHostServiceError, notFound)
+        }
+        XCTAssertThrowsError(try provider.openLocalPath(document, application: "com.apple.Terminal")) {
+            XCTAssertEqual($0 as? PluginHostServiceError, .unavailable(PluginFileOpening.refusal))
+        }
+    }
+
     func testAPathNamesAnAppOnlyWhenOneIsThere() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

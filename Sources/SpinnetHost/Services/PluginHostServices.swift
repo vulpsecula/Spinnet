@@ -285,7 +285,7 @@ final class AppKitPluginHostServiceProvider {
 
     private func checkOpening(_ url: URL, in application: String?) throws {
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else {
-            throw PluginHostServiceError.unavailable("The local file or folder does not exist")
+            throw PluginHostServiceError.pathNotFound("The local file or folder does not exist")
         }
         if let refusal = PluginFileOpening().refusal(toOpen: url, in: application) {
             throw PluginHostServiceError.unavailable(refusal)

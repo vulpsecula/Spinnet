@@ -180,7 +180,7 @@ its own, so the window rules are those of every Plugin View.
 | `smart_jump.open_selection` | Selection containing a web address | Opens the first address in the browser; no view |
 | `smart_jump.open_selection` | Selection with a DOI (`10.xxxx/…`) | Opens `https://doi.org/…` |
 | `smart_jump.open_selection` | Selection with a Bilibili ID (BV…, av…) | Opens the video page |
-| `smart_jump.open_selection` | Selection with a local path (`/…`, `~/…`, quoted) | Opens it in Finder or its App; "The local file or folder does not exist" when absent |
+| `smart_jump.open_selection` | Selection with a local path (`/…`, `~/…`, quoted), alone or inside a sentence | Opens it in Finder or its App; searches for the selected text when no path in it exists |
 | `smart_jump.open_selection` | Link ending in zip/dmg/pdf/pkg/tar/gz/bz2/xz/7z/rar | Opens it in the browser, which downloads it |
 | `smart_jump.open_selection` | Plain text | Searches with the first search engine |
 | `smart_jump.open_selection` | Arithmetic, e.g. `2*(3+4)` | Opens the Smart Jump view showing the result |

@@ -358,6 +358,12 @@ that App instead; no other App is tried when it is missing. A file that one of
 the [Apps a Plugin cannot control](app-scripts.md#apps-a-plugin-cannot-control)
 would open is refused.
 
+When nothing exists at the path, the call fails with `path_not_found`, which the
+helper throws into the script as an `Error` (with that `code`) the script may
+catch, so it can try something else without the user seeing a failure; uncaught,
+it ends the Action as `host_service_failed`. Every other failure, a refused file
+included, ends the invocation.
+
 ### open.application
 
 `open.application` launches an App, or brings it to the front, under the same

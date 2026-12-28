@@ -329,6 +329,67 @@ final class SpinnetSDKTests: XCTestCase {
                                                      .string("kept")]))
     }
 
+    func testAMissingPathThrowsAnErrorTheScriptCanCatch() throws {
+        let plugin = try writePlugin(capabilities: ["open_local_path"], script: """
+            (() => {
+              try {
+                spinnet.open.path("/tmp/missing");
+                return "opened";
+              } catch (error) {
+                spinnet.open.path("/tmp");
+                return [error instanceof Error, error.code];
+              }
+            })()
+            """)
+
+        let run = helper.run(PluginTestInvocation("example.run"), of: plugin,
+                             answering: RecordedHostServices([.openLocalPath: Self.opening(only: "/tmp")]))
+
+        XCTAssertEqual(try run.result.get(), .array([.bool(true), .string("path_not_found")]))
+        XCTAssertEqual(run.requests.map(\.input), [.string("/tmp/missing"), .string("/tmp")])
+    }
+
+    func testAnUncaughtMissingPathEndsTheActionAsAnUnavailablePathAlwaysHas() throws {
+        let plugin = try writePlugin(capabilities: ["open_local_path"], script: #"spinnet.open.path("/tmp/missing")"#)
+        let failures = [PluginHostServiceError.pathNotFound(Self.missingPath), .unavailable(Self.missingPath)].map { error in
+            helper.run(PluginTestInvocation("example.run"), of: plugin,
+                       answering: RecordedHostServices([.openLocalPath: .failure(error)])).result
+        }
+
+        for failure in failures {
+            XCTAssertThrowsError(try failure.get()) { error in
+                XCTAssertEqual(error as? PluginRuntimeError, .hostServiceFailed("Host Service is unavailable: " + Self.missingPath))
+                XCTAssertEqual((error as? PluginRuntimeError)?.failureCategory, .hostServiceFailed)
+            }
+        }
+    }
+
+    func testARefusedFileEndsTheActionEvenWhenTheScriptCatches() throws {
+        let plugin = try writePlugin(capabilities: ["open_local_path"], script: """
+            (() => {
+              try { spinnet.open.path("/tmp/run.command"); } catch { spinnet.open.path("/tmp"); }
+              return "went on";
+            })()
+            """)
+
+        let run = helper.run(PluginTestInvocation("example.run"), of: plugin,
+                             answering: RecordedHostServices([.openLocalPath: .failure(.unavailable("Refused"))]))
+
+        XCTAssertThrowsError(try run.result.get()) {
+            XCTAssertEqual($0 as? PluginRuntimeError, .hostServiceFailed("Host Service is unavailable: Refused"))
+        }
+        XCTAssertEqual(run.requests.map(\.input), [.string("/tmp/run.command")])
+    }
+
+    private static let missingPath = "The local file or folder does not exist"
+
+    private static func opening(only path: String) -> RecordedHostServices.Answer {
+        .answer { input in
+            guard input == .string(path) else { throw PluginHostServiceError.pathNotFound(missingPath) }
+            return .null
+        }
+    }
+
     func testAValueTooLargeToSendThrowsTheSameCatchableError() throws {
         let storage = PluginStorage(directory: temporaryDirectory())
         let plugin = try writePlugin(capabilities: [], script: """

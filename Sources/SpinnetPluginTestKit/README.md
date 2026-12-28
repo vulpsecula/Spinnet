@@ -119,8 +119,8 @@ Each Host Service answers every request the same way:
 
 - `.value(json)` returns a value.
 - `.failure(error)` fails with a `PluginHostServiceError`, which ends the run
-  as the Host's failure would; `storageLimitExceeded` reaches the script as
-  an error it may catch, as the Host's does.
+  as the Host's failure would; `storageLimitExceeded` and `pathNotFound`
+  reach the script as errors it may catch, as the Host's do.
 - `.answer { input in ... }` computes the answer from the request's input.
 - `try .encoding(value)` returns an `Encodable` value, such as a
   `FocusedWindow`, encoded as the Host encodes it.
