@@ -98,6 +98,7 @@ final class SpinnetMasterSwitchView: HostView {
             motion.toValue = value
             motion.duration = 0.45
             motion.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            motion.fillMode = .backwards
             iconLayer.add(motion, forKey: key)
         }
     }

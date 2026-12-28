@@ -2,11 +2,14 @@ import AppKit
 import QuartzCore
 
 extension HostMotion {
+    /// Fills backwards: the first frame can be drawn for a time before the
+    /// animation begins, and would otherwise show the value it ends at.
     func animation(keyPath: String) -> CAAnimation {
         if HostStyle.reduceMotion {
             let animation = CABasicAnimation(keyPath: keyPath)
             animation.duration = 0.12
             animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animation.fillMode = .backwards
             return animation
         }
 
@@ -14,6 +17,7 @@ extension HostMotion {
         animation.mass = 1
         (animation.stiffness, animation.damping) = caSpring
         animation.duration = animation.settlingDuration
+        animation.fillMode = .backwards
         return animation
     }
 
@@ -209,6 +213,7 @@ enum HostPointerMotion {
             animation.fromValue = NSValue(caTransform3D: from)
             animation.duration = pressed ? pressDuration : hoverDuration
             animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animation.fillMode = .backwards
             layer.add(animation, forKey: "transform")
         } else {
             layer.removeAnimation(forKey: "transform")

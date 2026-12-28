@@ -262,11 +262,14 @@ final class MenuPresentationController {
         content.wantsLayer = true
         guard let layer = content.layer else { return }
         layer.removeAllAnimations()
+        // The first frame can be drawn for a time before the animations begin.
+        // Unless they fill backwards, it shows the finished Menu: a flash.
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
         fade.duration = HostStyle.reduceMotion ? 0.12 : 0.2
         fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        fade.fillMode = .backwards
         layer.add(fade, forKey: "materialise.opacity")
         guard !HostStyle.reduceMotion else { return }
         let centre = CGPoint(x: content.bounds.midX, y: content.bounds.midY)
@@ -283,6 +286,7 @@ final class MenuPresentationController {
         spring.fromValue = NSValue(caTransform3D: scaled(0.94))
         spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
         spring.duration = spring.settlingDuration
+        spring.fillMode = .backwards
         layer.sublayerTransform = CATransform3DIdentity
         layer.add(spring, forKey: "materialise.scale")
     }

@@ -300,6 +300,7 @@ final class SettingsEditorModeView: HostView {
         slide?.toValue = shown ? 0 : offset
         let group = CAAnimationGroup()
         group.animations = [fade, slide].compactMap { $0 }
+        group.fillMode = .backwards
         group.duration = max(fade?.duration ?? 0, slide?.duration ?? 0)
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak view] in

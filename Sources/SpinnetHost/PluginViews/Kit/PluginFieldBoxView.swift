@@ -109,6 +109,7 @@ final class PluginFieldBoxView: HostView {
         let animation = CABasicAnimation(keyPath: key)
         animation.fromValue = color
         animation.duration = 0.18
+        animation.fillMode = .backwards
         animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer.add(animation, forKey: key)
     }
