@@ -309,7 +309,8 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   Plugin shows that Plugin's icon. A menu opened on a thing lists what can be
   done with it, never its name or its settings: the thing is selected behind it.
 - **Choosing an icon** uses a panel under the icon that stays open while icons
-  and colours are tried, each shown at once. Its height is the same on every
+  and colours are tried, each shown at once. Its pages are Lucide, SF Symbols
+  and Images; it opens on the chosen icon's page, else on Lucide. Its height is the same on every
   page. A search counts its matches in both icon sets on their segments, and a
   page without any offers the other's. Reset Icon and Color is its last row.
 - **Choosing an App** uses the App list, a panel under its pop-up with the

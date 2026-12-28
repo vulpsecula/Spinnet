@@ -13,14 +13,13 @@ struct MenuItemIconState {
 
 final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
     enum Page: Int, CaseIterable {
-        case symbols, lucide, images
+        case lucide, symbols, images
 
         static func showing(_ state: MenuItemIconState) -> Page {
             switch state.icon {
             case .symbol?: return .symbols
-            case .lucide?: return .lucide
             case .picture?: return .images
-            case nil: return state.defaultIcon.isSingleColour ? .symbols : .images
+            case .lucide?, nil: return .lucide
             }
         }
     }
@@ -72,7 +71,7 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
         search.field.delegate = self
         search.onClear = { [weak self] in self?.show(query: "") }
         groups.onSelect = { [weak self] in self?.show(group: $0) }
-        pages.onSelect = { [weak self] in self?.show(page: Page(rawValue: $0) ?? .symbols) }
+        pages.onSelect = { [weak self] in self?.show(page: Page(rawValue: $0) ?? .lucide) }
         empty.onShowOther = { [weak self] in
             guard let self else { return }
             show(page: self.page == .symbols ? .lucide : .symbols)
@@ -159,7 +158,7 @@ final class MenuItemIconPanel: HostView, NSTextFieldDelegate {
         lucideMatches = MenuItemIconQuery(query).matches(in: lucide.filter { group == nil || $0.group == group?.rawValue },
                                                          name: \.icon.name, words: \.words)
         func title(_ name: String, _ count: Int) -> String { isSearching ? "\(name) \(count)" : name }
-        let titles = [title("SF Symbols", symbolMatches.count), title("Lucide", lucideMatches.count), localized("Images")] // Not localized: names
+        let titles = [title("Lucide", lucideMatches.count), title("SF Symbols", symbolMatches.count), localized("Images")] // Not localized: names
         if pages.titles != titles { pages.titles = titles }
         refreshPage()
     }

@@ -334,7 +334,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         let panel = picker.makePanel()
         panel.layoutSubtreeIfNeeded()
         try find(NSButton.self, in: panel) { $0.accessibilityLabel() == "star" }.performClick(nil)
-        XCTAssertEqual(content.draft.ownIcon, "star")
+        XCTAssertEqual(content.draft.ownIcon, .lucide("star"))
         try find(NSButton.self, in: panel) { $0.accessibilityLabel() == "Teal" }.performClick(nil)
         XCTAssertEqual(content.draft.iconColor, .teal)
         XCTAssertEqual(try content.draft.makeConfiguration().menu.slots[0].item?.iconColor, .teal)

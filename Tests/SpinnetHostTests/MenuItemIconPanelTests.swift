@@ -74,11 +74,11 @@ final class MenuItemIconPanelTests: XCTestCase {
 
     func testThePanelOpensOnThePageOfTheIcon() {
         let picture = MenuItemIcon(picture: .init(url: URL(fileURLWithPath: "/a.png"), darkURL: nil, isTemplate: false))
-        XCTAssertEqual(panel().page, .symbols)
+        XCTAssertEqual(panel().page, .lucide)
         XCTAssertEqual(panel(icon: "star").page, .symbols)
         XCTAssertEqual(panel(icon: .lucide("rocket")).page, .lucide)
         XCTAssertEqual(panel(icon: .picture(String(repeating: "a", count: 64) + ".png")).page, .images)
-        XCTAssertEqual(panel(defaultIcon: picture).page, .images)
+        XCTAssertEqual(panel(defaultIcon: picture).page, .lucide)
     }
 
     func testTheChosenIconIsOnViewAndOnlyCellsOnViewExist() throws {
@@ -89,23 +89,24 @@ final class MenuItemIconPanelTests: XCTestCase {
 
     func testSearchCountsBothSetsAndOffersTheOther() throws {
         let panel = panel()
-        XCTAssertEqual(try titles(of: panel), ["SF Symbols", "Lucide", "Images"])
+        XCTAssertEqual(try titles(of: panel), ["Lucide", "SF Symbols", "Images"])
+        panel.show(page: .symbols)
         panel.show(query: "time")
         let grid = try grid(of: panel)
         XCTAssertEqual(grid.sections.map(\.title), ["Matches for “time”"])
-        XCTAssertEqual(try titles(of: panel)[0], "SF Symbols \(grid.sections[0].choices.count)")
+        XCTAssertEqual(try titles(of: panel)[1], "SF Symbols \(grid.sections[0].choices.count)")
         XCTAssertTrue(grid.sections[0].choices.contains { $0.name == "clock" }, "Found by what it shows")
 
         panel.show(query: "zodiac")
-        XCTAssertEqual(try titles(of: panel)[0], "SF Symbols 0")
+        XCTAssertEqual(try titles(of: panel)[1], "SF Symbols 0")
         XCTAssertTrue(grid.isHidden)
-        let count = try XCTUnwrap(titles(of: panel)[1].split(separator: " ").last)
+        let count = try XCTUnwrap(titles(of: panel)[0].split(separator: " ").last)
         try button("Show \(count) in Lucide", in: panel).performClick(nil)
         XCTAssertEqual(panel.page, .lucide)
         XCTAssertFalse(grid.isHidden)
 
         panel.show(query: "")
-        XCTAssertEqual(try titles(of: panel), ["SF Symbols", "Lucide", "Images"])
+        XCTAssertEqual(try titles(of: panel), ["Lucide", "SF Symbols", "Images"])
     }
 
     func testAnIconStandsUprightInTheGrid() throws {
@@ -123,6 +124,7 @@ final class MenuItemIconPanelTests: XCTestCase {
 
     func testAGroupFiltersBothSets() throws {
         let panel = panel()
+        panel.show(page: .symbols)
         panel.show(group: 1 + MenuItemIconGroup.allCases.firstIndex(of: .development)!)
         XCTAssertEqual(try grid(of: panel).sections.map(\.title), ["Development"])
         panel.show(page: .lucide)
@@ -137,7 +139,7 @@ final class MenuItemIconPanelTests: XCTestCase {
         XCTAssertEqual(try grid(of: panel).color, .purple)
         XCTAssertTrue(reset.isEnabled)
         try button("heart", in: panel).performClick(nil)
-        XCTAssertEqual(changes.last?.icon, "heart")
+        XCTAssertEqual(changes.last?.icon, .lucide("heart"))
         XCTAssertEqual(changes.last?.color, .purple)
         reset.performClick(nil)
         XCTAssertNil(try XCTUnwrap(changes.last).icon)
@@ -187,6 +189,7 @@ final class MenuItemIconPanelTests: XCTestCase {
         }
         let own = finder("/System/Library/CoreServices/Finder.app"), other = finder("/System/Applications/Calculator.app")
         let panel = panel(defaultIcon: own, offers: [.init(title: "Finder", icon: own), .init(title: "Calculator", icon: other)])
+        panel.show(page: .images)
         XCTAssertTrue(try button("Finder", in: panel).isAccessibilitySelected())
         try button("Calculator", in: panel).performClick(nil)
         let name = try XCTUnwrap(changes.last?.icon?.pictureName)
