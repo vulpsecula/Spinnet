@@ -38,10 +38,15 @@ to run it, or elsewhere outside the Menu to cancel. Items without Alternate
 Actions have no ring, and unavailable Actions remain visible but disabled. Its
 Configuration Sheet saves or cancels edits together; Menu arrangement,
 appearance and triggers save automatically. The sheet's icon picker offers
-system symbols and, with Choose Image, a picture of the user's own. Spinnet
-keeps a copy of it, so the icon stays when the original file is moved or
+system symbols, Lucide icons, the icons of what the Menu Item opens and, with
+Choose, a picture of the user's own, and nine colours for an icon in a single
+colour. Typing the name of any system symbol finds it, listed or not. Spinnet
+keeps a copy of a picture, so the icon stays when the original file is moved or
 deleted, and removes copies no Menu Item uses at the next launch. Unavailable Actions keep their
 Slots and can be repaired in Settings.
+
+`script/build_lucide_library.py` writes the picker's Lucide icons,
+`LucideIcons.deflate`, from the Lucide release it names.
 
 App Overrides change what some Slots contain for one App. Choose the App in
 the Menu Editor's App switcher, or add it from running Apps or Applications;

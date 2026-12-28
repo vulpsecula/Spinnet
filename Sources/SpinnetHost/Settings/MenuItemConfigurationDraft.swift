@@ -12,6 +12,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
 
     @Published var alias: String
     @Published var ownIcon: MenuItemOwnIcon?
+    @Published var iconColor: MenuItemIconColor?
     @Published var primaryCommandID: CommandID {
         didSet { primaryCommandDidChange(from: oldValue) }
     }
@@ -43,6 +44,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
 
         alias = item?.alias ?? ""
         ownIcon = item?.icon
+        iconColor = item?.iconColor
         savedDefaultIcon = MenuItemIcon.resolve(
             ownIcon: nil, primary: primaryAction, in: plugins,
             availability: primaryAction.map(plugins.availability(of:)) ?? .unavailable(.commandMissing)
@@ -243,6 +245,10 @@ final class MenuItemConfigurationDraft: ObservableObject {
                                     in: plugins, availability: .available)
     }
 
+    var iconOffers: [MenuItemIcon.Offer] {
+        manifest.map { MenuItemIcon.offers(primary: primaryCommandID, input: inputValue(for: primaryCommandID), manifest: $0) } ?? []
+    }
+
     func icon(for commandID: CommandID) -> MenuItemIcon {
         guard command(commandID) != nil else { return .neutral }
         return MenuItemIcon.resolve(command: commandID, input: inputValue(for: commandID), of: pluginID, in: plugins,
@@ -276,7 +282,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
         let editor = addsSlot ? try editor.addingSlot(at: slotIndex) : editor
         guard let pluginID, manifest != nil else {
             return try editor.presentedMenuItem(
-                in: editor.configuration, at: slotIndex, alias: normalizedAlias, icon: ownIcon, for: app
+                in: editor.configuration, at: slotIndex, alias: normalizedAlias, icon: ownIcon, iconColor: iconColor, for: app
             )
         }
         guard selectedCommands.first?.id == primaryCommandID else {
@@ -294,7 +300,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
             preserveUnselectedAlternates: true,
             for: app
         )
-        return try editor.presentedMenuItem(in: candidate, at: slotIndex, alias: normalizedAlias, icon: ownIcon, for: app)
+        return try editor.presentedMenuItem(in: candidate, at: slotIndex, alias: normalizedAlias, icon: ownIcon, iconColor: iconColor, for: app)
     }
 
     func makeSaveDraft(typedSecrets: [String: String] = [:], consent: HTTPSEndpointConsent? = nil,

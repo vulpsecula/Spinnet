@@ -44,7 +44,7 @@ enum MenuPresentationFactory {
                         plugins.targetName($0.commandID, input: $0.input, of: $0.pluginID) ?? plugins.presetName($0.pluginID)
                     },
                     icon: MenuItemIcon.resolve(
-                        ownIcon: item.icon, primary: primaryAction, in: plugins, availability: primary.availability
+                        ownIcon: item.icon, iconColor: item.iconColor, primary: primaryAction, in: plugins, availability: primary.availability
                     )
                 )
             )

@@ -111,6 +111,7 @@ final class RadialMenuView: NSView {
         var isDark = false
         var isTemplate = false
         var opacity: CGFloat = 1
+        var lucide: LucideIcon? = nil
     }
 
     private struct MenuIconImageKey: Hashable {
@@ -121,6 +122,7 @@ final class RadialMenuView: NSView {
         let isDark: Bool
         let isTemplate: Bool
         let opacity: CGFloat
+        let lucide: LucideIcon?
     }
     private var menuIconImageCache: [MenuIconImageKey: NSImage] = [:]
 
@@ -2990,10 +2992,12 @@ final class RadialMenuView: NSView {
     }
 
     private func iconDrawing(_ icon: MenuItemIcon, in rect: NSRect, colour: NSColor, isDimmed: Bool) -> MenuIconDrawing {
+        let colour = icon.color.map { HostStyle.color($0) } ?? colour
         var resolved = colour
         effectiveAppearance.performAsCurrentDrawingAppearance {
             resolved = colour.usingColorSpace(.sRGB) ?? colour
         }
+        if icon.color != nil, isDimmed { resolved = resolved.withAlphaComponent(0.4) }
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let pictureURL = icon.picture.flatMap { picture in
             (isDark ? picture.darkURL : nil) ?? picture.url
@@ -3002,7 +3006,7 @@ final class RadialMenuView: NSView {
         return MenuIconDrawing(
             symbolName: icon.drawable.symbolName, rect: rect, color: resolved,
             pictureURL: pictureURL, picture: pictureURL == nil ? nil : icon.picture, isDark: isDark, isTemplate: isTemplate,
-            opacity: pictureURL != nil && !isTemplate && isDimmed ? 0.4 : 1
+            opacity: pictureURL != nil && !isTemplate && isDimmed ? 0.4 : 1, lucide: icon.lucide
         )
     }
 
@@ -3146,12 +3150,19 @@ final class RadialMenuView: NSView {
 
     private func menuIconImage(for icon: MenuIconDrawing) -> NSImage? {
         let key = MenuIconImageKey(symbolName: icon.symbolName, side: Int(icon.rect.width.rounded()), color: icon.color,
-                                   picture: icon.picture, isDark: icon.isDark, isTemplate: icon.isTemplate, opacity: icon.opacity)
+                                   picture: icon.picture, isDark: icon.isDark, isTemplate: icon.isTemplate, opacity: icon.opacity,
+                                   lucide: icon.lucide)
         if let cached = menuIconImageCache[key] { return cached }
         if let picture = icon.picture, let source = PackagePictures.image(of: picture, isDark: icon.isDark), source.size.width > 0, source.size.height > 0 {
             let live = icon.rect.width * (icon.isTemplate ? MenuIconProportion.templatePicture : MenuIconProportion.colourPicture)
             let image = Self.pictureImage(source, side: live, tint: icon.isTemplate ? icon.color : nil,
                                           opacity: icon.opacity)
+            menuIconImageCache[key] = image
+            return image
+        }
+        if let lucide = icon.lucide {
+            let side = (icon.rect.width * MenuIconProportion.symbol * MenuIconProportion.lucide).rounded()
+            let image = lucide.image(size: side, color: icon.color)
             menuIconImageCache[key] = image
             return image
         }

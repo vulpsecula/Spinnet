@@ -628,6 +628,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private func prepareIcons(for configuration: HostConfiguration) {
         let plugins = InstalledPlugins(registry: registry, resourceAvailability: HostResourceAvailability.missingReason)
         WebsiteIcons.current?.prepare(for: plugins.websites(of: configuration.actions))
+        LucideLibrary.prepare(Set(configuration.menu.allItems.compactMap { $0.icon?.lucideName }))
         PackagePictures.warm(makeMenuSlots(from: configuration))
     }
 

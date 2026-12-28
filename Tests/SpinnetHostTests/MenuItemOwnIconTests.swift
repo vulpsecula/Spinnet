@@ -100,16 +100,18 @@ final class MenuItemOwnIconTests: XCTestCase {
         XCTAssertEqual(MenuItemConfigurationDraft(editor: model.editor, slotIndex: 0).defaultIcon, .neutral)
     }
 
+    private func names(_ query: String) -> [String] { MenuItemIconPicker.symbols(matching: query).map(\.name) }
+
     func testTheSymbolPickerSearchesItsSymbolsAndAcceptsAnyKnownSymbolName() {
-        XCTAssertFalse(MenuItemIconPicker.symbols(matching: "").isEmpty)
-        XCTAssertTrue(MenuItemIconPicker.symbols(matching: "").allSatisfy {
+        XCTAssertFalse(names("").isEmpty)
+        XCTAssertTrue(names("").allSatisfy {
             NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
         }, "Every offered symbol draws on this macOS")
-        XCTAssertTrue(MenuItemIconPicker.symbols(matching: "STAR").contains("star"))
-        XCTAssertFalse(MenuItemIconPicker.symbols(matching: "star").contains("folder"))
-        XCTAssertEqual(MenuItemIconPicker.symbols(matching: "  airplane.departure "), ["airplane.departure"],
+        XCTAssertTrue(names("STAR").contains("star"))
+        XCTAssertFalse(names("star").contains("folder"))
+        XCTAssertEqual(names("  airplane.ticket ").first, "airplane.ticket",
                        "A symbol name typed in full is offered even when the list lacks it")
-        XCTAssertEqual(MenuItemIconPicker.symbols(matching: "no.such.symbol.anywhere"), [])
+        XCTAssertEqual(names("no.such.symbol.anywhere"), [])
     }
 
     func testTheIconMovesWithTheMenuItemToAnotherMenuSlot() throws {
@@ -192,5 +194,33 @@ final class MenuItemOwnIconTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(MenuItemConfiguration.self, from: bad).icon)
         let good = Data(#"{"primary_action_id": "run", "icon": "star.fill"}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(MenuItemConfiguration.self, from: good).icon, "star.fill")
+    }
+
+    func testALucideIconAndAColourAreSavedAndUnknownOnesDropped() throws {
+        func item(_ members: String) throws -> MenuItemConfiguration {
+            try JSONDecoder().decode(MenuItemConfiguration.self, from: Data(#"{"primary_action_id": "run"\#(members)}"#.utf8))
+        }
+        let chosen = try item("").withIcon(.lucide("rocket")).withIconColor(.teal)
+        let saved = try JSONEncoder().encode(chosen)
+        XCTAssertEqual(try JSONDecoder().decode(MenuItemConfiguration.self, from: saved), chosen)
+        let members = try XCTUnwrap(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        XCTAssertNil(members["icon"], "An older Spinnet reads a string it knows or nothing")
+        XCTAssertEqual(try item(#", "icon": "star", "icon_color": "mauve""#).icon, "star")
+        XCTAssertNil(try item(#", "icon": "star", "icon_color": "mauve""#).iconColor)
+        XCTAssertNil(try item(#", "icon_color": 7, "icon_lucide": ["x"]"#).iconColor)
+        XCTAssertNil(try item(#", "icon_lucide": "../x""#).icon)
+        XCTAssertEqual(try item(#", "icon_lucide": 5, "icon": "star""#).icon, "star")
+    }
+
+    func testAColourAloneIsAnEditAndAnAppKeepsItsOwn() throws {
+        let (model, _) = try makeModel()
+        model.addApp(bundleIdentifier: safari.rawValue, name: "Safari")
+        let draft = MenuItemConfigurationDraft(editor: model.editor, app: model.editedAppID, slotIndex: 0)
+        draft.iconColor = .pink
+        model.saveMenuItemConfiguration(try draft.makeConfiguration())
+        XCTAssertEqual(model.menuSlots[0].appOverride, .overridden)
+        XCTAssertEqual(model.menuSlots[0].item?.icon, MenuItemIcon(symbolName: "music.note").colored(.pink))
+        XCTAssertNil(model.editor.configuration.menu.slots(for: nil)[0].item?.iconColor)
+        XCTAssertEqual(MenuItemConfigurationDraft(editor: model.editor, app: model.editedAppID, slotIndex: 0).iconColor, .pink)
     }
 }

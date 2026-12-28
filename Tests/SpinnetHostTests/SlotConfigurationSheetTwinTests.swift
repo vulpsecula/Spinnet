@@ -13,7 +13,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             for chosen: MenuItemOwnIcon? in [nil, "star"] {
                 let label = chosen?.symbolName ?? "default"
                 try checkAppearance("IconPicker-\(label)-\(scale)", width: 492, scale: scale) {
-                    MenuItemIconPickerView(icon: chosen, defaultIcon: defaultIcon, onChange: { _ in })
+                    MenuItemIconPickerView(icon: chosen, defaultIcon: defaultIcon, onChange: { _, _ in })
                 }
             }
         }

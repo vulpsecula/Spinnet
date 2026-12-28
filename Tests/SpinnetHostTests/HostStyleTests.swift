@@ -75,7 +75,8 @@ final class HostStyleTests: XCTestCase {
         XCTAssertEqual(SVGPath.path("m1 1h2v2l1 1"), SVGPath.path("M1 1H3V3L4 4"))
         XCTAssertEqual(SVGPath.path("M0 0C0 1 1 2 2 2s2 1 2 2"), SVGPath.path("M0 0C0 1 1 2 2 2C3 2 4 3 4 4"))
         XCTAssertNil(SVGPath.path("M1"))
-        XCTAssertNil(SVGPath.path("M0 0Q1 1 2 2"))
+        XCTAssertEqual(SVGPath.path("M0 0q1 1 2 0t2 0"), SVGPath.path("M0 0Q1 1 2 0Q3 -1 4 0"))
+        XCTAssertNil(SVGPath.path("M0 0Q1 1"))
     }
 
     private func everyIcon() throws -> [LucideIcon] {

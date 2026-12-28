@@ -20,12 +20,37 @@ struct MenuItemIconPictures {
     }
 
     func add(contentsOf file: URL) throws -> String {
-        let data = try Data(contentsOf: file)
+        try add(Data(contentsOf: file), titled: file.deletingPathExtension().lastPathComponent)
+    }
+
+    func add(_ data: Data, titled title: String) throws -> String {
         guard let png = Self.icon(from: data) else { throw PictureError.unreadable }
         let name = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined() + ".png"
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try png.write(to: directory.appendingPathComponent(name), options: .atomic)
+        let url = directory.appendingPathComponent(name)
+        try png.write(to: url, options: .atomic)
+        let title = Data(title.utf8.prefix(256))
+        _ = title.withUnsafeBytes { setxattr(url.path, Self.titleAttribute, $0.baseAddress, $0.count, 0, 0) }
         return name
+    }
+
+    private static let titleAttribute = "com.spinnet.icon-title"
+
+    /// The name of the file a picture was copied from; nil for one copied
+    /// before names were kept.
+    func title(of name: String) -> String? {
+        guard let url = url(of: name) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: 256)
+        let count = getxattr(url.path, Self.titleAttribute, &bytes, bytes.count, 0, 0)
+        return count > 0 ? String(decoding: bytes.prefix(count), as: UTF8.self) : nil
+    }
+
+    /// Newest first.
+    var names: [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return files.filter { MenuItemOwnIcon.isPictureName($0.lastPathComponent) }.map { file in
+            (file.lastPathComponent, (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast)
+        }.sorted { ($0.1, $0.0) > ($1.1, $1.0) }.map(\.0)
     }
 
     /// Only for launch: until then a picture no Slot uses may still come back

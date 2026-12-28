@@ -128,7 +128,7 @@ final class MenuItemIconPictureTests: XCTestCase {
 
     func testChoosingAnImageInThePickerSetsTheIconAndCancellingKeepsIt() throws {
         var chosen: [MenuItemOwnIcon?] = []
-        let picker = MenuItemIconPickerView(icon: "star", defaultIcon: MenuItemIcon(symbolName: "globe")) { chosen.append($0) }
+        let picker = MenuItemIconPickerView(icon: "star", defaultIcon: MenuItemIcon(symbolName: "globe")) { icon, _ in chosen.append(icon) }
         picker.askForPicture = { nil }
         try chooseImage(in: picker)
         XCTAssertTrue(chosen.isEmpty)
@@ -146,7 +146,7 @@ final class MenuItemIconPictureTests: XCTestCase {
                                 backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let picker = MenuItemIconPickerView(icon: "star", defaultIcon: MenuItemIcon(symbolName: "globe")) { _ in
+        let picker = MenuItemIconPickerView(icon: "star", defaultIcon: MenuItemIcon(symbolName: "globe")) { _, _ in
             XCTFail("The icon must not change")
         }
         window.contentView?.addSubview(picker)
@@ -167,8 +167,14 @@ final class MenuItemIconPictureTests: XCTestCase {
         XCTAssertLessThanOrEqual(reason.size(forWidth: .infinity).width, reason.frame.width)
     }
 
+    private func imagesPage(of picker: MenuItemIconPickerView) -> NSView {
+        let panel = picker.makePanel()
+        panel.show(page: .images)
+        return panel
+    }
+
     private func chooseImage(in picker: MenuItemIconPickerView) throws {
         func buttons(_ view: NSView) -> [NSButton] { (view as? NSButton).map { [$0] } ?? view.subviews.flatMap(buttons) }
-        try XCTUnwrap(buttons(picker.makeSymbolPicker()).first { $0.title == localized("Choose Image") }).performClick(nil)
+        try XCTUnwrap(buttons(imagesPage(of: picker)).first { $0.accessibilityLabel() == localized("Choose Image") }).performClick(nil)
     }
 }

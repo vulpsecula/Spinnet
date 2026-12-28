@@ -301,7 +301,7 @@ final class MenuDragGhost {
         return NSImage(size: NSSize(width: side, height: side), flipped: false) { bounds in
             var accent = NSColor.controlAccentColor
             appearance.performAsCurrentDrawingAppearance {
-                accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
+                accent = (icon?.color.map(HostStyle.color) ?? .controlAccentColor).usingColorSpace(.sRGB) ?? .systemBlue
             }
             if let source, !isTemplate {
                 RadialMenuView.pictureImage(source, side: side, tint: nil, opacity: 1).draw(in: bounds)
@@ -319,6 +319,8 @@ final class MenuDragGhost {
                                    width: glyphSide, height: glyphSide)
             if let source, isTemplate {
                 RadialMenuView.pictureImage(source, side: glyphSide, tint: accent, opacity: 1).draw(in: glyphRect)
+            } else if let lucide = icon?.lucide {
+                lucide.image(size: glyphSide, color: accent).draw(in: glyphRect)
             } else {
                 let name = icon?.drawable.symbolName ?? "square.dashed"
                 let configuration = NSImage.SymbolConfiguration(pointSize: glyphSide * 0.82, weight: .regular)

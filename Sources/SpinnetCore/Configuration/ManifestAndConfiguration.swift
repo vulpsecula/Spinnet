@@ -1079,6 +1079,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
     public let primaryActionID: ActionID
     public let alias: String?
     public let icon: MenuItemOwnIcon?
+    /// Colours the user's own icon or, without one, the default icon.
+    public let iconColor: MenuItemIconColor?
     public let alternateActionIDs: [ActionID]
     /// Kept so an unticked Action can be enabled again later with its
     /// parameters.
@@ -1091,7 +1093,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         disabledAlternateActionIDs: [ActionID] = [],
         alternateActionOrder: [ActionID]? = nil,
         alias: String? = nil,
-        icon: MenuItemOwnIcon? = nil
+        icon: MenuItemOwnIcon? = nil,
+        iconColor: MenuItemIconColor? = nil
     ) throws {
         guard !primaryActionID.rawValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ConfigurationError.invalidMenu("Primary Action ID is empty")
@@ -1124,26 +1127,32 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         self.primaryActionID = primaryActionID
         self.alias = Self.normalizedAlias(alias)
         self.icon = icon?.normalized
+        self.iconColor = iconColor
         self.alternateActionIDs = alternateActionIDs
         self.disabledAlternateActionIDs = disabledAlternateActionIDs
         self.alternateActionOrder = resolvedAlternateActionOrder
     }
 
-    private init(copying item: Self, alias: String?, icon: MenuItemOwnIcon?) {
+    private init(copying item: Self, alias: String?, icon: MenuItemOwnIcon?, iconColor: MenuItemIconColor?) {
         self.primaryActionID = item.primaryActionID
         self.alias = Self.normalizedAlias(alias)
         self.icon = icon?.normalized
+        self.iconColor = iconColor
         self.alternateActionIDs = item.alternateActionIDs
         self.disabledAlternateActionIDs = item.disabledAlternateActionIDs
         self.alternateActionOrder = item.alternateActionOrder
     }
 
     public func withAlias(_ alias: String?) -> Self {
-        Self(copying: self, alias: alias, icon: icon)
+        Self(copying: self, alias: alias, icon: icon, iconColor: iconColor)
+    }
+
+    public func withIconColor(_ iconColor: MenuItemIconColor?) -> Self {
+        Self(copying: self, alias: alias, icon: icon, iconColor: iconColor)
     }
 
     public func withIcon(_ icon: MenuItemOwnIcon?) -> Self {
-        Self(copying: self, alias: alias, icon: icon)
+        Self(copying: self, alias: alias, icon: icon, iconColor: iconColor)
     }
 
     private static func normalizedAlias(_ alias: String?) -> String? {
@@ -1161,6 +1170,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         case alias
         case icon
         case iconPicture = "icon_picture"
+        case iconLucide = "icon_lucide"
+        case iconColor = "icon_color"
         case alternateActionIDs = "alternate_action_ids"
         case disabledAlternateActionIDs = "disabled_alternate_action_ids"
         case alternateActionOrder = "alternate_action_order"
@@ -1186,7 +1197,9 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
             ),
             alias: container.decodeIfPresent(String.self, forKey: .alias),
             icon: container.decodeIfPresent(String.self, forKey: .iconPicture).map(MenuItemOwnIcon.picture)
-                ?? container.decodeIfPresent(String.self, forKey: .icon).map(MenuItemOwnIcon.symbol)
+                ?? (try? container.decodeIfPresent(String.self, forKey: .iconLucide)).map(MenuItemOwnIcon.lucide)
+                ?? container.decodeIfPresent(String.self, forKey: .icon).map(MenuItemOwnIcon.symbol),
+            iconColor: (try? container.decodeIfPresent(String.self, forKey: .iconColor)).flatMap(MenuItemIconColor.init)
         )
     }
 
@@ -1196,6 +1209,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         try container.encodeIfPresent(alias, forKey: .alias)
         try container.encodeIfPresent(icon?.symbolName, forKey: .icon)
         try container.encodeIfPresent(icon?.pictureName, forKey: .iconPicture)
+        try container.encodeIfPresent(icon?.lucideName, forKey: .iconLucide)
+        try container.encodeIfPresent(iconColor?.rawValue, forKey: .iconColor)
         try container.encode(alternateActionIDs, forKey: .alternateActionIDs)
         if !disabledAlternateActionIDs.isEmpty {
             try container.encode(disabledAlternateActionIDs, forKey: .disabledAlternateActionIDs)

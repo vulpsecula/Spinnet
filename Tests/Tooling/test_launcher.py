@@ -57,7 +57,7 @@ if name == "swift":
         (strings.parent / "StatusItemTemplate.pdf").write_text("fixture template")
         for name in ["HubSpinnetSubject.png", "StageVideo.mp4", "StageVideoDark.mp4",
                      "StagePoster.jpg", "StagePosterDark.jpg",
-                     "Lucide-LICENSE.txt", "Sparkle-LICENSE.txt"]:
+                     "LucideIcons.deflate", "Lucide-LICENSE.txt", "Sparkle-LICENSE.txt"]:
             (strings.parent / name).write_text("fixture")
         for part in ["Autoupdate", "Updater.app/Contents", "XPCServices/Installer.xpc"]:
             (build / "Sparkle.framework/Versions/B" / part).mkdir(parents=True, exist_ok=True)

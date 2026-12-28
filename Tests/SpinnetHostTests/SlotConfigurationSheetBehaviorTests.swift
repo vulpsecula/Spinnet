@@ -9,7 +9,7 @@ import SpinnetWindowing
 @MainActor
 final class SlotConfigurationSheetBehaviorTests: XCTestCase {
     func testChooseIconOpensThePicker() throws {
-        let picker = MenuItemIconPickerView(icon: nil, defaultIcon: MenuItemIcon(symbolName: "star"), onChange: { _ in })
+        let picker = MenuItemIconPickerView(icon: nil, defaultIcon: MenuItemIcon(symbolName: "star"), onChange: { _, _ in })
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled],
                                 backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -331,12 +331,17 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(try alias(in: content).placeholderString, "Secondary")
 
         let picker = try find(MenuItemIconPickerView.self, in: content)
-        let grid = picker.makeSymbolPicker()
-        try find(NSButton.self, in: grid) { $0.accessibilityLabel() == "star" }.performClick(nil)
+        let panel = picker.makePanel()
+        panel.layoutSubtreeIfNeeded()
+        try find(NSButton.self, in: panel) { $0.accessibilityLabel() == "star" }.performClick(nil)
         XCTAssertEqual(content.draft.ownIcon, "star")
+        try find(NSButton.self, in: panel) { $0.accessibilityLabel() == "Teal" }.performClick(nil)
+        XCTAssertEqual(content.draft.iconColor, .teal)
+        XCTAssertEqual(try content.draft.makeConfiguration().menu.slots[0].item?.iconColor, .teal)
         content.layoutSubtreeIfNeeded()
-        try findButton("Use Default", in: picker.makeSymbolPicker()).performClick(nil)
+        try findButton("Reset Icon and Color", in: panel).performClick(nil)
         XCTAssertNil(content.draft.ownIcon)
+        XCTAssertNil(content.draft.iconColor)
         XCTAssertEqual(fixture.editor.configuration, before)
         assertUnambiguous(in: content)
     }

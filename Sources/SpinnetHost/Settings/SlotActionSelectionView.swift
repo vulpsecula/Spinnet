@@ -76,6 +76,7 @@ final class SlotActionSelectionView: PluginSheetStack {
             source.isTemplate = picture.isTemplate
             return source
         }
+        if let lucide = icon.lucide { return lucide.image(size: side) }
         return NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)
     }
 

@@ -2,6 +2,8 @@ import AppKit
 
 enum MenuIconProportion {
     static let symbol: CGFloat = 0.72
+    /// A Lucide icon's box beside a symbol of point size 1: their circles match.
+    static let lucide: CGFloat = 1.2
     static let colourPicture: CGFloat = 31 / 38
     static let templatePicture: CGFloat = 32 / 38
 
@@ -51,6 +53,8 @@ final class MenuItemIconImageView: HostView {
             : side
     }
 
+    private var shownTint: NSColor { icon.color.map(HostStyle.color) ?? tint }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let image = packagePicture, let graphics = NSGraphicsContext.current else { return }
         let scale = pictureSide / max(image.size.width, image.size.height)
@@ -64,7 +68,7 @@ final class MenuItemIconImageView: HostView {
             context.saveGState()
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            tint.setFill()
+            shownTint.setFill()
             rect.fill(using: .sourceIn)
             context.endTransparencyLayer()
             context.restoreGState()
@@ -91,9 +95,10 @@ final class MenuItemIconImageView: HostView {
             } else {
                 packagePicture = nil
                 let configuration = NSImage.SymbolConfiguration(pointSize: symbolPointSize, weight: .regular)
-                imageView.image = NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)?
+                imageView.image = icon.lucide?.image(size: (symbolPointSize * MenuIconProportion.lucide).rounded())
+                    ?? NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)?
                     .withSymbolConfiguration(configuration)
-                imageView.contentTintColor = tint
+                imageView.contentTintColor = shownTint
                 let size = imageView.image?.size ?? .zero
                 let width = imageView.image.map { $0.alignmentRect.width } ?? 0
                 imageSize = NSSize(width: pixelRounded(width, .up), height: pixelRounded(size.height, .up))

@@ -93,6 +93,11 @@ an App icon's shape; a small or transparent one lies on white. A picture the
 user chose for a Menu Item keeps its proportions and transparency; one that
 fills its corners gets an App icon's rounding.
 
+**A Menu Item's icon can take a colour** when it is in a single colour: a
+system symbol, a Lucide icon or a Plugin's own symbol. The nine icon colours
+are `HostStyle` tokens with a value for Light and one for Dark; without one the
+icon takes the accent. A full-colour icon never takes a colour.
+
 **One Plugin, one icon.** A Menu Item placed from the Library shows the icon
 the Library shows, except where it opens a website, file, folder or App with an
 icon of its own.
@@ -303,6 +308,10 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   Lucide's, a Plugin's are system symbols, and an item that stands for a
   Plugin shows that Plugin's icon. A menu opened on a thing lists what can be
   done with it, never its name or its settings: the thing is selected behind it.
+- **Choosing an icon** uses a panel under the icon that stays open while icons
+  and colours are tried, each shown at once. Its height is the same on every
+  page. A search counts its matches in both icon sets on their segments, and a
+  page without any offers the other's. Reset Icon and Color is its last row.
 - **Choosing an App** uses the App list, a panel under its pop-up with the
   search focused: running Apps first, then every App by name; ↑ ↓ and Return
   choose. Choose in Finder is its last row, for an App the list does not have.

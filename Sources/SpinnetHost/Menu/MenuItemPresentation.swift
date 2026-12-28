@@ -35,6 +35,9 @@ struct MenuActionPresentation: Equatable {
 struct MenuItemIcon: Equatable, Hashable {
     let symbolName: String
     let picture: Picture?
+    private(set) var lucide: LucideIcon?
+    /// Nil for a full-colour picture, which is shown as it is.
+    private(set) var color: MenuItemIconColor?
 
     struct Picture: Equatable, Hashable {
         let url: URL
@@ -48,23 +51,36 @@ struct MenuItemIcon: Equatable, Hashable {
 
     static func resolve(
         ownIcon: MenuItemOwnIcon?,
+        iconColor: MenuItemIconColor? = nil,
         primary action: ActionConfiguration?,
         in plugins: InstalledPlugins,
         availability: ActionAvailability
     ) -> MenuItemIcon {
-        resolve(ownIcon: ownIcon, primary: action?.commandID, input: action?.input ?? .null, of: action?.pluginID,
+        resolve(ownIcon: ownIcon, iconColor: iconColor, primary: action?.commandID, input: action?.input ?? .null, of: action?.pluginID,
                 in: plugins, availability: availability)
     }
 
     static func resolve(
         ownIcon: MenuItemOwnIcon? = nil,
+        iconColor: MenuItemIconColor? = nil,
         primary commandID: CommandID?,
         input: JSONValue,
         of pluginID: PluginID?,
         in plugins: InstalledPlugins,
         availability: ActionAvailability
     ) -> MenuItemIcon {
-        if let icon = ownIcon.flatMap(MenuItemIcon.init(ownIcon:)) { return icon }
+        (ownIcon.flatMap(MenuItemIcon.init(ownIcon:))
+            ?? defaultIcon(primary: commandID, input: input, of: pluginID, in: plugins, availability: availability))
+            .colored(iconColor)
+    }
+
+    private static func defaultIcon(
+        primary commandID: CommandID?,
+        input: JSONValue,
+        of pluginID: PluginID?,
+        in plugins: InstalledPlugins,
+        availability: ActionAvailability
+    ) -> MenuItemIcon {
         guard let (manifest, root) = declaring(pluginID, in: plugins, availability: availability) else { return .neutral }
         let command = commandID.flatMap(manifest.command)
         if let command, let target = MenuItemIcon(targetOf: command, input: input) { return target }
@@ -95,14 +111,35 @@ struct MenuItemIcon: Equatable, Hashable {
     }
 
     private init?(targetOf command: CommandDeclaration, input: JSONValue) {
-        guard command.icon == nil else { return nil }
-        switch ActionTarget(command: command, input: input) {
-        case .path(let url)?: self.init(finderIconOf: url)
-        case .app(let bundleID)?: self.init(app: bundleID)
-        case .website(let url)?:
+        guard command.icon == nil, let target = ActionTarget(command: command, input: input) else { return nil }
+        self.init(target: target)
+    }
+
+    private init?(target: ActionTarget) {
+        switch target {
+        case .path(let url): self.init(finderIconOf: url)
+        case .app(let bundleID): self.init(app: bundleID)
+        case .website(let url):
             guard let icon = WebsiteIcons.current?.icon(for: url) else { return nil }
             self.init(picture: Picture(url: icon, darkURL: nil, isTemplate: false))
-        case nil: return nil
+        }
+    }
+
+    struct Offer: Equatable {
+        let title: String
+        let icon: MenuItemIcon
+    }
+
+    /// The pictures a Menu Item brings with it: the icon of what its Primary
+    /// Action opens and of the App its Plugin stands for.
+    static func offers(primary commandID: CommandID?, input: JSONValue, manifest: PluginManifest) -> [Offer] {
+        let target = commandID.flatMap(manifest.command).flatMap { ActionTarget(command: $0, input: input) }
+        let app = manifest.representedApp.map(ActionTarget.app)
+        return [app, target].compactMap { $0 }.reduce(into: []) { offers, target in
+            guard let icon = MenuItemIcon(target: target), !offers.contains(where: { $0.icon == icon }) else { return }
+            var title = target.displayName ?? ""
+            if case .website = target { title = localized("Website") }
+            offers.append(Offer(title: title, icon: icon))
         }
     }
 
@@ -148,6 +185,9 @@ struct MenuItemIcon: Equatable, Hashable {
         switch ownIcon {
         case .symbol(let name):
             self.init(symbolName: name)
+        case .lucide(let name):
+            guard let icon = LucideLibrary.icon(named: name) else { return nil }
+            self.init(lucide: icon)
         case .picture(let name):
             guard let url = MenuItemIconPictures.current?.url(of: name) else { return nil }
             self.init(picture: Picture(url: url, darkURL: nil, isTemplate: false))
@@ -159,13 +199,26 @@ struct MenuItemIcon: Equatable, Hashable {
         self.picture = nil
     }
 
+    init(lucide: LucideIcon) {
+        self.init(symbolName: Self.neutral.symbolName)
+        self.lucide = lucide
+    }
+
+    var isSingleColour: Bool { picture?.isTemplate ?? true }
+
+    func colored(_ color: MenuItemIconColor?) -> MenuItemIcon {
+        var icon = self
+        icon.color = isSingleColour ? color : nil
+        return icon
+    }
+
     init(picture: Picture) {
         self.symbolName = Self.neutral.symbolName
         self.picture = picture
     }
 
     var drawable: MenuItemIcon {
-        PackagePictures.hasSymbol(symbolName) ? self : .neutral
+        PackagePictures.hasSymbol(symbolName) ? self : Self.neutral.colored(color)
     }
 
     func menuImage(side: CGFloat, appearance: NSAppearance) -> NSImage? {
@@ -176,6 +229,7 @@ struct MenuItemIcon: Equatable, Hashable {
             image.isTemplate = picture.isTemplate
             return image
         }
+        if let lucide { return lucide.image(size: side) }
         let image = NSImage(systemSymbolName: drawable.symbolName, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: side * 0.8, weight: .regular))
         image?.isTemplate = true

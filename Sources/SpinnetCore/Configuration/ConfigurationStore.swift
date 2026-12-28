@@ -110,6 +110,7 @@ public final class HostConfigurationEditor {
         at index: Int,
         alias: String?,
         icon: MenuItemOwnIcon?,
+        iconColor: MenuItemIconColor? = nil,
         for app: AppBundleIdentifier? = nil
     ) throws -> HostConfiguration {
         let materialized = try materialized(base, at: index, for: app).configuration
@@ -120,7 +121,7 @@ public final class HostConfigurationEditor {
         guard let item = slots[index].item else {
             throw ConfigurationError.invalidMenu("Cannot rename an empty Menu Slot")
         }
-        slots[index] = .occupied(item.withAlias(alias).withIcon(icon))
+        slots[index] = .occupied(item.withAlias(alias).withIcon(icon).withIconColor(iconColor))
         let presented = try HostConfiguration(
             actions: materialized.actions,
             menu: menu(applying: slots, to: materialized.menu, for: app)
@@ -195,7 +196,8 @@ public final class HostConfigurationEditor {
             disabledAlternateActionIDs: item.disabledAlternateActionIDs.map(copied),
             alternateActionOrder: item.alternateActionOrder.map(copied),
             alias: item.alias,
-            icon: item.icon
+            icon: item.icon,
+            iconColor: item.iconColor
         )
         var slots = base.menu.slots
         slots[index] = slot.withOverride(.item(override), for: app)
@@ -225,7 +227,7 @@ public final class HostConfigurationEditor {
     ) -> Bool {
         let ids = item.boundActionIDs
         let otherIDs = other.boundActionIDs
-        guard item.alias == other.alias, item.icon == other.icon, ids.count == otherIDs.count else { return false }
+        guard item.alias == other.alias, item.icon == other.icon, item.iconColor == other.iconColor, ids.count == otherIDs.count else { return false }
         var mapping: [ActionID: ActionID] = [:]
         for (id, otherID) in zip(ids, otherIDs) {
             guard let action = configuration.actions.first(where: { $0.id == id }),
@@ -445,7 +447,8 @@ public final class HostConfigurationEditor {
             disabledAlternateActionIDs: disabledAlternateActionIDs,
             alternateActionOrder: alternateActionOrder,
             alias: existingItem.alias,
-            icon: existingItem.icon
+            icon: existingItem.icon,
+            iconColor: existingItem.iconColor
         )
         var slots = configuration.menu.slots(for: app)
         slots[index] = .occupied(item)

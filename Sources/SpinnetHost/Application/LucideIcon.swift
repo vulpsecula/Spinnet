@@ -5,7 +5,9 @@ import os
 /// as the Host and Settings boards draw them; Plugin Icons keep SF Symbols,
 /// the App's own icon or a package picture. Each icon is Lucide 1.8.0's own
 /// SVG paths on its 24-unit grid, under the ISC licence (Lucide-LICENSE.txt),
-/// and is drawn as lines, so one line width covers every icon.
+/// and is drawn as lines, so one line width covers every icon. The icons a user
+/// can give a Menu Item come from LucideLibrary, a later release whose drawing
+/// of the same name may differ.
 struct LucideIcon: Hashable {
     let name: String
     private let paths: [String]
@@ -24,7 +26,7 @@ struct LucideIcon: Hashable {
         return icon
     }
 
-    static func == (a: LucideIcon, b: LucideIcon) -> Bool { a.name == b.name && a.isSolid == b.isSolid }
+    static func == (a: LucideIcon, b: LucideIcon) -> Bool { a.name == b.name && a.isSolid == b.isSolid && a.paths == b.paths }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(name)
@@ -168,17 +170,21 @@ struct LucideIcon: Hashable {
         return shape
     }
 
-    func draw(at centre: CGPoint, size: CGFloat, color: NSColor, in context: CGContext) {
+    static func forgetShapes() { shapes.withLock { $0.removeAll() } }
+
+    /// `isFlipped` for a view whose y axis points down.
+    func draw(at centre: CGPoint, size: CGFloat, color: NSColor, in context: CGContext, isFlipped: Bool = false) {
         let toDevice = context.userSpaceToDeviceSpaceTransform
         let scale = max(hypot(toDevice.a, toDevice.b), 0.01)
         guard let shape = shape(size: size, scale: scale) else { return }
-        var middle = CGPoint(x: centre.x + shape.offset.x, y: centre.y + shape.offset.y).applying(toDevice)
+        var middle = CGPoint(x: centre.x + shape.offset.x, y: centre.y + shape.offset.y * (isFlipped ? -1 : 1)).applying(toDevice)
         middle.x = (middle.x * 2).rounded() / 2
         middle.y = (middle.y * 2).rounded() / 2
         middle = middle.applying(toDevice.inverted())
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: middle.x, y: middle.y)
+        if isFlipped { context.scaleBy(x: 1, y: -1) }
         context.setFillColor(color.cgColor)
         context.addPath(shape.path)
         context.fillPath()

@@ -1,15 +1,14 @@
 import CoreGraphics
 import Foundation
 
-/// Reads the `d` of an SVG path: every command but the quadratic curves,
-/// which the Host's icons do not use.
+/// Reads the `d` of an SVG path: every command there is.
 enum SVGPath {
     static func path(_ text: String) -> CGPath? {
         let path = CGMutablePath()
         var reader = Reader(text)
         var command: Character = " "
         var point = CGPoint.zero, start = CGPoint.zero
-        var control: CGPoint?
+        var control: CGPoint?, quadControl: CGPoint?
         while let next = reader.command(after: command) {
             command = next
             let isRelative = command.isLowercase
@@ -18,7 +17,7 @@ enum SVGPath {
                 guard let x = reader.number(), let y = reader.number() else { return nil }
                 return CGPoint(x: origin.x + x, y: origin.y + y)
             }
-            var curve: CGPoint?
+            var curve: CGPoint?, quad: CGPoint?
             switch command.uppercased() {
             case "M":
                 guard let end = pair() else { return nil }
@@ -43,6 +42,11 @@ enum SVGPath {
                       let second = pair(), let end = pair() else { return nil }
                 path.addCurve(to: end, control1: first, control2: second)
                 (point, curve) = (end, second)
+            case "Q", "T":
+                let mirrored = CGPoint(x: 2 * point.x - (quadControl ?? point).x, y: 2 * point.y - (quadControl ?? point).y)
+                guard let first = command.uppercased() == "T" ? mirrored : pair(), let end = pair() else { return nil }
+                path.addQuadCurve(to: end, control: first)
+                (point, quad) = (end, first)
             case "A":
                 guard let rx = reader.number(), let ry = reader.number(), let turn = reader.number(),
                       let isLarge = reader.flag(), let isClockwise = reader.flag(), let end = pair() else { return nil }
@@ -54,7 +58,7 @@ enum SVGPath {
                 point = start
             default: return nil
             }
-            control = curve
+            (control, quadControl) = (curve, quad)
         }
         return reader.isAtEnd && !path.isEmpty ? path : nil
     }

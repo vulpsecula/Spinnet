@@ -230,9 +230,11 @@ final class SlotConfigurationSheetContentView: HostView {
         self.credentials = credentials
         let resolvedSettings = draft.manifest.map(pluginSettings) ?? [:]
 
-        iconPicker = MenuItemIconPickerView(icon: draft.ownIcon, defaultIcon: draft.defaultIcon) {
+        iconPicker = MenuItemIconPickerView(icon: draft.ownIcon, color: draft.iconColor, defaultIcon: draft.defaultIcon) {
             draft.ownIcon = $0
+            draft.iconColor = $1
         }
+        iconPicker.offers = { draft.iconOffers }
         header = SlotConfigurationHeaderView(draft: draft, iconPicker: iconPicker)
 
         if let manifest = draft.manifest {
@@ -313,7 +315,7 @@ final class SlotConfigurationSheetContentView: HostView {
 
     override func applyModelState() {
         header.update(draft)
-        iconPicker.update(icon: draft.ownIcon, defaultIcon: draft.defaultIcon)
+        iconPicker.update(icon: draft.ownIcon, color: draft.iconColor, defaultIcon: draft.defaultIcon)
         actionSelection?.update()
         actionParameters?.update()
         saveButton.isEnabled = draft.canSave

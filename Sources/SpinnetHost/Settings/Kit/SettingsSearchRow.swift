@@ -4,6 +4,29 @@ final class SettingsSearchRow: PrivacyLayoutView {
     let field: SettingsSearchField
     private let icon = HostIconView(.search, size: 14, color: HostStyle.Chrome.secondary)
 
+    private var clear: PluginLibraryToolButton?
+    /// Shows a button that clears the field while it holds text.
+    var onClear: (() -> Void)? {
+        didSet {
+            guard clear == nil else { return }
+            let button = PluginLibraryToolButton(icon: .circleX, label: localized("Clear Search"),
+                                                 size: HostStyle.Settings.Control.xs, quiet: true) { [weak self] in
+                guard let self else { return }
+                field.stringValue = ""
+                onClear?()
+                window?.makeFirstResponder(field)
+            }
+            clear = button
+            addSubview(button)
+            refreshClear()
+        }
+    }
+
+    func refreshClear() {
+        clear?.isHidden = field.stringValue.isEmpty
+        needsLayout = true
+    }
+
     init(prompt: String) {
         field = SettingsSearchField(prompt: prompt)
         super.init()
@@ -27,7 +50,12 @@ final class SettingsSearchRow: PrivacyLayoutView {
         let iconSize = icon.size
         place(icon, x: inset, y: (height - iconSize) / 2, width: iconSize, height: iconSize, placing: placing)
         let textX = inset + iconSize + HostStyle.Settings.glyphGap
-        let fieldWidth = max(1, width - textX - inset)
+        var fieldWidth = max(1, width - textX - inset)
+        if let clear, !clear.isHidden {
+            let side = HostStyle.Settings.Control.xs, x = width - HostStyle.Settings.Space.s2 - side
+            place(clear, x: x, y: (height - side) / 2, width: side, height: side, placing: placing)
+            fieldWidth = max(1, x - HostStyle.Settings.glyphGap - textX)
+        }
         let textHeight = field.textHeight(width: fieldWidth)
         place(field, x: textX, y: pixelRounded((height - textHeight) / 2), width: fieldWidth,
               height: textHeight, placing: placing)

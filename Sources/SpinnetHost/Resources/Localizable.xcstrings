@@ -7691,15 +7691,6 @@
     "Choose Icon": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择图标" } } }
     },
-    "Use Default": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用默认" } } }
-    },
-    "Search or type a symbol name": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索或输入符号名称" } } }
-    },
-    "No matching symbols": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的符号" } } }
-    },
     "%@, only in %@": {
       "localizations": {
         "zh-Hans": {
@@ -8609,7 +8600,33 @@
     "This is your Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "这是你的菜单"}}}},
     "To set one up, choose the App above the Menu in the Menu Editor, then drag its Plugins in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "想这样设置，在菜单编辑器的菜单上方选择 App，再把它的插件拖进来。"}}}},
     "Website": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "网站"}}}},
-    "Weekend Trip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "周末出行"}}}}
+    "Weekend Trip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "周末出行"}}}},
+    "Files & Documents": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文件与文档"}}}},
+    "Text & Editing": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文本与编辑"}}}},
+    "Communication": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "通信"}}}},
+    "Web & Sharing": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "网页与共享"}}}},
+    "Devices": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设备"}}}},
+    "Time & Weather": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "时间与天气"}}}},
+    "People & Places": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "人物与地点"}}}},
+    "Shapes & Arrows": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "形状与箭头"}}}},
+    "Icons": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "图标"}}}},
+    "Search icons": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索图标"}}}},
+    "Icon Group": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "图标分组"}}}},
+    "All Groups": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有分组"}}}},
+    "Reset Icon and Color": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "重置图标和颜色"}}}},
+    "Show %lld in Lucide": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示 Lucide 中的 %lld 个"}}}},
+    "Show %lld in SF Symbols": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示 SF Symbols 中的 %lld 个"}}}},
+    "Matches for “%@”": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "“%@”的匹配结果"}}}},
+    "No matching icons": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有匹配的图标"}}}},
+    "Icon Color": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "图标颜色"}}}},
+    "Default Color": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "默认颜色"}}}},
+    "Gray": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "灰色"}}}},
+    "Red": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "红色"}}}},
+    "Ochre": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "赭色"}}}},
+    "Teal": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "青色"}}}},
+    "From This Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "来自此菜单项"}}}},
+    "Your Images": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你的图像"}}}},
+    "Development Icons": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Development"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "开发"}}}}
   },
   "version": "1.0"
 }

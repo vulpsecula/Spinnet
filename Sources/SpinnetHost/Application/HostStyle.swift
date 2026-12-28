@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetCore
 import QuartzCore
 
 enum HostStyle {
@@ -237,6 +238,31 @@ enum HostStyle {
                 : dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.08)
         }
     }
+
+    /// The colours a user can give a single-colour Menu Item Icon.
+    static func color(_ color: MenuItemIconColor) -> NSColor {
+        switch color {
+        case .gray: return iconGray
+        case .red: return iconRed
+        case .orange: return iconOrange
+        case .ochre: return iconOchre
+        case .green: return iconGreen
+        case .teal: return iconTeal
+        case .blue: return iconBlue
+        case .purple: return iconPurple
+        case .pink: return iconPink
+        }
+    }
+
+    private static let iconGray = dynamic(light: 0x808080, dark: 0xA0A0A4)
+    private static let iconRed = dynamic(light: 0xB85C4C, dark: 0xE08172)
+    private static let iconOrange = dynamic(light: 0xB9743D, dark: 0xDC9760)
+    private static let iconOchre = dynamic(light: 0x9F8034, dark: 0xC9A852)
+    private static let iconGreen = dynamic(light: 0x5F9843, dark: 0x86BF69)
+    private static let iconTeal = dynamic(light: 0x578F7C, dark: 0x7FB9A5)
+    private static let iconBlue = dynamic(light: 0x5B7AD8, dark: 0x8DA6F5)
+    private static let iconPurple = dynamic(light: 0x7D65DE, dark: 0xA896F6)
+    private static let iconPink = dynamic(light: 0xB05C80, dark: 0xD98BAB)
 
     enum Chrome {
         static let window = NSColor.windowBackgroundColor

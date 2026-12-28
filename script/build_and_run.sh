@@ -265,6 +265,7 @@ cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png
 for picture in StageVideo.mp4 StageVideoDark.mp4 StagePoster.jpg StagePosterDark.jpg; do
     cp "$HOST_RESOURCES/$picture" "$APP_RESOURCES/$picture"
 done
+cp "$HOST_RESOURCES/LucideIcons.deflate" "$APP_RESOURCES/LucideIcons.deflate"
 cp "$HOST_RESOURCES/Lucide-LICENSE.txt" "$APP_RESOURCES/Lucide-LICENSE.txt"
 cp "$HOST_RESOURCES/Sparkle-LICENSE.txt" "$APP_RESOURCES/Sparkle-LICENSE.txt"
 xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" \
