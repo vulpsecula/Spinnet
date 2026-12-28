@@ -287,7 +287,8 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
            front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             previousApplication = front
         }
-        if window?.isVisible != true {
+        let opens = window?.isVisible != true
+        if opens {
             if model.isPinned, let geometry = pins.geometry(for: pluginID) {
                 window?.setFrame(PluginPanelLayout.constrain(geometry.frame, to: PluginPanelScreen.current()), display: false)
             } else {
@@ -299,6 +300,12 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
+        if opens {
+            // AppKit picks a first control of its own when a window becomes
+            // key: with macOS's Keyboard navigation off, the search field.
+            window?.makeFirstResponder(nil)
+            model.focusList()
+        }
         rememberGeometry()
     }
     func windowDidBecomeKey(_ notification: Notification) { model.recheck() }

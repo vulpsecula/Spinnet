@@ -157,6 +157,11 @@ final class ClipboardHistoryViewController: HostViewController {
     }
 
     private func changeBrowsing(_ value: ClipboardHistoryBrowsing) {
+        // A search begun while the history loads keeps the keyboard.
+        if value.text != browsing.text {
+            needsListFocus = false
+            lastFocusRequest = model.listFocusRequests
+        }
         browsing = value
         needsReconciliation = true
         applyModelState()

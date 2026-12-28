@@ -138,6 +138,44 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         }
     }
 
+    /// AppKit's pick of a first control depends on the Mac's Keyboard
+    /// navigation setting, so the test makes the search field that pick.
+    func testTheListHasTheKeyboardWheneverTheHistoryOpens() throws {
+        let (controller, _) = try makeWindow(texts: ["oldest", "older", "newest"], present: false)
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let search = try XCTUnwrap(Self.searchField(in: try XCTUnwrap(window.contentView)))
+        window.initialFirstResponder = search
+
+        for round in 1...2 {
+            controller.present()
+            pump { controller.model.snapshot != nil }
+            let table = try XCTUnwrap(window.firstResponder as? NSTableView,
+                                      "round \(round): \(String(describing: window.firstResponder)) has the keyboard")
+            let first = table.selectedRow
+            try key(125, "\u{F701}", in: window)
+            XCTAssertGreaterThan(table.selectedRow, first, "round \(round): Down selects the next copy")
+            XCTAssertTrue(window.makeFirstResponder(search), "the history closes during a search")
+            controller.close()
+            pump()
+        }
+    }
+
+    func testASearchBegunWhileTheHistoryLoadsKeepsTheKeyboard() throws {
+        let (controller, _) = try makeWindow(texts: ["older", "newer"], present: false)
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let search = try XCTUnwrap(Self.searchField(in: try XCTUnwrap(window.contentView)))
+        controller.present()
+        XCTAssertNil(controller.model.snapshot)
+        XCTAssertTrue(window.makeFirstResponder(search))
+        let editor = try XCTUnwrap(search.currentEditor() as? NSTextView)
+        editor.insertText("new", replacementRange: editor.selectedRange())
+        pump { controller.model.snapshot != nil }
+        XCTAssertTrue((window.firstResponder as? NSTextView)?.delegate === search)
+        XCTAssertEqual(search.stringValue, "new")
+    }
+
     func testCommandDeleteDeletesTheSelectionAndDeleteAloneDoesNot() throws {
         var deleted: [Set<UUID>] = []
         let (controller, store) = try makeWindow(texts: ["keep", "remove"], deleteCopies: { deleted.append($0); $1(nil) })
@@ -297,7 +335,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
     }
 
     private func makeWindow(texts: [String], pins: PluginViewPins = PluginViewPins(defaults: nil),
-                            paster: ClipboardHistoryPaster = ClipboardHistoryPaster(),
+                            paster: ClipboardHistoryPaster = ClipboardHistoryPaster(), present: Bool = true,
                             deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) })
         throws -> (ClipboardHistoryWindow, ClipboardHistoryStore) {
         _ = NSApplication.shared
@@ -315,8 +353,10 @@ final class ClipboardHistoryWindowTests: XCTestCase {
             turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: deleteCopies, notify: { _ in }, paster: paster
         )
-        controller.present()
-        pump { controller.model.snapshot != nil }
+        if present {
+            controller.present()
+            pump { controller.model.snapshot != nil }
+        }
         return (controller, store)
     }
 
