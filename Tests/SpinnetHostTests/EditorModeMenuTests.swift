@@ -140,7 +140,7 @@ final class EditorModeMenuTests: XCTestCase {
         view.onEditorSelection = { selectedIndex = $0 }
         view.onEditorEditRequested = { editedIndex = $0 }
         view.onPrimarySelection = { _ in primaryExecutionCount += 1 }
-        view.onAlternateSelection = { _ in alternateExecutionCount += 1 }
+        view.onAlternateSelection = { _, _ in alternateExecutionCount += 1 }
 
         let location = NSPoint(x: view.bounds.midX, y: view.bounds.midY + 90)
         let hover = try XCTUnwrap(NSEvent.mouseEvent(
@@ -663,7 +663,7 @@ final class EditorModeMenuTests: XCTestCase {
         view.onEditorSelection = { _ in selectionCount += 1 }
         view.onEditorEditRequested = { _ in editCount += 1 }
         view.onPrimarySelection = { _ in primaryExecutionCount += 1 }
-        view.onAlternateSelection = { _ in alternateExecutionCount += 1 }
+        view.onAlternateSelection = { _, _ in alternateExecutionCount += 1 }
 
         let location = NSPoint(x: view.bounds.midX, y: view.bounds.midY + 90)
         let hover = try XCTUnwrap(NSEvent.mouseEvent(

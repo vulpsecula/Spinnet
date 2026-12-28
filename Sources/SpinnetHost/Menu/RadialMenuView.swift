@@ -207,7 +207,7 @@ final class RadialMenuView: NSView {
     }
 
     var onPrimarySelection: ((Int) -> Void)?
-    var onAlternateSelection: ((Int) -> Void)?
+    var onAlternateSelection: ((Int, CGPoint) -> Void)?
     var onAlternateActionSelection: ((Int, ActionID) -> Void)?
     var onPrepareAlternateRing: (() -> Bool)?
     var onCancel: (() -> Void)?
@@ -876,12 +876,13 @@ final class RadialMenuView: NSView {
 
     override func rightMouseUp(with event: NSEvent) {
         guard presentationMode == .runtime else { return }
-        updateSelection(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        updateSelection(at: point)
         guard let selectedIndex else { return }
         if alternateActionMode == .alternateRing {
             openAlternateRing(for: selectedIndex)
         } else {
-            onAlternateSelection?(selectedIndex)
+            onAlternateSelection?(selectedIndex, point)
         }
     }
 
@@ -925,7 +926,8 @@ final class RadialMenuView: NSView {
                 if slots[index].item != nil { onEditorEditRequested?(index) }
             } else if event.modifierFlags.contains(.option) {
                 if alternateActionMode == .rightClick {
-                    onAlternateSelection?(index)
+                    let center = CGPoint(x: bounds.midX, y: bounds.midY)
+                    onAlternateSelection?(index, layout.itemCenter(index: index, center: center))
                 }
             } else {
                 onPrimarySelection?(index)

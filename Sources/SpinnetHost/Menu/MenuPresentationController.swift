@@ -101,6 +101,9 @@ final class MenuPresentationController {
     var onActionMenuSelection: ((ActionID) -> Void)?
     var onEmptySlotActivated: ((Int) -> Void)?
     var onDismiss: (() -> Void)?
+    var presentActionMenu: (NSMenu, NSPoint, NSView) -> Void = { menu, point, view in
+        menu.popUp(positioning: nil, at: point, in: view)
+    }
     /// Rebuilt right before every Menu interaction: Actions that rely on a
     /// resource can become unavailable while the Menu is open.
     var onRefresh: ((CurrentApp?) -> [MenuSlotPresentation])?
@@ -213,7 +216,7 @@ final class MenuPresentationController {
 
     private func configureMenuView() {
         menuView.onPrimarySelection = { [weak self] index in self?.activateSlot(at: index) }
-        menuView.onAlternateSelection = { [weak self] index in self?.showActions(for: index) }
+        menuView.onAlternateSelection = { [weak self] index, point in self?.showActions(for: index, at: point) }
         menuView.onAlternateActionSelection = { [weak self] index, action in self?.activateAlternate(action, in: index) }
         menuView.onPrepareAlternateRing = { [weak self] in
             guard let self else { return false }
@@ -377,7 +380,7 @@ final class MenuPresentationController {
         onPrimaryAction?(item.configuration.primaryActionID)
     }
 
-    private func showActions(for index: Int) {
+    private func showActions(for index: Int, at point: CGPoint) {
         guard slots.indices.contains(index) else { return }
         guard slots[index].item != nil else {
             activateSlot(at: index)
@@ -386,8 +389,7 @@ final class MenuPresentationController {
 
         guard let menu = makeActionMenu(for: index) else { return }
         actionMenu = menu
-        let center = CGPoint(x: menuView.bounds.midX, y: menuView.bounds.midY)
-        menu.popUp(positioning: nil, at: center, in: menuView)
+        presentActionMenu(menu, point, menuView)
         actionMenu = nil
     }
 

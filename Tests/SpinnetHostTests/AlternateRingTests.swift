@@ -47,7 +47,7 @@ final class AlternateRingTests: XCTestCase {
         let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseUp, location: point, modifierFlags: [],
             timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         var selected: Int?
-        view.onAlternateSelection = { selected = $0 }
+        view.onAlternateSelection = { index, _ in selected = index }
         view.rightMouseUp(with: event)
         XCTAssertEqual(selected, 0)
         XCTAssertNil(view.alternateRingItemIndex)
