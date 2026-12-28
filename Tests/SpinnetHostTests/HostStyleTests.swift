@@ -94,7 +94,7 @@ final class HostStyleTests: XCTestCase {
                     let id = "\(size) at \(scale)x, image: \(asImage)"
                     let dots = try ink(.ellipsis, size: size, scale: scale, asImage: asImage)
                     let columns = (0..<dots[0].count).map { x in dots.reduce(0) { $0 + $1[x] } }
-                    let pitch = Int((size * CGFloat(scale) * 7 / 24).rounded())
+                    let pitch = Int((size * CGFloat(scale) * LucideIcon.glyphScale * 7 / 24).rounded())
                     let first = try XCTUnwrap(columns.firstIndex { $0 > 0 }, id)
                     let runs = (0..<3).map { columns[(first + $0 * pitch)..<(first + ($0 + 1) * pitch)].reduce(0, +) }
                     XCTAssertEqual(runs.reduce(0, +), columns.reduce(0, +), id)

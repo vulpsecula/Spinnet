@@ -135,9 +135,10 @@ multiples of 4; 2 and 6 appear only where a selection, thumb or well sits
 inside its own container. Inside a control, chip or status line, a glyph,
 dot or spinner sits 4 from its own label; the leading icon of a row, banner
 or menu item keeps that row's gap. A title and its subtitle stack 2 apart.
-Icon and glyph sizes follow the type they sit beside. Native AppKit menus and
-buttons keep the system's metrics, and the Menu's keys are measured in ring
-radii and angles, so its gutters keep their own values.
+Icon and glyph sizes follow the type they sit beside. A Lucide icon is drawn,
+line width included, at 91% of its box; the box keeps its size and gaps.
+Native AppKit menus and buttons keep the system's metrics, and the Menu's keys
+are measured in ring radii and angles, so its gutters keep their own values.
 
 The Settings window is the native sidebar beside the page. The sidebar is
 `window.sidebar` wide so the longest page name, Privacy & Permissions, fits on

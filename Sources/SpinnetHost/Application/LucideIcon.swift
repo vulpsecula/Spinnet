@@ -101,28 +101,32 @@ struct LucideIcon: Hashable {
 
     private static let grid: CGFloat = 24
     static let lineWidth: CGFloat = 1.75
+    static let glyphScale: CGFloat = 0.91
 
     func outline(size: CGFloat, part: (CGRect) -> CGAffineTransform = { _ in .identity }) -> CGPath? {
-        let scale = size / Self.grid
-        var toPoints = CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: 0, ty: size)
+        let scale = size * Self.glyphScale / Self.grid
+        let inset = size * (1 - Self.glyphScale) / 2
+        var toPoints = CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: inset, ty: size - inset)
+        // Solid shapes are combined on the grid: CGPath's union and subtraction lose parts at some scaled sizes.
         var lines: [CGPath] = []
         for text in paths {
-            guard let line = SVGPath.path(text)?.copy(using: &toPoints) else { return nil }
-            var move = part(line.boundingBoxOfPath)
-            lines.append(line.copy(using: &move) ?? line)
+            guard let line = SVGPath.path(text) else { return nil }
+            let move = part(line.boundingBoxOfPath.applying(toPoints))
+            var moveOnGrid = toPoints.concatenating(move).concatenating(toPoints.inverted())
+            lines.append(line.copy(using: &moveOnGrid) ?? line)
         }
         func stroke(_ line: CGPath) -> CGPath {
-            line.copy(strokingWithWidth: Self.lineWidth * scale, lineCap: .round, lineJoin: .round, miterLimit: 1)
+            line.copy(strokingWithWidth: Self.lineWidth, lineCap: .round, lineJoin: .round, miterLimit: 1)
         }
         guard isSolid, let body = lines.first else {
             let strokes = CGMutablePath()
             lines.forEach { strokes.addPath(stroke($0)) }
-            return strokes
+            return strokes.copy(using: &toPoints)
         }
         return lines.dropFirst().reduce(body.union(stroke(body))) { shape, line in
             let box = line.boundingBoxOfPath
             return body.contains(CGPoint(x: box.midX, y: box.midY)) ? shape.subtracting(stroke(line)) : shape.union(stroke(line))
-        }
+        }.copy(using: &toPoints)
     }
 
     /// Icons made of the same part repeated: their parts must fall on the same
