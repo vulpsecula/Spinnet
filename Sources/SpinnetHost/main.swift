@@ -156,7 +156,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         // Never shown, but it is how editing shortcuts reach text fields.
         NSApp.mainMenu = HostEditMenu.make()
         StoredDataMigration.removeRetiredDefaults(from: .standard)
-        BackgroundComponentRemoval.start()
         // A window a Command moved decides where that Command's feedback shows.
         // Queued on the main queue before the Command's outcome is.
         pluginHostServiceProvider.onWindowPlaced = { [feedbackPlacement] frame in

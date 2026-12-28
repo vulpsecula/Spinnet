@@ -15,8 +15,7 @@ let package = Package(
         .executable(name: "SpinnetAppScriptRunner", targets: ["SpinnetAppScriptRunner"]),
         .executable(name: "SpinnetPluginHelper", targets: ["SpinnetPluginHelper"]),
         .executable(name: "SpinnetToolTaskRunner", targets: ["SpinnetToolTaskRunner"]),
-        .executable(name: "SpinnetHomebrewAskpass", targets: ["SpinnetHomebrewAskpass"]),
-        .executable(name: "SpinnetBackgroundRemover", targets: ["SpinnetBackgroundRemover"])
+        .executable(name: "SpinnetHomebrewAskpass", targets: ["SpinnetHomebrewAskpass"])
     ],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
@@ -30,10 +29,6 @@ let package = Package(
         .target(name: "SpinnetReviewedTools", dependencies: ["SpinnetCore"]),
         .executableTarget(name: "SpinnetToolTaskRunner", dependencies: ["SpinnetReviewedTools", "SpinnetCore"], linkerSettings: [.linkedFramework("IOKit")]),
         .executableTarget(name: "SpinnetHomebrewAskpass", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetWindowing"]),
-        // Removes the root component that 1.0.0-beta.6.1 and earlier installed.
-        // It depends on nothing, so that it stays small: the app carries it
-        // once for each file of that component.
-        .executableTarget(name: "SpinnetBackgroundRemover"),
         .executableTarget(name: "SpinnetTaskLogFixture", dependencies: ["SpinnetReviewedTools"], path: "Tests/Fixtures/Executables/SpinnetTaskLogFixture"),
         .executableTarget(
             name: "SpinnetHost",

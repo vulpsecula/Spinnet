@@ -109,24 +109,6 @@ HELPER_SPECS=(
     "SpinnetHomebrewAskpass|$ID_PREFIX.homebrew-askpass"
 )
 
-# The files that SpinnetBackgroundRemover hands to the root component of
-# 1.0.0-beta.6.1 and earlier (see its source): copies of itself under that
-# component's names and signing identifiers, and the two that offer them.
-# beta.1 and beta.2 listen only to the identifier their Host was signed with.
-REMOVER_SPECS=(
-    "SpinnetPrivilegedToolHelper|$ID_PREFIX.privileged-tools"
-    "SpinnetToolAuthorizationClient|$ID_PREFIX.authorization-client"
-    "SpinnetReceiptInventory|$ID_PREFIX.receipt-inventory"
-    "SpinnetArchiveBootstrap|$ID_PREFIX.archive-bootstrap"
-    "SpinnetArchiveDecoder|$ID_PREFIX.archive-decoder"
-    "SpinnetPathInventory|$ID_PREFIX.path-inventory"
-    "SpinnetVendorOrigin|$ID_PREFIX.vendor-origin"
-    "SpinnetPathRemoval|$ID_PREFIX.path-removal"
-    "SpinnetLaunchServiceInventory|$ID_PREFIX.launch-service-inventory"
-    "Offer|$BUNDLE_ID"
-    "OfferPreview|com.vulpsecula.SpinnetHost.preview"
-)
-
 # Official Builds ship signed with Spinnet's own self-signed certificate, so
 # Accessibility consent survives updates; it is preferred whenever present.
 # Without it, an Apple Development identity serves local development.
@@ -211,7 +193,6 @@ swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product 
 for specification in "${HELPER_SPECS[@]}"; do
     swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product "${specification%%|*}"
 done
-swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product SpinnetBackgroundRemover
 BUILD_DIR="$(swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --show-bin-path)"
 BUILD_BINARY="$BUILD_DIR/$APP_NAME"
 if ! xcrun vtool -show-build "$BUILD_BINARY" | grep -Eq "^ +sdk $SDK_VERSION\$"; then
@@ -240,13 +221,6 @@ for specification in "${HELPER_SPECS[@]}"; do
     tool="${specification%%|*}"
     cp "$BUILD_DIR/$tool" "$APP_CONTENTS/Helpers/$tool"
     chmod +x "$APP_CONTENTS/Helpers/$tool"
-done
-# Outside the folders codesign treats as nested code, so the app seals them
-# as files and each keeps its own signature.
-REMOVAL_DIR="$APP_CONTENTS/Library/BackgroundRemoval"
-mkdir -p "$REMOVAL_DIR"
-for specification in "${REMOVER_SPECS[@]}"; do
-    cp "$BUILD_DIR/SpinnetBackgroundRemover" "$REMOVAL_DIR/${specification%%|*}"
 done
 # Core no longer has runtime resources. Do not package its obsolete SwiftPM
 # bundle if an incremental build left the retired Ruby adapters behind.
@@ -336,9 +310,6 @@ for specification in "${HELPER_SPECS[@]}"; do
         arguments+=(--entitlements "$ROOT_DIR/Resources/SpinnetAppScriptRunner.entitlements")
     fi
     codesign "${arguments[@]}" "$APP_CONTENTS/Helpers/$tool"
-done
-for specification in "${REMOVER_SPECS[@]}"; do
-    codesign "${SIGNING_ARGUMENTS[@]}" --identifier "${specification#*|}" "$REMOVAL_DIR/${specification%%|*}"
 done
 # Sparkle's own tools first, then the framework that seals them.
 for nested in Versions/B/Autoupdate Versions/B/Updater.app ""; do
