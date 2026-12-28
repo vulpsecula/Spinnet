@@ -175,7 +175,7 @@ struct HostAlertContent: Equatable {
 
 @MainActor final class HostPopoverPresenter: NSObject, NSPopoverDelegate {
     private let onUserClose: () -> Void
-    private var popover: NSPopover?
+    private(set) var popover: NSPopover?
     private var hasShown = false
 
     init(onUserClose: @escaping () -> Void = {}) {
@@ -199,6 +199,13 @@ struct HostAlertContent: Equatable {
         hasShown = true
         self.popover = popover
         HostScreenPresence.show(popover, relativeTo: view.bounds, of: view, preferredEdge: preferredEdge)
+    }
+
+    /// Until a popover's closing animation ends, AppKit keeps the window under
+    /// it on screen: a sheet dismissed meanwhile, as by the click that closes
+    /// the popover, fades out and then shows again. So it closes at once.
+    func popoverWillClose(_ notification: Notification) {
+        (notification.object as? NSPopover)?.animates = false
     }
 
     func popoverDidClose(_ notification: Notification) {

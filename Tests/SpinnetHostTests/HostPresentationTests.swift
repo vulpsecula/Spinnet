@@ -82,6 +82,34 @@ final class HostPresentationTests: XCTestCase {
     }
 
     @MainActor
+    func testAPopoverIsGoneAsSoonAsItCloses() throws {
+        let parent = makeParentWindow()
+        defer { parent.close() }
+        let view = try XCTUnwrap(parent.contentView)
+        var userCloses = 0
+        let presenter = HostPopoverPresenter { userCloses += 1 }
+        func show() throws -> NSPopover {
+            presenter.update(isShown: false, relativeTo: view, preferredEdge: .maxY) { makeContent() }
+            presenter.update(isShown: true, relativeTo: view, preferredEdge: .maxY) { makeContent() }
+            let popover = try XCTUnwrap(presenter.popover)
+            // A headless run shows popovers without animation; the App does not.
+            popover.animates = true
+            XCTAssertTrue(popover.isShown)
+            return popover
+        }
+
+        let closedByUser = try show()
+        closedByUser.performClose(nil)
+        XCTAssertFalse(closedByUser.isShown, "Still closing: a sheet dismissed now would show again")
+        XCTAssertEqual(userCloses, 1)
+
+        let closedByHost = try show()
+        presenter.update(isShown: false, relativeTo: view, preferredEdge: .maxY) { makeContent() }
+        XCTAssertFalse(closedByHost.isShown, "Still closing: a sheet dismissed now would show again")
+        XCTAssertEqual(userCloses, 1)
+    }
+
+    @MainActor
     func testAlertMapsRolesAndDefaultButton() {
         _ = NSApplication.shared
         let alert = HostAlertPresenter.makeAlert(HostAlertContent(title: "Remove Plugin?", message: "Confirm the change.", buttons: [
