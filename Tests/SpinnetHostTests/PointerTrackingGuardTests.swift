@@ -86,12 +86,13 @@ final class PointerTrackingGuardTests: XCTestCase {
         let content = try XCTUnwrap(window.contentView)
         for (view, alsoAsksFor) in views {
             let options = alsoAsksFor.union([.mouseEnteredAndExited, .activeAlways, .inVisibleRect])
-            func areas() -> [NSTrackingArea] { view.trackingAreas.filter { $0.owner === view && $0.options == options } }
+            let tracker = view.pointerFeedback ?? view
+            func areas() -> [NSTrackingArea] { tracker.trackingAreas.filter { $0.owner === tracker && $0.options == options } }
             let root = try XCTUnwrap(Array(sequence(first: view, next: \.superview)).last)
             content.addSubview(root)
             let first = areas()
             XCTAssertEqual(first.count, 1, "\(type(of: view)) does not track the pointer in a window")
-            view.updateTrackingAreas()
+            tracker.updateTrackingAreas()
             XCTAssertTrue(areas().elementsEqual(first, by: ===), "\(type(of: view)) did not keep its area in the window")
             root.removeFromSuperview()
             content.addSubview(root)

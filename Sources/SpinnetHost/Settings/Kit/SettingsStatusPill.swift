@@ -1,6 +1,6 @@
 import AppKit
 
-final class SettingsStatusPill: HostView {
+final class SettingsStatusPill: HostView, HostFeedbackSurface {
     enum Tone { case neutral, good, attention, failed, ongoing }
 
     var text: String { didSet { label.text = text; updateSize() } }
@@ -30,6 +30,8 @@ final class SettingsStatusPill: HostView {
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    func place(_ feedback: HostPointerFeedback) { addSubview(feedback, positioned: .below, relativeTo: label) }
 
     private var padding: CGFloat { HostStyle.Settings.Space.s2_5 }
     private var caretWidth: CGFloat { caret.map { Self.gap + $0.intrinsicContentSize.width } ?? 0 }

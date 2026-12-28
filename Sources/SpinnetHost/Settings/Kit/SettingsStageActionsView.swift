@@ -12,9 +12,9 @@ final class SettingsStageActionsView: PluginLibraryLayout {
          undoLabel: String, redoLabel: String, undo: @escaping () -> Void, redo: @escaping () -> Void) {
         let primaryContent = SettingsStageControlContent(content, padding: iconOnly ? 0 : HostStyle.Settings.Space.s3,
                                                      fixedWidth: iconOnly ? HostStyle.Settings.Control.sm : nil)
-        primary = PluginLibraryButton(title: title, content: primaryContent, action: action)
-        self.undo = Self.historyButton(.undo2, title: undoLabel, action: undo)
-        self.redo = Self.historyButton(.redo2, title: redoLabel, action: redo)
+        primary = PluginLibraryButton(title: title, content: primaryContent, feedback: .stage, action: action)
+        self.undo = Self.historyButton(.undo2, half: .leadingHalf(HostStyle.Settings.Radius.lg), title: undoLabel, action: undo)
+        self.redo = Self.historyButton(.redo2, half: .trailingHalf(HostStyle.Settings.Radius.lg), title: redoLabel, action: redo)
         super.init()
         group(label)
         [primary, history, self.undo, divider, self.redo].forEach(addSubview)
@@ -54,11 +54,13 @@ final class SettingsStageActionsView: PluginLibraryLayout {
         redo.frame = NSRect(x: divider.frame.maxX, y: 0, width: half, height: height)
     }
 
-    private static func historyButton(_ glyph: LucideIcon, title: String, action: @escaping () -> Void) -> PluginLibraryButton {
+    private static func historyButton(_ glyph: LucideIcon, half: HostFeedbackStyle.Shape, title: String,
+                                      action: @escaping () -> Void) -> PluginLibraryButton {
         let icon = PluginLibraryGlyphView(glyph, size: 14, color: HostStyle.Chrome.label)
         let content = PluginLibraryFixedFrame(icon, width: HostStyle.Settings.navigationButtonWidth,
                                              height: HostStyle.Settings.Control.sm)
-        return PluginLibraryButton(title: title, content: content, action: action)
+        return PluginLibraryButton(title: title, content: content,
+                                   feedback: .init(tint: .stage, shape: half, motion: .capsule), action: action)
     }
 }
 
@@ -88,7 +90,7 @@ final class SettingsStageControlShape: HostView {
     }
 }
 
-final class SettingsStageControlContent: PluginLibraryLayout {
+final class SettingsStageControlContent: PluginLibraryLayout, HostFeedbackSurface {
     private let shape = SettingsStageControlShape()
     private let content: NSView
     private let padding: CGFloat
@@ -104,6 +106,8 @@ final class SettingsStageControlContent: PluginLibraryLayout {
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    func place(_ feedback: HostPointerFeedback) { addSubview(feedback, positioned: .above, relativeTo: shape) }
 
     override func measure(width: CGFloat) -> NSSize {
         NSSize(width: fixedWidth ?? content.librarySize(width: width).width + 2 * padding,

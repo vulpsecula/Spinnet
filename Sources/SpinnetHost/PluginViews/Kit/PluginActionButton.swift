@@ -32,12 +32,13 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
         self.prominent = prominent
         actionHandler = action
         super.init(frame: .zero)
-        cell = PluginActionCell(textCell: title)
+        cell = HostFeedbackCell(textCell: title)
         self.title = title
         isBordered = false
         wantsLayer = true
         setButtonType(.momentaryChange)
         addSubview(glass)
+        answerPointer(.quiet(radius: glass.cornerRadius), above: glass)
         self.target = self
         self.action = #selector(performHostAction)
         keyEquivalentModifierMask = []
@@ -164,18 +165,14 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     }
 
     private func updateStyle() {
+        pointerFeedback?.style.tint = prominent && isEnabled ? .accent : .quiet
         glass.tint = prominent && isEnabled ? .controlAccentColor : nil
         // The system greys tinted glass in a window without the keyboard.
         let onAccent = prominent && isEnabled && (window?.isKeyWindow ?? false)
-        titleLabel.textColor = !isEnabled ? HostStyle.faded(titleColor, 0.5)
+        titleLabel.textColor = !isEnabled ? HostStyle.faded(titleColor, 0.45)
             : onAccent ? .alternateSelectedControlTextColor : titleColor
         targetLabel?.textColor = onAccent ? .alternateSelectedControlTextColor : .secondaryLabelColor
         chip?.isOnAccent = onAccent
-    }
-
-    fileprivate func updatePress() {
-        let opacity: CGFloat = isEnabled && isHighlighted ? 0.8 : 1
-        for view in [glass] + labelViews { view.alphaValue = opacity }
     }
 
     @objc private func windowKeyStateChanged() { updateStyle() }
@@ -183,17 +180,4 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     @objc private func performHostAction() {
         if isEnabled { actionHandler() }
     }
-}
-
-private final class PluginActionCell: NSButtonCell {
-    // Mouse tracking sets isHighlighted; performClick(_:) and highlight(_:)
-    // change it only inside highlight(_:withFrame:in:).
-    override var isHighlighted: Bool { didSet { pressChanged() } }
-
-    override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
-        super.highlight(flag, withFrame: cellFrame, in: controlView)
-        pressChanged()
-    }
-
-    private func pressChanged() { (controlView as? PluginActionButton)?.updatePress() }
 }

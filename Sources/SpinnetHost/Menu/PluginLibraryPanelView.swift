@@ -717,7 +717,8 @@ private final class PluginLibraryPaneTitleButton: PluginLibraryButton {
     init(title: String, action: @escaping () -> Void) {
         label = HostLabel(title, style: HostStyle.Settings.Font.pageTitle)
         label.accessibilityKind = .hidden
-        super.init(title: title, content: label, action: action)
+        super.init(title: title, content: label,
+                   feedback: .row(inset: NSSize(width: -HostStyle.Settings.Space.s2, height: -HostStyle.Settings.Space.s1)), action: action)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

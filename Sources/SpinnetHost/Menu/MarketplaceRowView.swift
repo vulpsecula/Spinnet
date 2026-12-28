@@ -19,21 +19,19 @@ final class MarketplaceRowView: PluginLibraryLayout {
 
     private(set) var content: Content
     var actions: Actions
-    private let background = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.md)
     private var badge = NSView()
     private let name = HostLabel(style: HostStyle.Settings.Font.bodyStrong)
     private let detail = HostLabel(style: HostStyle.Settings.Font.bodySm)
     private(set) var trailing = NSView()
-    private(set) lazy var detailButton = PluginLibraryButton(title: localized("\(content.plugin.releaseTitle) details"), content: NSView()) { [weak self] in
+    private(set) lazy var detailButton = PluginLibraryButton(title: localized("\(content.plugin.releaseTitle) details"), content: NSView(),
+                                                              feedback: .row(radius: HostStyle.Settings.Radius.md)) { [weak self] in
         self.map { $0.actions.openDetails?($0.content.plugin) }
     }
-    private var hovering = false
 
     init(_ content: Content, actions: Actions = .init()) {
         self.content = content
         self.actions = actions
         super.init()
-        layer?.insertSublayer(background, at: 0)
         name.lineLimit = 1
         detail.lineLimit = 2
         for view in [detailButton, name, detail] as [NSView] { addSubview(view) }
@@ -95,7 +93,6 @@ final class MarketplaceRowView: PluginLibraryLayout {
     }
 
     override func placeContent() {
-        withoutLayerActions { background.resize(to: bounds) }
         detailButton.frame = bounds
         let side = HostStyle.Settings.Control.sm, control = trailing.librarySize(), width = textWidth(bounds.width)
         place(badge, x: Self.padding, y: (bounds.height - side) / 2, width: side, height: side)
@@ -107,30 +104,9 @@ final class MarketplaceRowView: PluginLibraryLayout {
         place(detail, x: x, y: top + title, width: width, height: text)
     }
 
-    override func updateLayerColors() {
-        withoutLayerActions {
-            background.setFill(hovering && !detailButton.isHidden ? HostStyle.Settings.fill : .clear)
-        }
-    }
-
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
         return hit is NSButton || detailButton.isHidden ? hit : detailButton
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        trackPointer()
-        if window == nil { pointerMoved(inside: false) }
-    }
-
-    override func mouseEntered(with event: NSEvent) { pointerMoved(inside: true) }
-    override func mouseExited(with event: NSEvent) { pointerMoved(inside: false) }
-
-    func pointerMoved(inside: Bool) {
-        guard hovering != inside else { return }
-        hovering = inside
-        refreshLayerColors()
     }
 }
 
@@ -181,7 +157,7 @@ enum MarketplaceInstallControl {
                          remove.map { HostMenuItem(localized("Remove"), icon: .trash2, action: $0) }].compactMap { $0 }
             let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: !items.isEmpty)
             guard !items.isEmpty else { return pill }
-            let button = PluginLibraryButton(title: localized("Installed"), content: pill)
+            let button = PluginLibraryButton(title: localized("Installed"), content: pill, feedback: .quiet())
             button.menuItems = { items }
             button.setAccessibilityHelp(localized("More Actions for \(plugin.releaseTitle)"))
             return button
@@ -216,6 +192,6 @@ enum MarketplaceInstallControl {
             return prominent ? (accent.top, accent.bottom) : HostStyle.Settings.buttonGlass
         }
         content.border = { prominent ? .clear : HostStyle.Settings.cardLine }
-        return PluginLibraryButton(title: label ?? title, content: content, action: action)
+        return PluginLibraryButton(title: label ?? title, content: content, feedback: prominent ? .accent() : .quiet(), action: action)
     }
 }

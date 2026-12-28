@@ -162,12 +162,12 @@ final class PluginLibrarySectionView: PluginLibraryLayout {
     }
 }
 
-final class SettingsTextLinkButton: NSButton, HostEnvironmentReading {
+final class SettingsTextLinkButton: HostFeedbackButton, HostEnvironmentReading {
     var actionHandler: () -> Void
     init(title: String, action: @escaping () -> Void) {
         actionHandler = action
         super.init(frame: .zero)
-        installSettingsCell(title: title, action: #selector(activate)) { [weak self] in self?.needsDisplay = true }
+        installSettingsCell(title: title, action: #selector(activate), feedback: .link) { [weak self] _ in self?.needsDisplay = true }
         setAccessibilityRole(.link)
         setAccessibilityLabel(title)
     }
@@ -219,7 +219,7 @@ final class SettingsTextLinkButton: NSButton, HostEnvironmentReading {
     private func textLine() -> (line: CTLine, size: NSSize, baseline: CGFloat) {
         let scale = hostEnvironment.textScale
         let font = HostStyle.Settings.Font.footerLink.nsFont(scale: scale)
-        let color = HostStyle.faded(.controlAccentColor, isEnabled ? (isHighlighted ? 0.7 : 1) : 0.45)
+        let color = HostStyle.faded(HostStyle.link(.controlAccentColor, pointerFeedback?.state ?? .rest), isEnabled ? 1 : 0.45)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color,
                                                          .underlineStyle: NSUnderlineStyle.single.rawValue]
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: attributes))

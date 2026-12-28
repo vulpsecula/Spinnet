@@ -35,6 +35,32 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertTrue(window.firstResponder === buttons[4])
     }
 
+    func testTabReachesTheControlsOfEveryPage() throws {
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let root = try XCTUnwrap(window.contentViewController as? SettingsRootViewController)
+        XCTAssertTrue(window.autorecalculatesKeyViewLoop)
+        controller.present()
+        for page in SettingsPage.allCases {
+            controller.select(page: page)
+            root.view.layoutSubtreeIfNeeded()
+            window.recalculateKeyViewLoop()
+            var stops: [NSView] = []
+            var next: NSView? = root.selectedNavigationButton
+            while let view = next, !stops.contains(view) {
+                stops.append(view)
+                next = view.nextKeyView
+            }
+            let missing = descendants(of: root.view).filter {
+                ($0 is HostFeedbackButton || $0 is GlassStateSwitch) && !$0.isHiddenOrHasHiddenAncestor && !stops.contains($0)
+            }
+            XCTAssertEqual(missing.map { "\(type(of: $0))" }, [], "\(page)")
+            let sidebar = stops.indices.filter { stops[$0] is SettingsNavigationButton }
+            XCTAssertEqual(sidebar.count, SettingsPage.allCases.count, "\(page)")
+        }
+    }
+
     func testPagesHostOnTheStageAndShareEditorMode() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }

@@ -242,14 +242,14 @@ final class KeyboardShortcutEditorView: PluginSheetStack {
     }
 }
 
-private final class SlotShortcutLink: NSButton, PluginSheetMeasuring, HostEnvironmentReading {
+private final class SlotShortcutLink: HostFeedbackButton, PluginSheetMeasuring, HostEnvironmentReading {
     var run: () -> Void = {}
     private var spokenTitle: String?
     private let label = HostLabel(color: .linkColor)
 
     init() {
         super.init(frame: .zero)
-        installSettingsCell(title: "", action: #selector(invoke)) { [weak self] in self?.updateColor() }
+        installSettingsCell(title: "", action: #selector(invoke), feedback: .link) { [weak self] _ in self?.updateColor() }
         label.accessibilityKind = .hidden
         label.alignment = .center
         addSubview(label)
@@ -289,7 +289,7 @@ private final class SlotShortcutLink: NSButton, PluginSheetMeasuring, HostEnviro
     }
 
     private func updateColor() {
-        label.textColor = HostStyle.faded(.linkColor, isEnabled ? (isHighlighted ? 0.7 : 1) : 0.45)
+        label.textColor = HostStyle.faded(HostStyle.link(.linkColor, pointerFeedback?.state ?? .rest), isEnabled ? 1 : 0.45)
     }
 
     override func resetCursorRects() {

@@ -46,7 +46,7 @@ final class HostCapsuleSlider: NSControl {
         super.init(frame: .zero)
         place = fraction(of: currentValue)
         wantsLayer = true
-        focusRingType = .none
+        showKeyboardFocusOnly()
         for part in [track, fill, thumb] { layer?.addSublayer(part) }
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)

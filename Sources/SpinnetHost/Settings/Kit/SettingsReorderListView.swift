@@ -174,7 +174,7 @@ class SettingsReorderButton: PrivacyPlainButton {
     init(_ block: SettingsReorderBlock, name: String) {
         self.block = block
         self.name = name
-        super.init()
+        super.init(feedback: .row(inset: NSSize(width: HostStyle.Settings.Space.s1, height: HostStyle.Settings.Space.s1)))
         spokenName = name
     }
 

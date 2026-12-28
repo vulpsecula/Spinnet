@@ -1,7 +1,7 @@
 import AppKit
 import CoreText
 
-final class RestartSpinnetLinkButton: NSButton {
+final class RestartSpinnetLinkButton: HostFeedbackButton {
     var actionHandler: () -> Void
     private let linkFont = HostTextStyle(size: 11).nsFont(scale: 1)
 
@@ -9,7 +9,7 @@ final class RestartSpinnetLinkButton: NSButton {
         actionHandler = action
         super.init(frame: .zero)
         let title = localized("Restart Spinnet")
-        installSettingsCell(title: title, action: #selector(activate)) { [weak self] in self?.refreshColors() }
+        installSettingsCell(title: title, action: #selector(activate), feedback: .link) { [weak self] _ in self?.refreshColors() }
         setAccessibilityRole(.link)
         setAccessibilityLabel(localized("Restart Spinnet to finish enabling Screen Recording"))
     }
@@ -71,7 +71,7 @@ final class RestartSpinnetLinkButton: NSButton {
     private func refreshColors() { needsDisplay = true }
 
     private func textLine() -> (line: CTLine, size: NSSize, baseline: CGFloat) {
-        let color = HostStyle.faded(.linkColor, isEnabled ? (isHighlighted ? 0.7 : 1) : 0.45)
+        let color = HostStyle.faded(HostStyle.link(.linkColor, pointerFeedback?.state ?? .rest), isEnabled ? 1 : 0.45)
         let attributes: [NSAttributedString.Key: Any] = [.font: linkFont, .foregroundColor: color]
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: attributes))
         var ascent: CGFloat = 0

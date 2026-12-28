@@ -282,7 +282,7 @@ final class GeneralSettingsToggle: NSSwitch {
     init(label: String, hint: String? = nil, onChange: @escaping (Bool) -> Void) {
         self.onChange = onChange
         super.init(frame: .zero)
-        focusRingType = .none
+        showKeyboardFocusOnly()
         target = self
         action = #selector(change)
         setAccessibilityLabel(label)

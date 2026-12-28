@@ -540,9 +540,9 @@ final class UISnapshotTests: XCTestCase {
             var new = row.content
             new.isNew = true
             row.update(new, actions: row.actions)
-            row.pointerMoved(inside: true)
+            row.detailButton.pointerFeedback?.hovered = true
             try write(view, "notices-marketplace-\(appearance)")
-            row.pointerMoved(inside: false)
+            row.detailButton.pointerFeedback?.hovered = false
             row.actions.showInLibrary?(row.content.plugin.id)
             try write(view, "notices-marketplace-to-library-\(appearance)")
             model.pluginsPanelTab = .marketplace

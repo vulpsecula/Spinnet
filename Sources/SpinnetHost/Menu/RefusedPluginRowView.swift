@@ -19,7 +19,7 @@ final class RefusedPluginRowView: LibraryRowCardView {
         capsule.fill = { HostStyle.Settings.buttonGlass }
         capsule.border = { HostStyle.Settings.cardLine }
         capsule.shadowTint = { HostStyle.faded(HostStyle.Chrome.shadow, 0.08) }
-        let button = PluginLibraryButton(title: localized("Remove Plugin: \(plugin.libraryName)"), content: capsule, action: remove)
+        let button = PluginLibraryButton(title: localized("Remove Plugin: \(plugin.libraryName)"), content: capsule, feedback: .quiet(), action: remove)
         button.toolTip = localized("Remove this Plugin from the Library")
         let side = HostStyle.Settings.Control.sm
         let warningWell = PluginLibraryCapsule([warning], padding: 0, height: side, width: side,

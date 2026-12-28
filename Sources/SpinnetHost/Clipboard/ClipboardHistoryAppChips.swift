@@ -112,7 +112,7 @@ final class ClipboardHistoryAppChips: HostView {
     }
 }
 
-final class ClipboardHistoryAppChip: NSButton {
+final class ClipboardHistoryAppChip: HostFeedbackButton {
     let name: String?
     var handler: () -> Void = {}
     var isChosen = false { didSet { updateLook() } }
@@ -122,9 +122,9 @@ final class ClipboardHistoryAppChip: NSButton {
     init(name: String?, bundleID: String?) {
         self.name = name
         super.init(frame: .zero)
+        cell = HostFeedbackCell(textCell: "")
         title = ""
         isBordered = false
-        focusRingType = .none
         setButtonType(.momentaryChange)
         wantsLayer = true
         layer?.cornerRadius = ClipboardHistoryAppChips.height / 2
@@ -143,6 +143,7 @@ final class ClipboardHistoryAppChip: NSButton {
         label.accessibilityKind = .hidden
         addSubview(icon)
         addSubview(label)
+        answerPointer(.init(tint: .row, shape: .pill, motion: .still))
         setAccessibilityRole(.radioButton)
         setAccessibilityLabel(label.text)
         // VoiceOver reads the cell, which has no title of its own.

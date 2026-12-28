@@ -107,15 +107,16 @@ final class ClipboardHistoryDecorativeImage: NSImageView {
     override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? { nil }
 }
 
-final class ClipboardHistoryButton: NSButton {
+final class ClipboardHistoryButton: HostFeedbackButton {
     var onPress: () -> Void
     var accessibleName: String?
     var accessibleRole: NSAccessibility.Role = .button
     private let shortcut: String
     private let shortcutModifiers: NSEvent.ModifierFlags
     var accessibleHelp: String?
-    var isPrimary = false { didSet { needsDisplay = true } }
-    var isCircular = false { didSet { needsDisplay = true } }
+    var isPrimary = false { didSet { updateLook() } }
+    var isCircular = false { didSet { updateLook() } }
+    override var isBordered: Bool { didSet { updateLook() } }
     var preferredSize: NSSize? { didSet { invalidateIntrinsicContentSize() } }
 
     init(_ title: String = "", small: Bool = false, image: NSImage? = nil, help: String? = nil,
@@ -126,9 +127,10 @@ final class ClipboardHistoryButton: NSButton {
         shortcut = key
         shortcutModifiers = modifiers
         super.init(frame: .zero)
+        cell = HostFeedbackCell(textCell: title)
         self.title = title
         bezelStyle = .rounded
-        focusRingType = .none
+        answerPointer(feedbackStyle)
         controlSize = small ? .small : .regular
         font = HostStyle.Settings.Font.bodyStrong.nsFont(scale: 1)
         image?.accessibilityDescription = ""
@@ -155,11 +157,22 @@ final class ClipboardHistoryButton: NSButton {
         return NSSize(width: width, height: HostStyle.buttonHeight)
     }
 
+    private var feedbackStyle: HostFeedbackStyle {
+        let shape: HostFeedbackStyle.Shape = isCircular ? .pill : .rounded(HostStyle.Settings.Radius.sm)
+        if !isBordered { return .bare }
+        return .init(tint: isPrimary ? .accent : isCircular ? .round : .quiet, shape: shape, motion: isCircular ? .round : .capsule)
+    }
+
+    private func updateLook() {
+        pointerFeedback?.style = feedbackStyle
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let radius = isCircular ? min(bounds.width, bounds.height) / 2 : HostStyle.Settings.Radius.sm
         if isBordered {
             let fill: NSColor = isPrimary ? HostStyle.accent : (isCircular ? HostStyle.panelButtonFill : HostStyle.Settings.fill)
-            HostStyle.faded(fill, isHighlighted ? 0.8 : isEnabled ? 1 : 0.45).setFill()
+            HostStyle.faded(fill, isEnabled ? 1 : 0.45).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
         }
         let color: NSColor = hasDestructiveAction ? HostStyle.Chrome.refusedText : isPrimary ? .white : contentTintColor ?? .labelColor

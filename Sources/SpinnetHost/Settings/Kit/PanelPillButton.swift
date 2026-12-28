@@ -13,7 +13,7 @@ final class PanelPillButton: NSButton, HostEnvironmentReading {
         requestedHeight = height
         super.init(frame: .zero)
         self.title = title
-        focusRingType = .none
+        showKeyboardFocusOnly()
         setButtonType(.momentaryPushIn)
         target = self
         self.action = #selector(activate)

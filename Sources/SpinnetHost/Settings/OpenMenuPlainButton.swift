@@ -1,6 +1,6 @@
 import AppKit
 
-final class OpenMenuPlainButton: NSButton {
+final class OpenMenuPlainButton: HostFeedbackButton {
     let artwork: NSView
     private let fixedSize: NSSize?
     private let onPress: () -> Void
@@ -10,7 +10,7 @@ final class OpenMenuPlainButton: NSButton {
         fixedSize = size
         self.onPress = onPress
         super.init(frame: .zero)
-        installSettingsCell(title: title, action: #selector(press)) { [weak self] in self?.updateOpacity() }
+        installSettingsCell(title: title, action: #selector(press), feedback: .bare)
         addSubview(artwork)
     }
 
@@ -42,7 +42,7 @@ final class OpenMenuPlainButton: NSButton {
     }
 
     private func updateOpacity() {
-        artwork.alphaValue = isEnabled ? (isHighlighted ? 0.75 : 1) : 0.5
+        artwork.alphaValue = isEnabled ? 1 : 0.45
     }
 
     @objc private func press() { if isEnabled { onPress() } }

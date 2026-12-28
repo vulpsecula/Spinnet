@@ -22,7 +22,7 @@ final class SettingsColumnPopUpButton: PluginLibraryButton {
         capsule.fill = { HostStyle.Settings.buttonGlass }
         capsule.border = { HostStyle.Settings.cardLine }
         capsule.shadowTint = { HostStyle.faded(HostStyle.Chrome.shadow, 0.08) }
-        super.init(title: label, content: capsule)
+        super.init(title: label, content: capsule, feedback: .quiet())
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

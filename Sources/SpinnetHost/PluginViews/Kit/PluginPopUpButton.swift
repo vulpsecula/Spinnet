@@ -17,6 +17,7 @@ class PluginPopUpButton: NSPopUpButton, HostEnvironmentReading {
         shownTitle.accessibilityKind = .hidden
         caret.setAccessibilityElement(false)
         for view in [glass, shownTitle, caret] as [NSView] { addSubview(view) }
+        answerPointer(.quiet(), above: glass)
         hostEnvironmentDidChange()
     }
 
@@ -24,7 +25,7 @@ class PluginPopUpButton: NSPopUpButton, HostEnvironmentReading {
 
     override var isFlipped: Bool { true }
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
-    override var isEnabled: Bool { didSet { updateColors() } }
+    override var isEnabled: Bool { didSet { updateColors(); pointerFeedback?.refresh() } }
 
     override var intrinsicContentSize: NSSize {
         let titles = itemTitles, scale = hostEnvironment.textScale
@@ -63,7 +64,7 @@ class PluginPopUpButton: NSPopUpButton, HostEnvironmentReading {
     }
 
     private func updateColors() {
-        let opacity = isEnabled ? 1.0 : 0.5
+        let opacity = isEnabled ? 1.0 : 0.45
         shownTitle.textColor = HostStyle.faded(HostStyle.Chrome.label, opacity)
         caret.color = HostStyle.faded(HostStyle.Chrome.secondary, opacity)
         glass.alphaValue = opacity

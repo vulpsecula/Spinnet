@@ -177,7 +177,7 @@ private final class AboutSourceButton: NSButton, HostEnvironmentReading {
         wantsLayer = true
         chrome.shapeRadius = HostStyle.Settings.Radius.sm
         layer?.addSublayer(chrome)
-        installSettingsCell(title: label.text, action: #selector(press)) { [weak self] in self?.refreshChrome() }
+        installSettingsCell(title: label.text, action: #selector(press), feedback: .quiet())
         setAccessibilityLabel(label.text)
         setAccessibilityTitle("")
         cell?.setAccessibilityTitle("")
@@ -226,7 +226,6 @@ private final class AboutSourceButton: NSButton, HostEnvironmentReading {
                 chrome.setFill(colors.0, colors.1)
                 chrome.setBorder(HostStyle.Settings.cardLine, width: HostStyle.Settings.hairline)
                 chrome.setShadow(HostStyle.faded(HostStyle.Chrome.shadow, 0.08), radius: 2, down: 1)
-                chrome.opacity = isHighlighted ? 0.78 : 1
             }
         }
     }

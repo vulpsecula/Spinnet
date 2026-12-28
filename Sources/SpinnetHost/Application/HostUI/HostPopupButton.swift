@@ -5,10 +5,10 @@ final class HostPopupButton: NSPopUpButton {
         super.init(frame: .zero, pullsDown: false)
         if let popupCell { cell = popupCell }
         isBordered = false
-        focusRingType = .none
         font = HostStyle.TextStyle.body.nsFont(scale: 1)
         wantsLayer = true
         layer?.cornerRadius = HostStyle.Settings.Radius.sm
+        answerPointer(.quiet())
         updateFill()
     }
 
@@ -40,6 +40,9 @@ final class HostPopupButton: NSPopUpButton {
     override func accessibilityFrame() -> NSRect {
         window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
     }
+
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() { pointerFeedback?.focusPath.fill() }
 
     private func updateFill() {
         effectiveAppearance.performAsCurrentDrawingAppearance {

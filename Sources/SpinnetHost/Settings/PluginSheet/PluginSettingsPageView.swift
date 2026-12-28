@@ -295,7 +295,8 @@ final class PluginListRowView: SettingsReorderBlock {
     private final class Line: PrivacyLayoutView {
         private let text = SettingsRowLines("", lineLimit: 1)
         private let remove = PrivacyPlainButton(icon: HostIconView(.trash2, size: 16, color: HostStyle.Chrome.secondary),
-                                                side: HostStyle.Settings.Control.sm)
+                                                side: HostStyle.Settings.Control.sm,
+                                                feedback: .init(tint: .row, shape: .pill, motion: .round))
         private var button: SettingsReorderButton?
         private var handle: SettingsDragHandleView?
 

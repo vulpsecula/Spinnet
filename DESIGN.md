@@ -355,7 +355,18 @@ rising under the pointer; `settle`, 0.22 s at 1.0, for a press or a running
 Action settling; `openClose`, 0.34 s at 1.0, for the Menu or a panel
 appearing and leaving by the same path; `layout`, 0.36 s at 1.0, for a layout
 change inside a window. A glass control grows to 1.01 on hover (0.14 s) and
-shrinks to 0.985 on press (0.09 s); under Reduce Motion it changes tint only.
+shrinks to 0.985 on press (0.09 s), a round one to 1.04 and 0.96; under Reduce
+Motion it changes tint only.
+
+Every control the Host draws answers the pointer through `answerPointer(_:)`,
+which lays a tint over the control's fill: one step on hover, a deeper one from
+pointer down, back again as the pointer drags away. Rows, segments, the halves
+of a joined control and buttons without a surface change tint and keep their
+size; a text link changes the colour of its text alone. Of a joined control
+only the half under the pointer answers. A disabled control does not answer.
+The system focus ring shows in the control's shape once the keyboard moves the
+focus there, never after a click. Controls AppKit draws keep AppKit's looks.
+
 A collapsible group opens on `disclosure`.
 Turning Spinnet on from the sidebar foot is the one showy motion, about 1.3 s:
 the accent floods the card from the button, the mark swells in white without

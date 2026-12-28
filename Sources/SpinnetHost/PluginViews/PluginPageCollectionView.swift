@@ -602,6 +602,7 @@ class PageCell: NSCollectionViewItem {
 
     func show(_ item: PluginPageItem?, isSelected: Bool, isFocused: Bool, label: String,
               actions: [NSAccessibilityCustomAction]) {
+        view.pointerFeedback?.isHidden = item == nil
         view.setAccessibilityElement(true)
         view.setAccessibilityRole(.button)
         view.setAccessibilityLabel(label)
@@ -637,7 +638,13 @@ final class PageCellView: NSView {
         return view as? PageNSCollectionView
     }
 
-    override func mouseDown(with event: NSEvent) { collectionView?.mouseDown(with: event) }
+    override func mouseDown(with event: NSEvent) {
+        pointerFeedback?.follow(event)
+        collectionView?.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) { pointerFeedback?.follow(event) }
+    override func mouseUp(with event: NSEvent) { pointerFeedback?.follow(event) }
     override func rightMouseDown(with event: NSEvent) { collectionView?.rightMouseDown(with: event) }
     override func menu(for event: NSEvent) -> NSMenu? { collectionView?.menu(for: event) }
 }
@@ -671,6 +678,7 @@ final class PageGridCell: PageCell {
         markStar.setAccessibilityElement(false)
         view.addSubview(markStar)
         background.layer?.cornerRadius = PluginUIStyle.Grid.cellRadius
+        view.answerPointer(.row(radius: PluginUIStyle.Grid.cellRadius), in: background)
         background.layer?.cornerCurve = .continuous
         insets = [
             background.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PluginUIStyle.Grid.tileInset),
@@ -750,7 +758,7 @@ final class PageGridCell: PageCell {
     }
 }
 
-final class PageItemToggleButton: NSButton {
+final class PageItemToggleButton: HostFeedbackButton {
     private let displayedState: NSControl.StateValue
     private let choose: () -> Void
 
@@ -758,8 +766,10 @@ final class PageItemToggleButton: NSButton {
         displayedState = entry.isChecked ? .on : .off
         self.choose = choose
         super.init(frame: .zero)
+        cell = HostFeedbackCell(textCell: "")
         setButtonType(.switch)
         title = ""
+        answerPointer(.init(tint: entry.isChecked ? .accent : .quiet, shape: .rounded(PluginUIStyle.List.markRadius), motion: .still))
         isBordered = false
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -862,6 +872,7 @@ final class PageListCell: PageCell {
     override func loadView() {
         super.loadView()
         background.layer?.cornerRadius = PluginUIStyle.List.rowRadius
+        view.answerPointer(.row(radius: PluginUIStyle.List.rowRadius), in: background)
         background.layer?.cornerCurve = .continuous
         titleField.font = .systemFont(ofSize: 13)
         subtitle.font = .systemFont(ofSize: 12)

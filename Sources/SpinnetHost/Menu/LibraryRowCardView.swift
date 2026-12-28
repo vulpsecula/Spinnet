@@ -4,6 +4,7 @@ class LibraryRowCardView: PluginLibraryLayout {
     let content: PluginLibraryLine
     var ringed = false { didSet { refreshLayerColors() } }
     private var hovering = false { didSet { refreshLayerColors() } }
+    var pressing = false { didSet { if pressing != oldValue { refreshLayerColors() } } }
     private let tracksHover: Bool
     private var awaitsPlace = false
     private let artwork = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.md)
@@ -36,7 +37,7 @@ class LibraryRowCardView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            artwork.setFill(hovering ? HostStyle.Chrome.well(0.07) : HostStyle.Settings.cardFill)
+            artwork.setFill(pressing ? HostStyle.Chrome.well(0.12) : hovering ? HostStyle.Chrome.well(0.07) : HostStyle.Settings.cardFill)
             artwork.setBorder(ringed ? .controlAccentColor : HostStyle.Settings.cardLine,
                               width: ringed ? 1.5 : HostStyle.Settings.hairline)
         }

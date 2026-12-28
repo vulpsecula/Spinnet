@@ -37,31 +37,18 @@ final class SettingsPillContent: NSView {
 
 // NSButton uses its cell for tracking and for keyboard and accessibility
 // activation. Supply the artwork in the view while keeping those semantics.
-final class SettingsActionCell: NSButtonCell {
-    var highlightChanged: (() -> Void)?
-
+final class SettingsActionCell: HostFeedbackCell {
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {}
-
-    override var isHighlighted: Bool {
-        didSet { if oldValue != isHighlighted { highlightChanged?() } }
-    }
-
-    override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
-        let wasHighlighted = isHighlighted
-        super.highlight(flag, withFrame: cellFrame, in: controlView)
-        if wasHighlighted != isHighlighted { highlightChanged?() }
-    }
 }
 
 extension NSButton {
-    func installSettingsCell(title: String, target: AnyObject? = nil, action: Selector,
-                             highlightChanged: (() -> Void)? = nil) {
+    func installSettingsCell(title: String, target: AnyObject? = nil, action: Selector, feedback: HostFeedbackStyle,
+                             in surface: NSView? = nil, moving: NSView? = nil,
+                             stateChanged: ((HostFeedbackState) -> Void)? = nil) {
         let cell = SettingsActionCell(textCell: title)
         self.cell = cell
         self.title = title
-        cell.highlightChanged = highlightChanged
         isBordered = false
-        focusRingType = .none
         setButtonType(.momentaryChange)
         self.target = target ?? self
         self.action = action
@@ -69,7 +56,7 @@ extension NSButton {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityChildren([])
-        wantsLayer = true
+        answerPointer(feedback, in: surface, moving: moving).stateChanged = stateChanged
     }
 }
 

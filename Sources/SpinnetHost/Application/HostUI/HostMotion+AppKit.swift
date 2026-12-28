@@ -203,7 +203,7 @@ enum HostPointerMotion {
 
     static func apply(to layer: CALayer, hovered: Bool, pressed: Bool, round: Bool, animated: Bool) {
         let target = CATransform3D.scale(scale(hovered: hovered, pressed: pressed, round: round),
-                                         about: CGPoint(x: layer.bounds.midX, y: layer.bounds.midY))
+                                         about: layer.turningCentre)
         let from = (layer.presentation() ?? layer).transform
         CATransaction.begin()
         CATransaction.setDisableActions(true)

@@ -27,6 +27,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     private let offLabel: HostLabel
     private let onLabel: HostLabel
     private var pressedHalf: Bool?
+    private let halves = [false, true].map { _ in GlassStateSwitchHalf() }
 
     init(label: String, offTitle: String, onTitle: String, isOn: Bool, onChange: @escaping (Bool) -> Void) {
         self.isOn = isOn
@@ -36,7 +37,6 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         onLabel = HostLabel(onTitle, style: style)
         super.init(frame: .zero)
         wantsLayer = true
-        focusRingType = .none
         groove.shapeRadius = Self.trackRadius
         thumb.shapeRadius = Self.thumbRadius
         for part in [groove, thumbGlow] { layer?.addSublayer(part) }
@@ -48,6 +48,12 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         sweep.endPoint = CGPoint(x: 1, y: 0.5)
         sweep.colors = [0.0, 0.75, 0.0].map { NSColor(white: 1, alpha: $0).cgColor }
         sweep.opacity = 0
+        for half in halves {
+            half.answerPointer(.row(radius: Self.thumbRadius, inset: NSSize(width: Self.inset, height: Self.inset)))
+                .stateChanged = { [weak self] _ in self?.sinkThumb() }
+            addSubview(half)
+        }
+        showKeyboardFocusOnly()
         for title in [offLabel, onLabel] {
             title.accessibilityKind = .hidden
             title.lineLimit = 1
@@ -73,6 +79,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 
     override var isEnabled: Bool {
         didSet {
+            halves.forEach { $0.isHidden = !isEnabled }
             if !isEnabled {
                 pressedHalf = nil
                 sweep.removeAnimation(forKey: Self.sweepKey)
@@ -112,6 +119,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         }
         moveThumb(animated: false)
         let half = NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width / 2, height: bounds.height)
+        halves[0].frame = half
+        halves[1].frame = half.offsetBy(dx: half.width, dy: 0)
         placeSettingsLabel(offLabel, inside: half)
         placeSettingsLabel(onLabel, inside: half.offsetBy(dx: half.width, dy: 0))
     }
@@ -120,10 +129,16 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         guard isEnabled else { return }
         pressedHalf = half(at: event)
         if pressedHalf != nil { window?.makeFirstResponder(self) }
+        showPress(event)
     }
 
+    override func mouseDragged(with event: NSEvent) { showPress(event) }
+
     override func mouseUp(with event: NSEvent) {
-        defer { pressedHalf = nil }
+        defer {
+            pressedHalf = nil
+            showPress(event)
+        }
         guard isEnabled, let pressedHalf, half(at: event) == pressedHalf else { return }
         choose(pressedHalf)
     }
@@ -161,6 +176,17 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         guard isEnabled else { return false }
         choose(!isOn)
         return true
+    }
+
+    private func showPress(_ event: NSEvent) {
+        for (index, half) in halves.enumerated() {
+            if pressedHalf == (index == 1) { half.pointerFeedback?.follow(event) } else { half.pointerFeedback?.pressed = false }
+        }
+    }
+
+    private func sinkThumb() {
+        HostPointerMotion.apply(to: thumbGlow, hovered: false, pressed: halves.contains { $0.pointerFeedback?.state == .pressed },
+                                round: false, animated: window != nil)
     }
 
     private func half(at event: NSEvent) -> Bool? {
@@ -247,4 +273,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         group.beginTime = sweep.convertTime(CACurrentMediaTime(), from: nil) + 0.12
         sweep.add(group, forKey: Self.sweepKey)
     }
+}
+
+private final class GlassStateSwitchHalf: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

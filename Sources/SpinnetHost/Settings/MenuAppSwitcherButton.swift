@@ -1,6 +1,6 @@
 import AppKit
 
-final class MenuAppSwitcherButton: NSButton {
+final class MenuAppSwitcherButton: HostFeedbackButton {
     private let editor: MenuEditorModel
     private let label = SettingsStageControlContent.label("", style: HostStyle.Settings.Font.body)
     private let icon = NSImageView()
@@ -16,7 +16,7 @@ final class MenuAppSwitcherButton: NSButton {
         line.compressedChild = 1
         content = SettingsStageControlContent(line, padding: HostStyle.Settings.popUpPadding)
         super.init(frame: .zero)
-        installSettingsCell(title: "", action: #selector(openMenu))
+        installSettingsCell(title: "", action: #selector(openMenu), feedback: .stage, in: content, moving: content)
         toolTip = help
         icon.imageScaling = .scaleProportionallyUpOrDown
         addSubview(content)

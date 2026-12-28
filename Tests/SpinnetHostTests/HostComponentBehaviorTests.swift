@@ -79,15 +79,15 @@ final class HostComponentBehaviorTests: XCTestCase {
 
         defaults.set(false, forKey: HostStyle.reduceMotionDefaultsKey)
         button.highlight(true)
-        XCTAssertEqual(surface.opacity, 0.8, accuracy: 0.001)
+        XCTAssertEqual(button.pointerFeedback?.state, .pressed)
         XCTAssertEqual(surface.transform.m11, HostStyle.reduceMotion ? 1 : 0.985, accuracy: 0.001, "The Glass layers board's press")
         button.highlight(false)
-        XCTAssertEqual(surface.opacity, 1, accuracy: 0.001)
+        XCTAssertEqual(button.pointerFeedback?.state, .rest)
         XCTAssertEqual(surface.transform.m11, 1, accuracy: 0.001)
 
         defaults.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
         button.highlight(true)
-        XCTAssertEqual(surface.opacity, 0.8, accuracy: 0.001)
+        XCTAssertGreaterThan(button.pointerFeedback?.layer?.backgroundColor?.alpha ?? 0, 0, "The tint stays")
         XCTAssertEqual(surface.transform.m11, 1, accuracy: 0.001)
     }
 
@@ -108,7 +108,7 @@ final class HostComponentBehaviorTests: XCTestCase {
         let window = mount(button)
         defer { window.close() }
         let surface = try XCTUnwrap(button.subviews.first?.layer)
-        button.mouseEntered(with: try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+        button.pointerFeedback?.mouseEntered(with: try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
                                                                       timestamp: 0, windowNumber: window.windowNumber,
                                                                       context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
         XCTAssertEqual(surface.transform.m11, 1.01, accuracy: 0.001)
@@ -138,13 +138,13 @@ final class HostComponentBehaviorTests: XCTestCase {
                                                        context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
         button.effectiveAppearance.performAsCurrentDrawingAppearance {
             XCTAssertEqual(layer.backgroundColor, HostStyle.panelButtonFill.cgColor)
-            button.mouseEntered(with: event)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.quietFill(0.12).cgColor)
-            button.mouseExited(with: event)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.panelButtonFill.cgColor)
+            button.pointerFeedback?.mouseEntered(with: event)
+            XCTAssertEqual(button.pointerFeedback?.state, .hovered)
+            button.pointerFeedback?.mouseExited(with: event)
+            XCTAssertEqual(button.pointerFeedback?.state, .rest)
             button.isEnabled = false
-            button.mouseEntered(with: event)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.panelButtonFill.cgColor)
+            button.pointerFeedback?.mouseEntered(with: event)
+            XCTAssertEqual(button.pointerFeedback?.state, .rest)
             XCTAssertEqual(button.alphaValue, 0.45)
         }
     }

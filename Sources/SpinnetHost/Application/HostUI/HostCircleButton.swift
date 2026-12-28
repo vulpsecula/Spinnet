@@ -8,6 +8,7 @@ final class HostCircleButton: NSButton {
     var isOn = false {
         didSet {
             guard oldValue != isOn else { return }
+            pointerFeedback?.style = feedbackStyle
             refreshColors(animated: window != nil)
             NSAccessibility.post(element: self, notification: .valueChanged)
         }
@@ -15,7 +16,6 @@ final class HostCircleButton: NSButton {
     var actionHandler: () -> Void
 
     private let glyph: HostIconView
-    private var isHovered = false
 
     init(icon: LucideIcon, label: String, help: String? = nil, action: @escaping () -> Void) {
         self.icon = icon
@@ -24,10 +24,9 @@ final class HostCircleButton: NSButton {
         actionHandler = action
         glyph = HostIconView(icon, size: 15, color: .secondaryLabelColor)
         super.init(frame: .zero)
-        cell = CircleCell(textCell: "")
+        cell = HostFeedbackCell(textCell: "")
         title = ""
         isBordered = false
-        focusRingType = .none
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityChildren([])
@@ -38,6 +37,7 @@ final class HostCircleButton: NSButton {
         wantsLayer = true
         layer?.cornerRadius = HostStyle.titleBarButton / 2
         addSubview(glyph)
+        answerPointer(feedbackStyle)
         refreshColors()
     }
 
@@ -49,7 +49,6 @@ final class HostCircleButton: NSButton {
 
     override var isEnabled: Bool {
         didSet {
-            if !isEnabled { isHovered = false }
             alphaValue = isEnabled ? 1 : 0.45
             refreshColors()
         }
@@ -76,30 +75,6 @@ final class HostCircleButton: NSButton {
         return super.hitTest(point) == nil ? nil : self
     }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        trackPointer()
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        guard isEnabled else { return }
-        isHovered = true
-        refreshColors()
-        updateScale(animated: true)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        refreshColors()
-        updateScale(animated: true)
-    }
-
-    func updateScale(animated: Bool) {
-        guard let layer else { return }
-        HostPointerMotion.apply(to: layer, hovered: isHovered, pressed: isEnabled && isHighlighted, round: true,
-                                animated: animated && window != nil)
-    }
-
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         refreshColors()
@@ -123,12 +98,14 @@ final class HostCircleButton: NSButton {
         window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
     }
 
+    private var feedbackStyle: HostFeedbackStyle { .init(tint: isOn ? .accent : .round, shape: .pill, motion: .round) }
+
     private func refreshColors(animated: Bool = false) {
         glyph.color = isOn ? .white : .labelColor
         effectiveAppearance.performAsCurrentDrawingAppearance {
             guard let layer else { return }
             let previous = layer.presentation()?.backgroundColor ?? layer.backgroundColor
-            let fill = isOn ? NSColor.controlAccentColor : (isHovered ? HostStyle.quietFill(0.12) : HostStyle.panelButtonFill)
+            let fill = isOn ? NSColor.controlAccentColor : HostStyle.panelButtonFill
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer.backgroundColor = fill.cgColor
@@ -142,12 +119,5 @@ final class HostCircleButton: NSButton {
 
     @objc private func performHostAction() {
         if isEnabled { actionHandler() }
-    }
-}
-
-private final class CircleCell: NSButtonCell {
-    // As the capsule's cell: mouse tracking sets isHighlighted.
-    override var isHighlighted: Bool {
-        didSet { if oldValue != isHighlighted { (controlView as? HostCircleButton)?.updateScale(animated: true) } }
     }
 }

@@ -28,7 +28,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
         let side = HostStyle.Settings.Control.lg
         well = SlotIconWell(icon: defaultIcon, wellSize: side, radius: HostStyle.Settings.Radius.md,
                             side: 28, symbolSize: 22, fill: HostStyle.faded(.controlAccentColor, 0.12))
-        chooseButton = PluginLibraryButton(title: localized("Choose Icon"), content: well)
+        chooseButton = PluginLibraryButton(title: localized("Choose Icon"), content: well, feedback: .quiet(radius: HostStyle.Settings.Radius.md))
         super.init([chooseButton], spacing: 0)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -184,6 +184,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
             wantsLayer = true
             layer?.cornerRadius = 6
             layer?.cornerCurve = .continuous
+            answerPointer(.row(radius: 6))
             updateFill()
         }
 

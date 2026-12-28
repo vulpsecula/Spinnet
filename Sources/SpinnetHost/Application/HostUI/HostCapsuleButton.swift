@@ -1,11 +1,10 @@
 import AppKit
-import QuartzCore
 
 class HostCapsuleButton: NSButton, HostEnvironmentReading {
     enum Role { case quiet, accent, destructive, destructiveText, destructiveLink }
     enum Shortcut { case defaultAction, cancelAction }
 
-    var role: Role { didSet { updateTitle(); refreshColors() } }
+    var role: Role { didSet { updateTitle(); refreshColors(); updateFeedback() } }
     var fillsWidth: Bool { didSet { updateHugging() } }
     var shortcut: Shortcut? {
         didSet {
@@ -19,14 +18,13 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
     var actionHandler: () -> Void
     var textStyle = HostStyle.Settings.Font.bodyStrong { didSet { updateTitle() } }
     var cornerRadius = HostStyle.Settings.Radius.sm {
-        didSet { surface.layer?.cornerRadius = cornerRadius; needsDisplay = true }
+        didSet { surface.layer?.cornerRadius = cornerRadius; updateFeedback() }
     }
     var accessibleName: String?
     override func accessibilityLabel() -> String? { accessibleName ?? super.accessibilityLabel() }
 
     private let height: CGFloat
     private let surface = HostView()
-    private(set) var isHovered = false
     private let titleLabel = HostLabel()
 
     init(title: String, role: Role = .quiet, height: CGFloat = HostStyle.buttonHeight,
@@ -36,10 +34,9 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         self.fillsWidth = fillsWidth
         actionHandler = action
         super.init(frame: .zero)
-        cell = CapsuleCell(textCell: title)
+        cell = HostFeedbackCell(textCell: title)
         self.title = title
         isBordered = false
-        focusRingType = .none
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityChildren([])
@@ -54,6 +51,9 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         titleLabel.lineLimit = 1
         surface.addSubview(titleLabel)
         addSubview(surface)
+        answerPointer(feedbackStyle, in: surface, moving: surface).stateChanged = { [weak self] _ in
+            if self?.role == .destructiveLink { self?.refreshColors() }
+        }
         updateTitle()
         updateHugging()
         refreshColors()
@@ -67,7 +67,7 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         NSSize(width: titleLabel.intrinsicContentSize.width + 2 * inset, height: height)
     }
 
-    override var isEnabled: Bool { didSet { refreshColors(); updatePress(animated: false) } }
+    override var isEnabled: Bool { didSet { refreshColors() } }
 
     override func layout() {
         super.layout()
@@ -99,7 +99,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        trackPointer()
         if window != nil { hostEnvironmentDidChange() }
     }
 
@@ -129,6 +128,16 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
     }
 
+    private var feedbackStyle: HostFeedbackStyle {
+        switch role {
+        case .quiet, .destructiveText: .quiet(radius: cornerRadius)
+        case .accent, .destructive: .accent(radius: cornerRadius)
+        case .destructiveLink: .link
+        }
+    }
+
+    private func updateFeedback() { pointerFeedback?.style = feedbackStyle }
+
     private var inset: CGFloat { role == .destructiveLink ? 0 : HostStyle.Settings.Space.s3 }
 
     private var capsulePath: NSBezierPath {
@@ -154,7 +163,8 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         let textColor: NSColor = switch role {
         case .quiet: .labelColor
         case .accent, .destructive: .white
-        case .destructiveText, .destructiveLink: HostStyle.Chrome.refusedText
+        case .destructiveText: HostStyle.Chrome.refusedText
+        case .destructiveLink: HostStyle.link(HostStyle.Chrome.refusedText, pointerFeedback?.state ?? .rest)
         }
         titleLabel.textColor = HostStyle.faded(textColor, opacity)
         effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -169,44 +179,7 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         }
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = isEnabled
-        updatePress(animated: true)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        updatePress(animated: true)
-    }
-
-    fileprivate func updatePress(animated: Bool) {
-        guard let layer = surface.layer else { return }
-        let pressed = isEnabled && isHighlighted
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.opacity = pressed ? 0.8 : 1
-        CATransaction.commit()
-        HostPointerMotion.apply(to: layer, hovered: isEnabled && isHovered, pressed: pressed, round: false,
-                                animated: animated && window != nil)
-    }
-
     @objc private func performHostAction() {
         if isEnabled { actionHandler() }
     }
-}
-
-private final class CapsuleCell: NSButtonCell {
-    // Mouse tracking sets isHighlighted; performClick(_:) and highlight(_:)
-    // change it only inside highlight(_:withFrame:in:).
-    override var isHighlighted: Bool {
-        didSet { if oldValue != isHighlighted { pressChanged() } }
-    }
-
-    override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
-        let wasHighlighted = isHighlighted
-        super.highlight(flag, withFrame: cellFrame, in: controlView)
-        if wasHighlighted != isHighlighted { pressChanged() }
-    }
-
-    private func pressChanged() { (controlView as? HostCapsuleButton)?.updatePress(animated: true) }
 }

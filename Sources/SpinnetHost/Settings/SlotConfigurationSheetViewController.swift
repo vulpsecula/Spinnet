@@ -412,7 +412,6 @@ final class SlotConfigurationSheetContentView: HostView {
     private class SlotSheetButton: PluginSheetButton {
         init(_ title: String, shortcut: Shortcut? = nil, action: @escaping () -> Void) {
             super.init(title, size: .large, shortcut: shortcut, action: action)
-            focusRingType = .none
             font = HostStyle.Settings.Font.bodyStrong.nsFont(scale: hostEnvironment.textScale)
             if #available(macOS 26.0, *) {
                 bezelStyle = .glass

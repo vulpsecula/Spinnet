@@ -9,7 +9,7 @@ final class OpenMenuToggleRowView: OpenMenuRowContent {
         self.title = Self.title(title)
         self.onChange = onChange
         super.init()
-        toggle.focusRingType = .none
+        toggle.showKeyboardFocusOnly()
         toggle.target = self
         toggle.action = #selector(change)
         toggle.setAccessibilityLabel(title)

@@ -34,7 +34,7 @@ final class AppearanceThemeTiles: PluginLibraryLayout {
     }
 }
 
-final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
+final class AppearanceThemeTile: HostFeedbackButton, HostEnvironmentReading {
     typealias Theme = MenuAppearanceConfiguration.Theme
 
     private let actionHandler: () -> Void
@@ -55,7 +55,8 @@ final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
         titleLabel = HostLabel(title, style: HostStyle.Settings.Font.caption)
         picture = AppearanceThemePicture(theme: theme)
         super.init(frame: .zero)
-        installSettingsCell(title: title, action: #selector(activate)) { [weak self] in self?.refreshColors() }
+        installSettingsCell(title: title, action: #selector(activate),
+                            feedback: .row(radius: HostStyle.Settings.themeTilePictureRadius), in: picture)
         wantsLayer = true
         layer?.addSublayer(outline)
         addSubview(picture)
@@ -103,7 +104,6 @@ final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
                               width: chosen ? HostStyle.Settings.themeTileSelectionWidth : HostStyle.Settings.hairline)
         }
         titleLabel.style = HostTextStyle(size: HostStyle.Settings.Font.caption.size, weight: chosen ? .semibold : .medium)
-        picture.alphaValue = isHighlighted ? 0.72 : 1
     }
 
     @objc private func activate() { if isEnabled { actionHandler() } }

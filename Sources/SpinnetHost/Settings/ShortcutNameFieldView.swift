@@ -100,6 +100,7 @@ final class ShortcutNameFieldView: PluginSheetRow, NSMenuDelegate {
             cell = popUpCell
             addItem(withTitle: title)
             isBordered = false
+            answerPointer(.row())
             setAccessibilityLabel(spokenTitle)
         }
 

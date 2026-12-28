@@ -77,7 +77,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         }
         helpWarning = warning
         more = PluginLibraryMoreButton(icon: .ellipsis, label: localized("More Actions for \(preset.name)"),
-                                       size: HostStyle.Settings.Control.sm, tracksHover: false)
+                                       size: HostStyle.Settings.Control.sm)
         let well = PluginCardIconWell(icon)
         body = PluginCardBody(icon: well, trailing: trailing, more: more, name: name,
                               locator: PluginSlotLocatorView(slotCount: slotCount, litSlots: slots),
@@ -100,6 +100,12 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
             let pan = NSPanGestureRecognizer(target: self, action: #selector(trackDrag(_:)))
             pan.delegate = self
             addGestureRecognizer(pan)
+        }
+        if onDetails != nil || canDrag {
+            let press = PluginCardPressRecognizer(target: nil, action: nil)
+            press.card = self
+            press.delegate = self
+            addGestureRecognizer(press)
         }
         updateVersionLabel()
         refreshLayerColors()
@@ -246,7 +252,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
                                            cornerRadius: HostStyle.Settings.Radius.sm)
         capsule.fill = { (HostStyle.accentGradient.top, HostStyle.accentGradient.bottom) }
         capsule.border = { .clear }
-        return PluginLibraryButton(title: label, content: capsule, action: action)
+        return PluginLibraryButton(title: label, content: capsule, feedback: .accent(), action: action)
     }
 
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
@@ -299,5 +305,24 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         if operation.isEmpty { dragGhost?.cancel() }
+    }
+}
+
+/// Only watches: it never recognises, so the double click and the drag go on
+/// as they would without it.
+private final class PluginCardPressRecognizer: NSGestureRecognizer {
+    weak var card: LibraryRowCardView?
+
+    override func mouseDown(with event: NSEvent) { card?.pressing = true }
+    override func mouseDragged(with event: NSEvent) { card?.pressing = false }
+
+    override func mouseUp(with event: NSEvent) {
+        card?.pressing = false
+        state = .failed
+    }
+
+    override func reset() {
+        super.reset()
+        card?.pressing = false
     }
 }

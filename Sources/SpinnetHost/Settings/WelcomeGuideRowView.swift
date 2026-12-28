@@ -8,6 +8,8 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
         case attention
     }
 
+    static let pressInset = NSSize(width: HostStyle.Settings.Space.s1, height: HostStyle.Settings.Space.s1)
+
     private let badgeView = WelcomeGuideBadgeView()
     private let titleLabel = HostLabel(style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
     private let detailLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
@@ -18,9 +20,8 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
             button?.removeFromSuperview()
             button = nil
             guard onPress != nil else { return }
-            let fill = WelcomeGuideRowFill()
-            let button = PluginLibraryButton(title: spokenText, content: fill) { [weak self] in self?.onPress?() }
-            button.highlightChanged = { [weak fill] in fill?.isPressed = $0 }
+            let button = PluginLibraryButton(title: spokenText, content: NSView(),
+                                             feedback: .row(radius: HostStyle.Settings.Radius.md, inset: Self.pressInset)) { [weak self] in self?.onPress?() }
             addSubview(button, positioned: .below, relativeTo: badgeView)
             self.button = button
             spokenRole = nil
@@ -90,42 +91,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
                   placing: placing)
         }
         return height
-    }
-}
-
-private final class WelcomeGuideRowFill: HostView {
-    private let shape = CALayer()
-    private var isHovered = false { didSet { refreshLayerColors() } }
-    var isPressed = false { didSet { refreshLayerColors() } }
-
-    override init() {
-        super.init()
-        setAccessibilityElement(false)
-        shape.cornerRadius = HostStyle.Settings.Radius.md
-        shape.cornerCurve = .continuous
-        layer?.addSublayer(shape)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        trackPointer()
-        if window == nil { isHovered = false }
-    }
-
-    override func mouseEntered(with event: NSEvent) { isHovered = true }
-    override func mouseExited(with event: NSEvent) { isHovered = false }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            shape.backgroundColor = isPressed || isHovered ? HostStyle.Chrome.well(isPressed ? 0.09 : 0.05).cgColor : nil
-        }
-    }
-
-    override func layout() {
-        super.layout()
-        withoutLayerActions { shape.frame = bounds.insetBy(dx: HostStyle.Settings.Space.s1, dy: HostStyle.Settings.Space.s1) }
     }
 }
 

@@ -31,7 +31,7 @@ final class PluginUpdatesBlockView: PluginLibraryLayout {
                                            cornerRadius: HostStyle.Settings.Radius.sm)
         capsule.fill = { (HostStyle.accentGradient.top, HostStyle.accentGradient.bottom) }
         capsule.border = { .clear }
-        let button = PluginLibraryButton(title: actionTitle, content: capsule, action: updates.updateAll)
+        let button = PluginLibraryButton(title: actionTitle, content: capsule, feedback: .accent(), action: updates.updateAll)
         button.isEnabled = !updates.isCheckingAll
         let row = PluginLibraryLine([badge, labels, button], spacing: HostStyle.Settings.Space.s3, flexible: 1)
         let x = HostStyle.Settings.Space.s4

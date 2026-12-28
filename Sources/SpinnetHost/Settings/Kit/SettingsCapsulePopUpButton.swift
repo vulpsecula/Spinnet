@@ -65,6 +65,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         addSubview(iconView)
         addSubview(titleLabel)
         addSubview(caret)
+        answerPointer(.quiet(), above: glass)
         updateTitle()
         refreshColors()
     }
@@ -72,7 +73,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override var isFlipped: Bool { true }
-    override var isEnabled: Bool { didSet { refreshColors() } }
+    override var isEnabled: Bool { didSet { refreshColors(); pointerFeedback?.refresh() } }
     override var intrinsicContentSize: NSSize {
         NSSize(width: textX + titleLabel.intrinsicContentSize.width + 8 + caret.size + 8, height: HostStyle.Settings.Control.sm)
     }
@@ -128,8 +129,11 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
 
     override func mouseDown(with event: NSEvent) {
         guard isEnabled else { return }
+        pointerFeedback?.follow(event)
         _ = presentMenu()
     }
+
+    override func mouseUp(with event: NSEvent) { pointerFeedback?.follow(event) }
 
     override func keyDown(with event: NSEvent) {
         if event.charactersIgnoringModifiers == " " {
@@ -168,7 +172,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     }
 
     private func refreshColors() {
-        let opacity = isEnabled ? 1.0 : 0.5
+        let opacity = isEnabled ? 1.0 : 0.45
         titleLabel.textColor = HostStyle.faded(HostStyle.Chrome.label, opacity)
         caret.color = HostStyle.faded(HostStyle.Chrome.secondary, opacity)
         glass?.alphaValue = opacity

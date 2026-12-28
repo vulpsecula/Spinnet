@@ -64,6 +64,7 @@ final class WelcomeGuidePluginRowView: PrivacyLayoutView {
         spinner.isDisplayedWhenStopped = false
         spinner.setAccessibilityLabel(localized("Installing \(plugin.title)"))
         retryButton.setAccessibilityLabel(localized("Retry \(plugin.title)"))
+        answerPointer(.row(radius: HostStyle.Settings.Radius.md, inset: WelcomeGuideRowView.pressInset))
         for child in [badge, nameLabel, summaryLabel, checkBox, spinner, installedLabel, errorLabel, retryButton] as [NSView] {
             addSubview(child)
         }
@@ -79,6 +80,7 @@ final class WelcomeGuidePluginRowView: PrivacyLayoutView {
         guard state != next else { return }
         state = next
         checkBox.isHidden = next == .installed || next == .downloading
+        pointerFeedback?.isHidden = checkBox.isHidden
         spinner.isHidden = next != .downloading
         if next == .downloading { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         installedLabel.isHidden = next != .installed
@@ -97,10 +99,14 @@ final class WelcomeGuidePluginRowView: PrivacyLayoutView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if checkBox.isHidden { super.mouseDown(with: event) }
+        guard !checkBox.isHidden else { return super.mouseDown(with: event) }
+        pointerFeedback?.follow(event)
     }
 
+    override func mouseDragged(with event: NSEvent) { pointerFeedback?.follow(event) }
+
     override func mouseUp(with event: NSEvent) {
+        pointerFeedback?.follow(event)
         guard !checkBox.isHidden, bounds.contains(convert(event.locationInWindow, from: nil)) else { return super.mouseUp(with: event) }
         checkBox.performClick(nil)
     }

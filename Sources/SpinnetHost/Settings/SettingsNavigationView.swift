@@ -48,15 +48,13 @@ final class SettingsNavigationView: HostView {
     }
 }
 
-final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
+final class SettingsNavigationButton: HostFeedbackButton, HostEnvironmentReading {
     let page: SettingsPage
     private let onSelect: () -> Void
     private let label: HostLabel
     private let icon: HostIconView
     private let artwork = HostView()
-    private let chrome = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.xs)
     private let selection = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.xs)
-    private var hover = false
     private var selected: Bool
 
     init(page: SettingsPage, isSelected: Bool = false, onSelect: @escaping () -> Void) {
@@ -67,8 +65,7 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         icon = HostIconView(page.lucideIcon, size: 17)
         if page.showsSpinnetMark { icon.templateImage = SpinnetMark.templateImage(side: 17) }
         super.init(frame: .zero)
-        installSettingsCell(title: "", action: #selector(activate)) { [weak self] in self?.refreshColors() }
-        focusRingType = .none
+        installSettingsCell(title: "", action: #selector(activate), feedback: .row(radius: HostStyle.Settings.Radius.xs))
         setAccessibilityLabel(page.title)
         setAccessibilityIdentifier(page.accessibilityIdentifier.rawValue)
         setAccessibilityHelp(localized("Show \(page.title) settings."))
@@ -76,7 +73,6 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         label.lineLimit = 1
         label.minimumScaleFactor = 0.8
         label.fontSizingIncrement = 0.25
-        artwork.layer?.addSublayer(chrome)
         artwork.layer?.addSublayer(selection)
         addSubview(artwork)
         artwork.addSubview(icon)
@@ -108,7 +104,6 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         super.layout()
         artwork.frame = bounds
         withoutLayerActions {
-            chrome.resize(to: artwork.bounds)
             selection.resize(to: artwork.bounds)
         }
         icon.frame = NSRect(x: 10, y: pixelRounded((bounds.height - 17) / 2), width: 17, height: 17)
@@ -127,13 +122,6 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
     }
     func hostEnvironmentDidChange() { needsLayout = true }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        trackPointer()
-    }
-
-    override func mouseEntered(with event: NSEvent) { hover = true; refreshColors() }
-    override func mouseExited(with event: NSEvent) { hover = false; refreshColors() }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
 
     @available(macOS, deprecated: 10.10)
@@ -169,7 +157,6 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
             withoutLayerActions {
                 selection.setFill(HostStyle.accent)
                 selection.opacity = selected ? 1 : 0
-                chrome.setFill(HostStyle.Chrome.well(isHighlighted ? 0.10 : hover ? 0.06 : 0))
             }
         }
     }

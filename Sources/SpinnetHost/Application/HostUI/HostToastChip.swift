@@ -274,21 +274,27 @@ final class HostToastSpinner: HostTurningView {
     }
 }
 
-final class HostToastActionButton: NSButton {
+final class HostToastActionButton: HostFeedbackButton {
     var handler: (() -> Void)?
     var accessibleName: String? { didSet { updateLook() } }
-    var isOnLightChip = false { didSet { updateLook() } }
+    var isOnLightChip = false {
+        didSet {
+            pointerFeedback?.style.tint = .toast(onLightChip: isOnLightChip)
+            updateLook()
+        }
+    }
     var text = "" { didSet { updateLook() } }
 
     init() {
         super.init(frame: .zero)
+        cell = HostFeedbackCell(textCell: "")
         isBordered = false
         bezelStyle = .regularSquare
-        focusRingType = .none
         refusesFirstResponder = true
         wantsLayer = true
         layer?.cornerRadius = 8
         layer?.cornerCurve = .continuous
+        answerPointer(.init(tint: .toast(onLightChip: false), shape: .rounded(8), motion: .capsule))
         target = self
         action = #selector(performAction)
         setAccessibilityRole(.button)

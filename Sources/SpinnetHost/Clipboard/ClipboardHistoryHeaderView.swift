@@ -53,7 +53,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
 
         more.cell = ClipboardHistoryPopupCell(textCell: "", pullsDown: true)
         more.isBordered = false
-        more.focusRingType = .none
         more.bezelStyle = .rounded
         (more.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
         more.setAccessibilityLabel(localized("More"))
@@ -189,10 +188,19 @@ final class ClipboardHistorySearchField: HostPlainTextField {
 }
 
 private final class ClipboardHistoryMoreMenu: NSPopUpButton {
+    override init(frame: NSRect, pullsDown: Bool) {
+        super.init(frame: frame, pullsDown: pullsDown)
+        answerPointer(.round)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
     override func draw(_ dirtyRect: NSRect) {
         let icon = LucideIcon.circleEllipsis.image(size: 17, color: .secondaryLabelColor)
         icon.draw(in: NSRect(x: (bounds.width - 17) / 2, y: (bounds.height - 17) / 2, width: 17, height: 17))
     }
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() { pointerFeedback?.focusPath.fill() }
     override func accessibilityFrame() -> NSRect { ClipboardHistoryControls.accessibilityFrame(of: self) }
 }
 

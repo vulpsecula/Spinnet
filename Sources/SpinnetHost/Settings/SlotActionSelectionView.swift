@@ -18,7 +18,6 @@ final class SlotActionSelectionView: PluginSheetStack {
         self.draft = draft
         self.plugin = plugin
         primaryPopUp = PluginSheetPopUp(titles: plugin.commands.map(\.title), label: primaryLabel)
-        primaryPopUp.focusRingType = .none
         primaryRow = PluginSheetRow([(primaryLabel, .remaining), (primaryPopUp, .fixed(HostStyle.Settings.librarySearchWidth))], spacing: HostStyle.Settings.Space.s3)
         super.init([section], spacing: 0, fillsWidth: true)
         primaryRow.setAccessibilityElement(true)
@@ -185,13 +184,14 @@ final class SlotActionSelectionView: PluginSheetStack {
             button.cell?.setAccessibilityElement(false)
             titleLabel.accessibilityKind = .hidden
             parameterLabel?.accessibilityKind = .hidden
-            button.focusRingType = .none
+            button.showKeyboardFocusOnly()
             toolTip = command.explanation
             setAccessibilityHelp(command.explanation)
             iconView.imageScaling = .scaleProportionallyDown
             iconView.contentTintColor = HostStyle.Chrome.label
             iconView.setAccessibilityElement(false)
             for child in [button, iconView, titleLabel, parameterLabel].compactMap({ $0 }) { addSubview(child) }
+            answerPointer(.row(radius: HostStyle.Settings.Radius.xs, inset: NSSize(width: -6, height: -3)))
             setAccessibilityElement(true)
             setAccessibilityRole(.checkBox)
             setAccessibilityLabel(labelText)
@@ -218,11 +218,15 @@ final class SlotActionSelectionView: PluginSheetStack {
         override func mouseDown(with event: NSEvent) {
             let point = convert(event.locationInWindow, from: nil)
             if button.frame.contains(point) {
-                button.mouseDown(with: event)
+                pointerFeedback?.hold { button.mouseDown(with: event) }
             } else {
+                pointerFeedback?.follow(event)
                 button.performClick(nil)
             }
         }
+
+        override func mouseDragged(with event: NSEvent) { pointerFeedback?.follow(event) }
+        override func mouseUp(with event: NSEvent) { pointerFeedback?.follow(event) }
 
         func size(forWidth width: CGFloat) -> NSSize { measure(width: width, place: false) }
 

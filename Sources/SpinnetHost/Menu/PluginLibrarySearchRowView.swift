@@ -2,7 +2,7 @@ import AppKit
 
 final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate {
     let field = PluginLibrarySearchField()
-    let options = PluginLibraryToolButton(icon: .ellipsis, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
+    let options = PluginLibraryToolButton(icon: .ellipsis, label: "", size: HostStyle.Settings.Control.sm)
     private let search = HostView()
     private var repository: NSView?
     private var filter: NSView?
@@ -11,7 +11,8 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
     var onSearch: (String) -> Void = { _ in }
     private lazy var clear: PluginLibraryButton = {
         let button = PluginLibraryButton(title: localized("Clear Search"),
-                                         content: PluginLibraryGlyphView(.circleX.solid, size: 15, color: HostStyle.Chrome.tertiary)) { [weak self] in
+                                         content: PluginLibraryGlyphView(.circleX.solid, size: 15, color: HostStyle.Chrome.tertiary),
+                                         feedback: .bare) { [weak self] in
             self?.clearSearch()
         }
         button.toolTip = button.title

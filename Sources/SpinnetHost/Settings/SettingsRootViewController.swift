@@ -133,8 +133,6 @@ final class SettingsRootViewController: HostViewController {
                 pageView = content
                 stage.addSubview(content)
                 if let editor = content as? SettingsEditorModeView { detail.addSubview(editor.column) }
-                navigation.buttons.last?.nextKeyView = content
-                content.nextKeyView = navigation.buttons.first
             }
             pageTitle.text = page.title
             wallpaper.soft = !page.showsEditorMode

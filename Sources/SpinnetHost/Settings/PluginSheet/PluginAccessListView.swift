@@ -142,7 +142,7 @@ final class PluginAccessCaretButton: PrivacyPlainButton {
     private(set) var isExpanded = false
 
     init(_ name: String) {
-        super.init()
+        super.init(feedback: .row(inset: NSSize(width: HostStyle.Settings.Space.s1, height: HostStyle.Settings.Space.s1)))
         spokenName = name
         caret.wantsLayer = true
         addSubview(caret)

@@ -21,7 +21,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
         self.selectedIndex = selectedIndex
         self.onSelect = onSelect
         super.init(frame: .zero)
-        installSettingsCell(title: "", action: #selector(openMenu))
+        installSettingsCell(title: "", action: #selector(openMenu), feedback: .quiet())
         setAccessibilityRole(.popUpButton)
         setAccessibilityLabel(label)
         titleLabel.accessibilityKind = .hidden
@@ -121,7 +121,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
     }
 
     private func refreshColors() {
-        let opacity = isEnabled ? 1.0 : 0.5
+        let opacity = isEnabled ? 1.0 : 0.45
         titleLabel.textColor = HostStyle.faded(HostStyle.Chrome.label, opacity)
         caret.color = HostStyle.faded(HostStyle.Chrome.secondary, opacity)
         effectiveAppearance.performAsCurrentDrawingAppearance {

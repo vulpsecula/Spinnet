@@ -255,6 +255,12 @@ final class ClipboardHistoryTable: NSOutlineView {
         if !onKey(event) { super.keyDown(with: event) }
     }
 
+    override func mouseDown(with event: NSEvent) {
+        let row = row(at: convert(event.locationInWindow, from: nil))
+        let feedback = row < 0 ? nil : rowView(atRow: row, makeIfNecessary: false)?.pointerFeedback
+        if let feedback { feedback.hold { super.mouseDown(with: event) } } else { super.mouseDown(with: event) }
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         onMenu(row(at: convert(event.locationInWindow, from: nil)))
     }
@@ -263,6 +269,13 @@ final class ClipboardHistoryTable: NSOutlineView {
 private final class ClipboardHistoryListRowView: NSTableRowView {
     private var joinsTop = false
     private var joinsBottom = false
+
+    init() {
+        super.init(frame: .zero)
+        answerPointer(.row(radius: HostStyle.Settings.Radius.lg, inset: NSSize(width: HostStyle.panelSurfaceInset, height: 0)))
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func updateSelection(joinsPrevious: Bool, joinsNext: Bool) {
         guard joinsTop != joinsPrevious || joinsBottom != joinsNext else { return }

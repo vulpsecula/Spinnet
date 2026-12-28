@@ -9,6 +9,7 @@ extension NSView {
 
     @discardableResult
     func popUpMenuBelow(_ menu: NSMenu) -> Bool {
-        menu.popUp(positioning: nil, at: menuAnchorBelow, in: self)
+        let open = { menu.popUp(positioning: nil, at: self.menuAnchorBelow, in: self) }
+        return pointerFeedback?.hold(open) ?? open()
     }
 }

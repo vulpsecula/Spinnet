@@ -216,6 +216,7 @@ final class SettingsWindowController: NSWindowController {
         self.settingsRoot = settingsRoot
         window.title = localized("Spinnet Settings")
         window.isReleasedWhenClosed = false
+        window.autorecalculatesKeyViewLoop = true
         window.collectionBehavior.insert(.auxiliary)
         window.minSize = NSSize(width: 1_280, height: 720)
         window.setAccessibilityLabel(localized("Spinnet Settings"))

@@ -340,6 +340,18 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
     private var symbolName: String?
     var spokenHelp: String?
 
+    override class var cellClass: AnyClass? {
+        get { HostFeedbackCell.self }
+        set {}
+    }
+
+    override var focusRingMaskBounds: NSRect {
+        borderless ? pointerFeedback?.focusPath.bounds ?? bounds : super.focusRingMaskBounds
+    }
+    override func drawFocusRingMask() {
+        if borderless { pointerFeedback?.focusPath.fill() } else { super.drawFocusRingMask() }
+    }
+
     init(_ title: String, symbol: String? = nil, borderless: Bool = false,
          size: NSControl.ControlSize = .regular, shortcut: Shortcut? = nil, action: @escaping () -> Void) {
         run = action
@@ -347,7 +359,7 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
         self.borderless = borderless
         super.init(frame: .zero)
         self.title = title
-        focusRingType = .none
+        if borderless { answerPointer(.bare) } else { showKeyboardFocusOnly() }
         isBordered = !borderless
         bezelStyle = .rounded
         controlSize = size
@@ -645,7 +657,7 @@ final class PluginSheetPopUp: NSPopUpButton, PluginSheetMeasuring {
     init(titles: [String], label: HostLabel) {
         spokenTitle = label.text
         super.init(frame: .zero, pullsDown: false)
-        focusRingType = .none
+        showKeyboardFocusOnly()
         let popUpCell = PluginSheetPopUpCell(textCell: "", pullsDown: false)
         popUpCell.spokenTitle = spokenTitle
         popUpCell.arrowPosition = .noArrow

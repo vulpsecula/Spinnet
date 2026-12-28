@@ -252,7 +252,7 @@ class PrivacyCardLayout: PrivacyLayoutView {
     }
 }
 
-class PrivacyPlainButton: NSButton, HostEnvironmentReading {
+class PrivacyPlainButton: HostFeedbackButton, HostEnvironmentReading {
     let label: HostLabel
     var onPress: () -> Void = {}
     var spokenName: String?
@@ -262,15 +262,16 @@ class PrivacyPlainButton: NSButton, HostEnvironmentReading {
     private let side: CGFloat?
 
     init(title: String = "", style: HostTextStyle = HostStyle.TextStyle.body, color: NSColor = .labelColor,
-         accessibilityLabel: String? = nil, icon: HostIconView? = nil, side: CGFloat? = nil) {
+         accessibilityLabel: String? = nil, icon: HostIconView? = nil, side: CGFloat? = nil,
+         feedback: HostFeedbackStyle) {
         label = HostLabel(title, style: style, color: color)
         spokenName = accessibilityLabel ?? title
         self.icon = icon
         self.side = side
         super.init(frame: .zero)
-        installSettingsCell(title: "", action: #selector(press)) { [weak self] in
-            guard let self else { return }
-            self.alphaValue = self.isHighlighted ? 0.65 : 1
+        installSettingsCell(title: "", action: #selector(press), feedback: feedback) { [weak self] state in
+            guard let self, feedback.tint == .none else { return }
+            self.label.textColor = HostStyle.link(color, state)
         }
         label.accessibilityKind = .hidden
         addSubview(label)
@@ -395,7 +396,7 @@ class PrivacyFooterLink: PrivacyPlainButton {
     init(_ title: String, accessibilityLabel: String? = nil, destructive: Bool = false, action: @escaping () -> Void) {
         super.init(title: title, style: HostStyle.Settings.Font.footer,
                    color: destructive ? HostStyle.Chrome.refusedText : HostStyle.accent,
-                   accessibilityLabel: accessibilityLabel)
+                   accessibilityLabel: accessibilityLabel, feedback: .link)
         label.attributedText = NSAttributedString(string: title, attributes: [
             .underlineStyle: NSUnderlineStyle.single.rawValue
         ])

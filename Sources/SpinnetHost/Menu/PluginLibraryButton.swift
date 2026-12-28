@@ -1,22 +1,19 @@
 import AppKit
 
-class PluginLibraryButton: NSButton, HostEnvironmentReading {
+class PluginLibraryButton: HostFeedbackButton, HostEnvironmentReading {
     let content: NSView
     var actionHandler: () -> Void
-    var highlightChanged: ((Bool) -> Void)?
     var menuItems: (() -> [NSMenuItem])?
     private var spokenHelp: String?
     var minimumMenuWidth: CGFloat = 0
     var selected = false { didSet { setAccessibilitySelected(selected) } }
 
-    init(title: String, content: NSView, action: @escaping () -> Void = {}) {
+    init(title: String, content: NSView, feedback: HostFeedbackStyle, action: @escaping () -> Void = {}) {
         self.content = content
         actionHandler = action
         super.init(frame: .zero)
-        installSettingsCell(title: title, action: #selector(activate)) { [weak self] in
-            guard let self else { return }
-            highlightChanged?(isHighlighted)
-        }
+        installSettingsCell(title: title, action: #selector(activate), feedback: feedback,
+                            in: content as? HostFeedbackSurface, moving: content)
         addSubview(content)
     }
 
@@ -75,7 +72,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     }
 }
 
-final class PluginLibraryCapsule: PluginLibraryLayout {
+final class PluginLibraryCapsule: PluginLibraryLayout, HostFeedbackSurface {
     let parts: PluginLibraryLine
     var fill: () -> (NSColor, NSColor?) = { (HostStyle.Chrome.glass(1), nil) }
     var border: () -> NSColor = { HostStyle.Chrome.line(0.06) }
@@ -104,6 +101,8 @@ final class PluginLibraryCapsule: PluginLibraryLayout {
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    func place(_ feedback: HostPointerFeedback) { addSubview(feedback, positioned: .above, relativeTo: backing) }
 
     override func measure(width: CGFloat) -> NSSize {
         NSSize(width: fixedWidth ?? parts.measure(width: width).width, height: height)

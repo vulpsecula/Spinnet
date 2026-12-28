@@ -63,7 +63,7 @@ final class AppearanceSettingsPanelView: HostView {
 
         super.init()
 
-        motion.focusRingType = .none
+        motion.showKeyboardFocusOnly()
         motion.setAccessibilityLabel(localized("Reduce Motion"))
         motion.target = self
         motion.action = #selector(changeMotion)

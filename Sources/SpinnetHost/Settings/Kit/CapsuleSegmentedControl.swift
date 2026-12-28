@@ -14,7 +14,7 @@ final class CapsuleSegmentedControl: HostView {
     }
     var onSelect: (Int) -> Void
 
-    private static let inset: CGFloat = 2
+    fileprivate static let inset: CGFloat = 2
     private static let gap: CGFloat = 2
     private let height: CGFloat
     private let icons: [LucideIcon?]
@@ -134,7 +134,7 @@ final class CapsuleSegmentedControl: HostView {
     }
 }
 
-private final class SegmentButton: NSButton, HostEnvironmentReading {
+private final class SegmentButton: HostFeedbackButton, HostEnvironmentReading {
     static let titlePadding: CGFloat = 6
     private static let chosenStyle = HostStyle.Settings.Font.bodySmStrong
     private var textStyle: HostTextStyle { isChosen ? Self.chosenStyle : HostStyle.Settings.Font.bodySmMedium }
@@ -160,7 +160,8 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
         self.icon = icon.map { HostIconView($0, size: 14, color: HostStyle.Chrome.secondary) }
         label = HostLabel(title, style: Self.chosenStyle)
         super.init(frame: .zero)
-        installSettingsCell(title: title, target: target, action: action) { [weak self] in self?.refreshColors() }
+        installSettingsCell(title: title, target: target, action: action,
+                            feedback: .row(radius: HostStyle.Settings.Radius.sm - CapsuleSegmentedControl.inset))
         tag = index
         label.accessibilityKind = .hidden
         label.lineLimit = 1
@@ -240,8 +241,7 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 
     private func refreshColors() {
-        label.textColor = HostStyle.faded(isChosen ? HostStyle.Chrome.label : HostStyle.Chrome.secondary,
-                                         isHighlighted && isEnabled ? 0.5 : 1)
+        label.textColor = isChosen ? HostStyle.Chrome.label : HostStyle.Chrome.secondary
         icon?.color = label.textColor
     }
 

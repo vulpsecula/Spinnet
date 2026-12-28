@@ -18,7 +18,9 @@ final class PluginViewSymbolButton: NSButton {
         spokenLabel = accessibilityLabel
         spokenHelp = help
         super.init(frame: .zero)
+        cell = HostFeedbackCell(textCell: "")
         isBordered = false
+        answerPointer(.round)
         bezelStyle = .rounded
         self.controlSize = controlSize
         title = ""
@@ -48,13 +50,13 @@ final class PluginViewSymbolButton: NSButton {
             let glass = HostControlGlass(cornerRadius: side / 2)
             addSubview(glass)
             self.glass = glass
+            answerPointer(.round, above: glass)
         }
         let glyph = HostIconView(icon, size: glyphSize, color: HostStyle.Chrome.label)
         addSubview(glyph)
         self.glyph = glyph
         wantsLayer = true
         layer?.cornerRadius = side / 2
-        focusRingType = .default
         updateRoundFill()
     }
 

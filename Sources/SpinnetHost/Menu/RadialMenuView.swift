@@ -15,6 +15,18 @@ enum AlternateActionMode: String, CaseIterable {
 private final class RadialMenuEditButton: NSButton {
     var contextMenuProvider: (() -> NSMenu?)?
 
+    override class var cellClass: AnyClass? {
+        get { HostFeedbackCell.self }
+        set {}
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        answerPointer(.init(tint: .quiet, shape: .pill, motion: .capsule, inset: NSSize(width: 1, height: 1.5)))
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
     override func draw(_ dirtyRect: NSRect) {
         let shape = capsule
         NSGraphicsContext.saveGraphicsState()
@@ -27,10 +39,6 @@ private final class RadialMenuEditButton: NSButton {
         (dark ? NSColor(srgbRed: 58 / 255, green: 62 / 255, blue: 80 / 255, alpha: 0.96) : NSColor(white: 1, alpha: 0.94)).setFill()
         shape.fill()
         NSGraphicsContext.restoreGraphicsState()
-        if isHighlighted {
-            NSColor.black.withAlphaComponent(0.06).setFill()
-            shape.fill()
-        }
         let text = NSAttributedString(string: title, attributes: [
             .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
             .foregroundColor: NSColor.controlAccentColor

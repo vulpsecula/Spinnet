@@ -90,6 +90,9 @@ final class HostActivityMenuRow: HostView {
         dot.layer?.cornerRadius = 3
         disclosure.isHidden = open == nil || activity.canStop
         for view in [icon, title, status, dot, disclosure, stop] as [NSView] { addSubview(view) }
+        if open != nil {
+            answerPointer(.row(inset: NSSize(width: HostStyle.Settings.Space.s1, height: 2)))
+        }
         updateStatus(activity)
     }
 
@@ -106,7 +109,11 @@ final class HostActivityMenuRow: HostView {
         needsLayout = true
     }
 
+    override func mouseDown(with event: NSEvent) { pointerFeedback?.follow(event) }
+    override func mouseDragged(with event: NSEvent) { pointerFeedback?.follow(event) }
+
     override func mouseUp(with event: NSEvent) {
+        pointerFeedback?.follow(event)
         if bounds.contains(convert(event.locationInWindow, from: nil)) { open?() }
     }
 

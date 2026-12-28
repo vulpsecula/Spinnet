@@ -35,8 +35,8 @@ final class SettingsTriggerStatusBarView: HostView {
         super.init()
         pinGeneralContent(glass)
         let content = glass.contentView
-        panelButton.installSettingsCell(title: "", target: self, action: #selector(toggle)) { [weak self] in
-            self?.refreshLayerColors()
+        panelButton.installSettingsCell(title: "", target: self, action: #selector(toggle),
+                                        feedback: .row(radius: HostStyle.Settings.Radius.lg)) { [weak self] _ in
             self?.updatePointerLook()
         }
         panelButton.layer?.cornerRadius = HostStyle.Settings.Radius.lg
@@ -164,8 +164,7 @@ final class SettingsTriggerStatusBarView: HostView {
         show(moment)
         withoutLayerActions {
             dotRing.backgroundColor = HostStyle.Settings.sidebarBadgeRing.cgColor
-            panelButton.layer?.backgroundColor = (isPanelOpen || panelButton.isHighlighted
-                ? HostStyle.Settings.fill : .clear).cgColor
+            panelButton.layer?.backgroundColor = (isPanelOpen ? HostStyle.Settings.fill : .clear).cgColor
             trackpad.tint = HostStyle.accent
         }
     }
@@ -179,12 +178,6 @@ final class SettingsTriggerStatusBarView: HostView {
     }
 
     @objc private func toggle() {
-        // A click from the keyboard or VoiceOver lets go of the button without
-        // telling its cell, which would leave the pressed tint on the card.
-        DispatchQueue.main.async { [weak self] in
-            self?.refreshLayerColors()
-            self?.updatePointerLook()
-        }
         guard !trigger.isEnabled else { return onToggle() }
         turnsOnWithMotion = window != nil && !HostStyle.reduceMotion
         trigger.isEnabled = true
@@ -390,7 +383,7 @@ private extension NSColor {
     }
 }
 
-private final class SettingsTriggerPanelButton: NSButton {
+private final class SettingsTriggerPanelButton: HostFeedbackButton {
     @available(macOS, deprecated: 10.10)
     override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         switch attribute {
