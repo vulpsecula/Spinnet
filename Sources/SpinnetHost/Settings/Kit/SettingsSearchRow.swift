@@ -68,14 +68,16 @@ final class SettingsSearchField: HostPlainTextField, HostEnvironmentReading {
     private let inputColor = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.98, darkAlpha: 0.98)
     private let promptColor = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.75, darkAlpha: 0.8)
 
+    private let prompt: String
+
     init(prompt: String) {
+        self.prompt = prompt
         super.init(frame: .zero)
         cell = SettingsSearchFieldCell(textCell: "")
         isBordered = false
         isBezeled = false
         drawsBackground = false
         isEditable = true
-        placeholderString = prompt
         cell?.isScrollable = true
         cell?.wraps = false
         setAccessibilityElement(true)
@@ -123,6 +125,15 @@ final class SettingsSearchField: HostPlainTextField, HostEnvironmentReading {
         didSet { refreshLabel() }
     }
 
+    /// The label draws the prompt in every state. A placeholder of the field's
+    /// own would be drawn over it by the field editor.
+    override func accessibilityPlaceholderValue() -> String? { prompt }
+
+    override func becomeFirstResponder() -> Bool {
+        defer { refreshLabel() }
+        return super.becomeFirstResponder()
+    }
+
     override func draw(_ dirtyRect: NSRect) {}
 
     override func layout() {
@@ -131,20 +142,22 @@ final class SettingsSearchField: HostPlainTextField, HostEnvironmentReading {
                                     height: displayLabel.size(forWidth: bounds.width).height)
     }
 
-    override func textDidBeginEditing(_ notification: Notification) {
-        super.textDidBeginEditing(notification)
-        displayLabel.isHidden = true
+    override func textDidChange(_ notification: Notification) {
+        super.textDidChange(notification)
+        refreshLabel()
     }
 
     override func textDidEndEditing(_ notification: Notification) {
         super.textDidEndEditing(notification)
         refreshLabel()
-        displayLabel.isHidden = false
     }
 
     private func refreshLabel() {
-        displayLabel.text = stringValue.isEmpty ? placeholderString ?? "" : stringValue
-        displayLabel.textColor = stringValue.isEmpty ? promptColor : inputColor
+        // The editor also holds text that an input method is still composing.
+        let editor = currentEditor(), text = editor?.string ?? stringValue
+        displayLabel.text = text.isEmpty ? prompt : text
+        displayLabel.textColor = text.isEmpty ? promptColor : inputColor
+        displayLabel.isHidden = editor != nil && !text.isEmpty
     }
 
 }
