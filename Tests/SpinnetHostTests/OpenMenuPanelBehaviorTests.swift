@@ -51,7 +51,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         panel.pointerMoved(inside: true)
         panel.pointerMoved(inside: false)
         XCTAssertEqual(closes, 0)
-        wait(OpenMenuPanel.leaveDelay + 0.05)
+        waitForClose { closes == 1 }
         XCTAssertEqual(closes, 1)
 
         panel.pointerMoved(inside: false)
@@ -64,7 +64,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         wait(OpenMenuPanel.leaveDelay + 0.1)
         XCTAssertEqual(closes, 1)
         pressed = 0
-        wait(0.3)
+        waitForClose { closes == 2 }
         XCTAssertEqual(closes, 2)
 
         panel.pointerMoved(inside: false)
@@ -95,7 +95,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
 
         pointer = panel.convert(NSPoint(x: panel.columns[1].frame.midX, y: height + 40), to: nil)
         panel.pointerMoved(inside: false)
-        wait(OpenMenuPanel.leaveDelay + 0.1)
+        waitForClose { closes == 1 }
         XCTAssertEqual(closes, 1, "Nothing shrank, so leaving closes the panel")
     }
 
@@ -115,7 +115,21 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
 
         pointer = panel.convert(NSPoint(x: -40, y: keyboard.frame.midY), to: nil)
         panel.pointerMoved(inside: false)
-        wait(OpenMenuPanel.leaveDelay + 0.1)
+        waitForClose { closes == 1 }
+        XCTAssertEqual(closes, 1)
+    }
+
+    func testLeavingClosesThePanelOnceAfterTheMainThreadWasBusy() {
+        var closes = 0
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(onPointerLeft: { closes += 1 })
+        let window = mount(panel)
+        defer { window.close() }
+        panel.pointerInWindow = { NSPoint(x: -500, y: -500) }
+        panel.pointerMoved(inside: true)
+        panel.pointerMoved(inside: false)
+        DispatchQueue.main.async { Thread.sleep(forTimeInterval: 3 * OpenMenuPanel.leaveDelay) }
+        waitForClose { closes == 1 }
         XCTAssertEqual(closes, 1)
     }
 
@@ -460,6 +474,14 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         try XCTUnwrap(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: 0,
                                         windowNumber: window.windowNumber, context: nil, characters: text,
                                         charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(code)))
+    }
+
+    /// Waits for a close however busy the Mac is, then long enough to see a
+    /// second one that should not come.
+    private func waitForClose(_ arrived: () -> Bool) {
+        let deadline = Date().addingTimeInterval(5)
+        while !arrived(), Date() < deadline { wait(0.01) }
+        wait(OpenMenuPanel.leaveDelay + 0.05)
     }
 
     private func wait(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }

@@ -324,7 +324,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
             windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
             isARepeat: false, keyCode: UInt16(code)))
-        window.sendEvent(event)
+        window.press(key: event)
     }
 
     private func pump(until condition: () -> Bool = { true }) {

@@ -36,6 +36,9 @@ final class HomebrewSystemAuthenticationTests: XCTestCase {
         guard !HomebrewSystemAuthentication.isAvailable else {
             throw XCTSkip("Touch ID would answer sudo before the askpass fallback")
         }
+        // An installed brew that discover() refuses must still fail here.
+        let installed = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].contains { FileManager.default.fileExists(atPath: $0) }
+        try XCTSkipUnless(installed, "Homebrew is not installed, and only the real brew shows how its sudo asks")
         let brew = try HomebrewReadProfile.discover()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

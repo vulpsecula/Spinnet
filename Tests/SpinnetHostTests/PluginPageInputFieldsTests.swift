@@ -136,7 +136,7 @@ final class PluginPageInputFieldsPanelTests: XCTestCase {
         let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
                                                    windowNumber: panel.windowNumber, context: nil, characters: characters,
                                                    charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
-        panel.sendEvent(event)
+        panel.press(key: event)
         settle(0.02)
     }
 
@@ -148,7 +148,7 @@ final class PluginPageInputFieldsPanelTests: XCTestCase {
         return (responder as? PluginPageFocusTarget)?.component
     }
 
-    func testReturnTypesANewLineAndTabMovesThroughBothFields() throws {
+    private func showCompose() throws {
         try harness.open(.object(["id": .string("compose"), "title": .string("Compose"), "content": .array([
             .object(["kind": .string("multiline_text_field"), "id": .string("body"), "title": .string("Body")]),
             .object(["kind": .string("toggle_field"), "id": .string("urgent"), "title": .string("Urgent")])
@@ -156,6 +156,10 @@ final class PluginPageInputFieldsPanelTests: XCTestCase {
         window = PluginViewPanelWindow(pageModel: model)
         window.show(near: NSPoint(x: 500, y: 700))
         settle()
+    }
+
+    func testReturnTypesANewLineAndTabMovesThroughBothFields() throws {
+        try showCompose()
         XCTAssertEqual(firstResponderComponent(), "body", "The multi-line field has the keyboard when the page opens")
         try key(0, "a")
         try key(36, "\r")
@@ -170,5 +174,19 @@ final class PluginPageInputFieldsPanelTests: XCTestCase {
         try key(48, "\u{19}", modifiers: .shift)
         XCTAssertEqual(firstResponderComponent(), "body")
         XCTAssertEqual(model.text(of: "body"), "a\nb", "Tab typed nothing")
+    }
+
+    @MainActor
+    func testSpaceFlipsAToggleAfterAnotherWindowTookTheKeyboard() throws {
+        try showCompose()
+        try key(48, "\t")
+        XCTAssertEqual(firstResponderComponent(), "urgent")
+        let other = makeKeyboardWindow()
+        defer { other.close() }
+        other.makeKeyAndOrderFront(nil)
+        XCTAssertFalse(panel.isKeyWindow)
+        XCTAssertEqual(firstResponderComponent(), "urgent", "Focus stays while another window is key")
+        try key(49, " ")
+        XCTAssertTrue(model.isOn("urgent"))
     }
 }

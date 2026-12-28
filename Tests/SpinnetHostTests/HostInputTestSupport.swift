@@ -49,6 +49,18 @@ extension XCTestCase {
     }
 }
 
+extension NSWindow {
+    /// Presses a key in this window. Users type only into the key window, and
+    /// AppKit sends Space on a focused button to whichever window is key, not
+    /// to the one that got the event. Other Apps can take that status from a
+    /// test's window at any moment, so the window takes it back first.
+    nonisolated func press(key event: NSEvent) {
+        if !isKeyWindow { makeKey() }
+        XCTAssertTrue(isKeyWindow, "Keys reach only the key window")
+        sendEvent(event)
+    }
+}
+
 /// A pointer that rests on a window while the views under it move.
 ///
 /// A window in a test run takes no mouse events, so AppKit follows no pointer

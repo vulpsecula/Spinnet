@@ -54,7 +54,7 @@ final class PluginPagePanelTests: XCTestCase {
     }
 
     private func key(_ code: UInt16, _ characters: String, modifiers: NSEvent.ModifierFlags = []) throws {
-        panel.sendEvent(try keyEvent(code, characters, modifiers: modifiers))
+        panel.press(key: try keyEvent(code, characters, modifiers: modifiers))
         settle(0.02)
     }
 
