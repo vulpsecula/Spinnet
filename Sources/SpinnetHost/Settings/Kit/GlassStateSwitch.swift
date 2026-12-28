@@ -20,6 +20,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     private static let thumbRadius = HostStyle.Settings.Radius.sm
     private static let sweepKey = "lightSweep"
     private let groove = SettingsCapsuleLayer()
+    private let track = CALayer()
     private let thumbGlow = CALayer()
     private let thumb = SettingsCapsuleLayer()
     private let sweepClip = CALayer()
@@ -39,7 +40,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         wantsLayer = true
         groove.shapeRadius = Self.trackRadius
         thumb.shapeRadius = Self.thumbRadius
-        for part in [groove, thumbGlow] { layer?.addSublayer(part) }
+        for part in [groove, track] { layer?.addSublayer(part) }
+        track.addSublayer(thumbGlow)
         thumbGlow.addSublayer(thumb)
         thumb.insertUnderBorder(sweepClip)
         sweepClip.masksToBounds = true
@@ -107,6 +109,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         super.layout()
         withoutLayerActions {
             groove.resize(to: bounds)
+            track.frame = bounds
 
             let size = thumbFrame.size
             let artwork = CGRect(origin: .zero, size: size)
@@ -213,7 +216,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         let previous = thumbGlow.presentation()?.position ?? thumbGlow.position
         withoutLayerActions {
             thumbGlow.position = destination
-            if animated, let motion = HostMotion.settle.animation(keyPath: "position") as? CABasicAnimation {
+            if animated, HostStyle.reduceMotion { track.crossFade() }
+            if animated, !HostStyle.reduceMotion, let motion = HostMotion.settle.animation(keyPath: "position") as? CABasicAnimation {
                 motion.fromValue = NSValue(point: previous)
                 thumbGlow.add(motion, forKey: "position")
             } else {

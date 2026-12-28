@@ -100,10 +100,12 @@ final class SlotRemoveWellView: HostView {
         }
     }
 
+    private var scale: CGFloat { isHot && !HostStyle.reduceMotion ? Self.hotScale : 1 }
+
     private func updateScale(animated: Bool) {
         guard let layer = surface.layer else { return }
         let local = surface.bounds
-        let transform = CATransform3D.scale(isHot ? Self.hotScale : 1, about: CGPoint(x: local.midX, y: local.midY))
+        let transform = CATransform3D.scale(scale, about: CGPoint(x: local.midX, y: local.midY))
         let previous = layer.presentation()?.transform ?? layer.transform
         withoutLayerActions { layer.transform = transform }
         if animated, !isHidden, window?.isVisible == true,
@@ -121,7 +123,7 @@ final class SlotRemoveWellView: HostView {
             return window.map { $0.convertToScreen(convert(capsuleFrame, to: nil)) } ?? .zero
         }
         let stageSize = hostEnvironment.settingsStage.size
-        let factor: CGFloat = isHot ? Self.hotScale : 1
+        let factor: CGFloat = scale
         let well = convert(capsuleFrame, to: space)
         let scaled = well.insetBy(dx: well.width * (1 - factor) / 2, dy: well.height * (1 - factor) / 2)
         let image = NSRect(origin: scaled.origin, size: NSSize(width: stageSize.width * factor,

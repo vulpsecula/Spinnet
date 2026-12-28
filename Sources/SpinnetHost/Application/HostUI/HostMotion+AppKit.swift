@@ -50,6 +50,18 @@ extension HostMotion {
     }
 }
 
+extension CALayer {
+    /// Reduce Motion's stand-in for a part that slides: what this layer shows
+    /// fades into what it shows after the current changes.
+    func crossFade() {
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.12
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        add(fade, forKey: kCATransition)
+    }
+}
+
 extension CATransform3D {
     /// AppKit anchors a layer-backed view's layer at its origin, so a plain
     /// scale would shrink it towards a corner.

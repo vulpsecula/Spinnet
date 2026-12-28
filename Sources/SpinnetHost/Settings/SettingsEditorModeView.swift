@@ -280,6 +280,7 @@ final class SettingsEditorModeView: HostView {
 
     private func transition(_ view: HostView, shown: Bool, offset: CGFloat, animated: Bool) {
         guard let layer = view.layer else { return }
+        let offset = HostStyle.reduceMotion ? 0 : offset
         let opacity = layer.presentation()?.opacity ?? (view.isHidden ? 0 : layer.opacity)
         let translation = layer.presentation()?.transform.m42 ?? (view.isHidden ? offset : layer.transform.m42)
         layer.removeAnimation(forKey: "visibility")

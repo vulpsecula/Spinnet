@@ -291,6 +291,29 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         }
     }
 
+    func testASlidingPartFadesInsteadUnderReduceMotion() throws {
+        let defaults = UserDefaults.standard, previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
+        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        func animations(in layer: CALayer?) -> [CAAnimation] {
+            guard let layer else { return [] }
+            return (layer.animationKeys() ?? []).compactMap(layer.animation(forKey:)) + (layer.sublayers ?? []).flatMap(animations)
+        }
+        for reduces in [true, false] {
+            defaults.set(reduces, forKey: HostStyle.reduceMotionDefaultsKey)
+            if !reduces, HostStyle.reduceMotion { continue }
+            let segments = CapsuleSegmentedControl(titles: ["Left", "Centre", "Right"], selectedIndex: 0) { _ in }
+            let toggle = GlassStateSwitch(label: "Spinnet", offTitle: "Off", onTitle: "On", isOn: false) { _ in }
+            for (control, move) in [(segments as NSView, { segments.selectedIndex = 2 }), (toggle, { toggle.isOn = true })] {
+                let window = mount(control, size: NSSize(width: 240, height: 44))
+                defer { window.close() }
+                move()
+                let found = animations(in: control.layer), keys = found.compactMap { ($0 as? CAPropertyAnimation)?.keyPath }
+                XCTAssertEqual(keys.contains("position"), !reduces, "\(type(of: control))")
+                XCTAssertEqual(found.contains { $0 is CATransition }, reduces, "\(type(of: control))")
+            }
+        }
+    }
+
     func testSegmentMouseReleaseChoosesOnlyThePressedTitle() throws {
         var changes: [Int] = []
         let control = CapsuleSegmentedControl(titles: ["Left", "Centre", "Right"], selectedIndex: 0) {

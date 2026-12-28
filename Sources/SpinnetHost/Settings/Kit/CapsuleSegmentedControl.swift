@@ -19,6 +19,7 @@ final class CapsuleSegmentedControl: HostView {
     private let height: CGFloat
     private let icons: [LucideIcon?]
     private let well = SettingsCapsuleLayer()
+    private let track = CALayer()
     private let selection = SettingsCapsuleLayer()
     private var buttons: [SegmentButton] = []
 
@@ -33,7 +34,8 @@ final class CapsuleSegmentedControl: HostView {
         well.shapeRadius = HostStyle.Settings.Radius.md
         selection.shapeRadius = HostStyle.Settings.Radius.sm
         layer?.addSublayer(well)
-        layer?.addSublayer(selection)
+        layer?.addSublayer(track)
+        track.addSublayer(selection)
         setAccessibilityElement(false)
         updateButtons()
         refreshLayerColors()
@@ -56,7 +58,10 @@ final class CapsuleSegmentedControl: HostView {
 
     override func layout() {
         super.layout()
-        withoutLayerActions { well.resize(to: bounds) }
+        withoutLayerActions {
+            well.resize(to: bounds)
+            track.frame = bounds
+        }
         let inner = bounds.insetBy(dx: Self.inset, dy: Self.inset)
         guard !buttons.isEmpty, !inner.isEmpty else { return }
         let share = (inner.width - CGFloat(buttons.count - 1) * Self.gap) / CGFloat(buttons.count)
@@ -115,8 +120,10 @@ final class CapsuleSegmentedControl: HostView {
             let wasVisible = !selection.isHidden && !selection.bounds.isEmpty
             selection.isHidden = false
             selection.resize(to: rect)
+            let slides = animated && wasVisible && !HostStyle.reduceMotion
+            if animated, wasVisible, !slides { track.crossFade() }
             for (key, from) in [("position", NSValue(point: oldPosition)), ("bounds", NSValue(rect: oldBounds))] {
-                if animated, wasVisible, let spring = HostMotion.settle.animation(keyPath: key) as? CABasicAnimation {
+                if slides, let spring = HostMotion.settle.animation(keyPath: key) as? CABasicAnimation {
                     spring.fromValue = from
                     selection.add(spring, forKey: key)
                 } else {
