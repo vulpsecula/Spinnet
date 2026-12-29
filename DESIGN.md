@@ -217,17 +217,22 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     above that growing towards the stage's edges.
 - **The Welcome Guide** is a sheet laid out as a stage page: stage left, column
   right, at the same insets. The stage and the footer stay while the column's
-  content and what stands on the stage change with the step. The stage shows
-  the step's result as it is chosen, on the user's own Menu where there is one,
-  and what the user tries out happens there. Progress is a Slot ring with one
-  Slot per step beside the title. The footer keeps Skip at the left, Back and
-  the step's one filled button at the right; that button never waits for a
-  practice. What the guide only shows plays on a drawn screen on the stage: it
+  content and what stands on the stage change with the step. The stage shows the
+  step's result as it is chosen, on the user's own Menu where there is one, and
+  what the user tries out happens there. Progress is a Slot ring with one Slot
+  per step beside the title. The footer keeps Skip at the left, Back and the
+  step's one filled button at the right; that button never waits for a practice.
+  A step the user has completed goes on by itself a moment after its last check
+  appears; one they went back to stays until they change it, and one that only
+  shows or offers a choice waits for the button. Each step says in one short
+  sentence what it is for, and a line adds a detail only when the user needs it
+  to act. What the guide only shows plays on a drawn screen on the stage: it
   runs no Action, reads and changes nothing, and names no third-party App.
   Clicking a line in the column plays it again, and under Reduce Motion each
   line goes straight to its result. Nothing on the stage carries meaning the
-  column does not say. Several Plugins are asked about once, in one sheet that
-  lists what each asks for, and in one line those that ask for nothing.
+  column does not say. Checking a recommended Plugin agrees to its access, with
+  no sheet. The others are asked about once, in one sheet that lists what each
+  asks for, and in one line those that ask for nothing.
 - **Sidebar foot**: one glass card 10 in from the sidebar's edges, with two
   single lines that never truncate: the title, then the set triggers as glyphs
   or the reason something needs attention. A click opens the Open Menu panel,

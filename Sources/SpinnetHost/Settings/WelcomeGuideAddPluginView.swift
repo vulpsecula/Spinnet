@@ -26,7 +26,7 @@ final class WelcomeGuideAddPluginView: WelcomeGuideColumnView {
         failedContent.append(failed)
         failedCard = PrivacyCardLayout(content: failedContent)
         super.init()
-        appendText(localized("More Plugins are in the Marketplace, and the ones you installed are in the Library. Add one to your Menu now."))
+        appendText(localized("The Marketplace has more Plugins. The Library has the ones you installed."))
         appendCard(steps, bottom: HostStyle.Settings.Space.s5)
         append(place, bottom: HostStyle.Settings.Space.s5)
         append(failedCard)
@@ -40,11 +40,10 @@ final class WelcomeGuideAddPluginView: WelcomeGuideColumnView {
         let slot = practiceMenu.openLinkSlot
         let preset = menuSource.preset(plugin.id)
         let installed = preset != nil
-        steps[0].update(installed ? .done : .number(1), title: localized("Install \(plugin.title)"),
-                        detail: localized("Spinnet lists what a Plugin can access before it installs it."), isCurrent: !installed)
+        steps[0].update(installed ? .done : .number(1), title: localized("Install \(plugin.title)"), isCurrent: !installed)
         steps[1].update(slot != nil ? .done : .number(2), title: localized("Drag it onto the Menu"),
                         detail: slot.map { localized("It is in Slot \($0 + 1).") }
-                            ?? localized("Let it go on an empty Slot, or between two Slots for a new one."),
+                            ?? localized("Onto an empty Slot, or between two Slots."),
                         isCurrent: installed && slot == nil)
         let failures = officialPlugins.failedNames.filter { $0 != plugin.title }
         failed.update(.attention, title: WelcomeGuideStep.failedInstallsNote(failures))

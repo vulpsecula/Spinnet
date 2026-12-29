@@ -16,8 +16,8 @@ final class OfficialPluginInstallTests: XCTestCase {
     private var settings: SettingsWindowModel!
 
     private let repository = "vulpsecula/SpinnetPlugins"
-    private let starterNames = ["Copy Selected Text", "Cut", "Paste", "Open Application", "Open URL",
-                                "Screenshot", "Current App", "Keep Awake"]
+    private let starterNames = ["Open Application", "Open URL", "Screenshot", "Clipboard History", "Finder",
+                                "Go to Directory", "Smart Jump", "Window Position"]
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -116,7 +116,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertTrue(shownGuide().contains("Install & Continue"),
                       "Continue installs what is checked; there is no separate Install button")
         XCTAssertFalse(shownGuide().contains("You can revoke access later in Plugin Settings."))
-        XCTAssertTrue(shownGuide().contains("Keep Awake"))
+        XCTAssertTrue(shownGuide().contains("Window Position"))
         XCTAssertEqual(transport.requests, [], "Showing the step asks nothing of GitHub")
     }
 
@@ -127,37 +127,37 @@ final class OfficialPluginInstallTests: XCTestCase {
 
         settings.continueWelcomeGuide()
 
-        XCTAssertEqual(settings.welcomeGuide.step, .officialPlugins)
-        XCTAssertTrue(installedNames.isEmpty)
-        XCTAssertEqual(Set(official.pendingReview.map { $0.review.manifest.name }), Set(starterNames))
-        XCTAssertTrue(official.pendingReview.allSatisfy { $0.review.requestedAccess == $0.review.manifest.capabilities })
-        official.confirmReview()
+        XCTAssertTrue(official.pendingReview.isEmpty, "Recommended Plugins install without a sheet")
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(installedNames, Set(starterNames))
-        XCTAssertEqual(store.installationSource(for: try id("Cut")), .github(try PluginUpdateSource(github: repository)))
+        XCTAssertEqual(store.installationSource(for: try id("Smart Jump")), .github(try PluginUpdateSource(github: repository)))
         for name in starterNames { XCTAssertEqual(official.state(for: try id(name)), .installed, name) }
-        let keepAwake = try id("Keep Awake")
-        XCTAssertEqual(registry.package(for: keepAwake)?.manifest.version,
-                       try OfficialPluginFixtures.named("Keep Awake").manifest.version)
-        let currentApp = try OfficialPluginFixtures.named("Current App").manifest
-        XCTAssertTrue(grants.allows(.readFrontmostApp, in: currentApp))
+        let smartJump = try OfficialPluginFixtures.named("Smart Jump").manifest
+        XCTAssertEqual(registry.package(for: smartJump.id)?.manifest.version, smartJump.version)
+        XCTAssertTrue(smartJump.capabilities.allSatisfy { grants.allows($0, in: smartJump) })
         XCTAssertEqual(settings.pluginInstaller.installationResult, nil, "The guide shows progress in its own rows")
     }
 
-    func testCancelKeepsTheEntireSelectionAndInstallsNothing() throws {
+    func testOnlyOtherPluginsAreAskedAboutAndCancelInstallsNothing() throws {
+        try publish("Copy Selected Text")
         try offerStarterPlugins()
+        official.setSelected(true, for: try id("Copy Selected Text"))
+        let checked = Set(starterNames + ["Copy Selected Text"])
+
         settings.continueWelcomeGuide()
-        XCTAssertEqual(official.pendingReview.count, starterNames.count)
+        XCTAssertEqual(official.pendingReview.map(\.review.manifest.name), ["Copy Selected Text"])
+        XCTAssertTrue(installedNames.isEmpty)
         official.cancelReview()
         XCTAssertTrue(official.pendingReview.isEmpty)
         XCTAssertFalse(official.hasInstallsUnderWay)
         XCTAssertEqual(settings.welcomeGuide.step, .officialPlugins)
-        XCTAssertEqual(Set(official.plugins.filter { official.isSelected($0.id) }.map(\.name)), Set(starterNames))
+        XCTAssertEqual(Set(official.plugins.filter { official.isSelected($0.id) }.map(\.name)), checked)
         XCTAssertTrue(installedNames.isEmpty)
         XCTAssertTrue(grants.allConsents.isEmpty)
+
         settings.continueWelcomeGuide()
         official.confirmReview()
-        XCTAssertEqual(installedNames, Set(starterNames))
+        XCTAssertEqual(installedNames, checked)
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
     }
 
@@ -202,7 +202,7 @@ final class OfficialPluginInstallTests: XCTestCase {
     func testOfflineEachPluginFailsOnItsOwnAndRetryInstallsIt() throws {
         try launch()
         toOfficialStep()
-        let cut = try id("Cut")
+        let screenshot = try id("Screenshot")
 
         official.installSelected()
 
@@ -212,16 +212,15 @@ final class OfficialPluginInstallTests: XCTestCase {
             }
             XCTAssertEqual(message, "Spinnet could not reach GitHub. Check your connection and try again.")
         }
-        XCTAssertTrue(shownGuide().contains("Retry Cut"))
+        XCTAssertTrue(shownGuide().contains("Retry Screenshot"))
         XCTAssertEqual(installedNames, [])
 
-        try publish("Cut")
-        official.retry(cut)
-        official.confirmReview()
+        try publish("Screenshot")
+        official.retry(screenshot)
 
-        XCTAssertEqual(official.state(for: cut), .installed)
-        XCTAssertEqual(installedNames, ["Cut"])
-        guard case .failed = official.state(for: try id("Paste")) else { return XCTFail("Paste is not retried") }
+        XCTAssertEqual(official.state(for: screenshot), .installed)
+        XCTAssertEqual(installedNames, ["Screenshot"])
+        guard case .failed = official.state(for: try id("Smart Jump")) else { return XCTFail("Smart Jump is not retried") }
 
         settings.welcomeGuide.next()
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
@@ -230,30 +229,30 @@ final class OfficialPluginInstallTests: XCTestCase {
     func testAPluginWithNoAcceptableReleaseSaysWhy() throws {
         try launch()
         toOfficialStep()
-        let cut = try id("Cut")
-        for name in starterNames where name != "Cut" { official.setSelected(false, for: try id(name)) }
-        transport.answer("https://api.github.com/repos/\(repository)/git/matching-refs/tags/\(cut.rawValue)/v",
+        let screenshot = try id("Screenshot")
+        for name in starterNames where name != "Screenshot" { official.setSelected(false, for: try id(name)) }
+        transport.answer("https://api.github.com/repos/\(repository)/git/matching-refs/tags/\(screenshot.rawValue)/v",
                          body: try JSONSerialization.data(withJSONObject: [[String: Any]]()))
 
         official.installSelected()
 
-        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins has no release of Cut that Spinnet can install."))
+        XCTAssertEqual(official.state(for: screenshot), .failed("SpinnetPlugins has no release of Screenshot that Spinnet can install."))
     }
 
     func testARefusedReleaseSaysWhyInTheInterfaceLanguage() throws {
         try launch()
         toOfficialStep()
-        let cut = try id("Cut")
-        for name in starterNames where name != "Cut" { official.setSelected(false, for: try id(name)) }
-        transport.answer("https://api.github.com/repos/\(repository)/git/matching-refs/tags/\(cut.rawValue)/v",
-                         body: try JSONSerialization.data(withJSONObject: [["ref": "refs/tags/\(cut.rawValue)/vnext"]]))
+        let screenshot = try id("Screenshot")
+        for name in starterNames where name != "Screenshot" { official.setSelected(false, for: try id(name)) }
+        transport.answer("https://api.github.com/repos/\(repository)/git/matching-refs/tags/\(screenshot.rawValue)/v",
+                         body: try JSONSerialization.data(withJSONObject: [["ref": "refs/tags/\(screenshot.rawValue)/vnext"]]))
 
         official.installSelected()
-        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins has no release of Cut that Spinnet can install. "
+        XCTAssertEqual(official.state(for: screenshot), .failed("SpinnetPlugins has no release of Screenshot that Spinnet can install. "
             + "next was refused: The release tag does not name a SemVer version."))
 
-        try HostLocalization.withLanguage(.simplifiedChinese) { official.retry(cut) }
-        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的剪切版本。"
+        try HostLocalization.withLanguage(.simplifiedChinese) { official.retry(screenshot) }
+        XCTAssertEqual(official.state(for: screenshot), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的截图版本。"
             + "next 被拒：发布标签未指明 SemVer 版本。"))
     }
 
@@ -276,6 +275,8 @@ final class OfficialPluginInstallTests: XCTestCase {
         settings.openWelcomeGuide()
         toOfficialStep()
         official.runInBackground = { $0() }
+        try publish("Copy Selected Text")
+        official.setSelected(true, for: try id("Copy Selected Text"))
         settings.continueWelcomeGuide()
         XCTAssertFalse(official.pendingReview.isEmpty)
         settings.welcomeGuide.skip()
@@ -294,6 +295,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         for plugin in official.plugins where plugin.name != "Paste" && plugin.id != cut {
             official.setSelected(false, for: plugin.id)
         }
+        official.setSelected(true, for: try id("Paste"))
 
         XCTAssertEqual(official.state(for: cut), .installed)
         XCTAssertFalse(official.isSelected(cut))
@@ -318,8 +320,8 @@ final class OfficialPluginInstallTests: XCTestCase {
     }
 
     private let placedStarterMenu = [
-        "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.paste",
-        "com.spinnet.builtin.screenshot", "com.spinnet.probe.current-app", "com.spinnet.coffee", nil, nil,
+        "com.spinnet.builtin.screenshot", "com.spinnet.clipboard-history", "com.spinnet.window-position",
+        nil, nil, nil, nil, nil,
     ]
 
     func testTheStarterMenuFillsEmptySlotsWithReadyToUsePresetsInOrder() throws {
@@ -328,15 +330,14 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertTrue(shownGuide().isSuperset(of: ["The Menu starts with", "Starter Menu"]))
         XCTAssertEqual(settings.welcomeGuide.menuStart, .starterMenu, "The Starter Menu is the suggested start")
         XCTAssertEqual(settings.welcomeGuideStageSlots.map(\.presentation.title),
-                       ["Copy Selected Text", "Cut", "Paste", "Screenshot", "Current App", "Keep Awake", "Empty Slot", "Empty Slot"],
+                       ["Screenshot", "Clipboard History", "Window Position"] + Array(repeating: "Empty Slot", count: 5),
                        "The stage shows the Menu before anything is installed")
 
         settings.continueWelcomeGuide()
-        official.confirmReview()
 
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
-        XCTAssertEqual(settings.welcomeGuideMenu, WelcomeGuideMenu(slotCount: 8, copySlot: 0, pasteSlot: 2, isEmpty: false))
+        XCTAssertEqual(settings.welcomeGuideMenu, WelcomeGuideMenu(slotCount: 8, isEmpty: false))
         settings.welcomeGuide.complete()
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
         XCTAssertNil(settings.menuEditor.editingMenuIndex, "No Configuration Sheet opens")
@@ -350,9 +351,8 @@ final class OfficialPluginInstallTests: XCTestCase {
     func testTheStarterMenuStopsWhenTheSlotsAreFull() throws {
         try offerStarterPlugins(slots: 2)
         settings.continueWelcomeGuide()
-        official.confirmReview()
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration),
-                       ["com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut"])
+                       ["com.spinnet.builtin.screenshot", "com.spinnet.clipboard-history"])
     }
 
     func testChoosingAnEmptyMenuPlacesNothing() throws {
@@ -362,7 +362,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         settings.welcomeGuide.menuStart = .empty
         XCTAssertTrue(settings.welcomeGuideStageSlots.allSatisfy(\.presentation.isEmpty))
         settings.continueWelcomeGuide()
-        official.confirmReview()
         settings.welcomeGuide.complete()
 
         XCTAssertEqual(editor.configuration, menu)
@@ -380,7 +379,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertFalse(settings.offersStarterMenu)
         XCTAssertFalse(shownGuide().contains("The Menu starts with"))
         settings.continueWelcomeGuide()
-        official.confirmReview()
         settings.welcomeGuide.complete()
         XCTAssertEqual(editor.configuration, menu)
     }
@@ -389,7 +387,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         try offerStarterPlugins()
         settings.welcomeGuide.menuStart = .empty
         settings.continueWelcomeGuide()
-        official.confirmReview()
         settings.welcomeGuide.complete()
 
         settings.openWelcomeGuide()
@@ -397,12 +394,11 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(settings.welcomeGuide.menuStart, .starterMenu)
         XCTAssertTrue(settings.offersStarterMenu)
         settings.continueWelcomeGuide()
-        official.confirmReview()
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
     }
 
     func testTheStarterMenuIsPlacedOnceTheInstallsAreDoneAndARetriedPluginJoinsIt() throws {
-        for name in starterNames where name != "Paste" { try publish(name) }
+        for name in starterNames where name != "Clipboard History" { try publish(name) }
         try launch(slots: 8)
         toOfficialStep()
         var held: [() -> Void] = []
@@ -413,25 +409,21 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertTrue(settings.welcomeGuideMenu.isEmpty, "Nothing is placed while installs are under way")
 
         for work in held { work() }
-        XCTAssertEqual(official.failedNames, ["Paste"])
-        XCTAssertTrue(installedNames.isEmpty)
-        XCTAssertEqual(official.pendingReview.count, starterNames.count - 1)
-        official.confirmReview()
+        XCTAssertEqual(official.failedNames, ["Clipboard History"])
+        XCTAssertEqual(installedNames, Set(starterNames).subtracting(["Clipboard History"]))
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [
-            "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.screenshot",
-            "com.spinnet.probe.current-app", "com.spinnet.coffee", nil, nil, nil,
+            "com.spinnet.builtin.screenshot", "com.spinnet.window-position", nil, nil, nil, nil, nil, nil,
         ])
 
         settings.welcomeGuide.back()
         official.runInBackground = { $0() }
-        try publish("Paste")
-        official.retry(try id("Paste"))
-        official.confirmReview()
+        try publish("Clipboard History")
+        official.retry(try id("Clipboard History"))
         settings.continueWelcomeGuide()
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [
-            "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.screenshot",
-            "com.spinnet.probe.current-app", "com.spinnet.coffee", "com.spinnet.builtin.paste", nil, nil,
+            "com.spinnet.builtin.screenshot", "com.spinnet.window-position", "com.spinnet.clipboard-history",
+            nil, nil, nil, nil, nil,
         ])
     }
 
@@ -444,12 +436,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
 
         official.install(OfficialPlugin.smartJump)
-        XCTAssertEqual(official.pendingReview.map(\.review.manifest.id), [OfficialPlugin.smartJump], "It asks as the Marketplace does")
-        official.cancelReview()
-        XCTAssertTrue(installedNames.isEmpty)
-        official.install(OfficialPlugin.smartJump)
-        official.confirmReview()
-
+        XCTAssertTrue(official.pendingReview.isEmpty, "A recommended Plugin installs without a sheet")
         XCTAssertEqual(installedNames, ["Smart Jump"])
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin, "The user still drags it onto the Menu")
         XCTAssertNil(settings.welcomeGuideMenu.openLinkSlot, "Installing places nothing")
@@ -457,7 +444,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertTrue(settings.addToMenuInWelcomeGuide(OfficialPlugin.smartJump, at: 1))
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [nil, OfficialPlugin.smartJump.rawValue, nil])
         XCTAssertFalse(settings.addToMenuInWelcomeGuide(OfficialPlugin.smartJump, at: 1), "The guide replaces nothing")
-        XCTAssertEqual(settings.welcomeGuideMenu.practiceParts(accessibilityGranted: true), [.openMenu, .openLink])
+        XCTAssertEqual(settings.welcomeGuideMenu.practiceParts(accessibilityGranted: true), [.selectText, .openMenu, .openLink])
         XCTAssertEqual(settings.welcomeGuideMenu.practiceParts(accessibilityGranted: false), [.openMenu])
     }
 

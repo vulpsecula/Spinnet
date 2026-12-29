@@ -9,7 +9,7 @@ final class WelcomeGuidePluginsView: WelcomeGuideColumnView {
             WelcomeGuidePluginRowView(plugin: $0, officialPlugins: officialPlugins, installedIcon: installedIcon)
         }
         super.init()
-        appendText(localized("Plugins give the Menu its Actions. The recommended ones are checked and take their places on the Menu."))
+        appendText(localized("Plugins give the Menu its Actions."))
         let more = rows.filter { !$0.plugin.isStarter }
         let groups = [(localized("Recommended"), rows.filter(\.plugin.isStarter)),
                       (localized("More for Every App"), more.filter { !$0.plugin.isForOneApp }),

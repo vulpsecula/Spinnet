@@ -5,17 +5,15 @@ final class WelcomeGuideWelcomeView: WelcomeGuideColumnView {
 
     override init() {
         let lines: [(WelcomeGuideDemonstration.Moment, LucideIcon, String, String)] = [
-            (.open, .mouse, localized("Open the Menu"), localized("With a mouse button, a keyboard shortcut or the trackpad, in any App.")),
-            (.point, .chartPie, localized("Point at a Menu Item"), localized("The Slot under the pointer rises.")),
-            (.run, .sparkle, localized("Click to run its Action"), localized("The Menu closes, and the Action works on the App you are in."))
+            (.open, .mouse, localized("Open the Menu"), localized("With a mouse button, a keyboard shortcut or the trackpad.")),
+            (.point, .chartPie, localized("Point at a Menu Item"), ""),
+            (.run, .sparkle, localized("Click to run its Action"), localized("It works on the App you are in."))
         ]
         rows = lines.map { ($0.0, WelcomeGuideRowView(.icon($0.1), title: $0.2, detail: $0.3), $0.1, $0.2, $0.3) }
         super.init()
         append(WelcomeGuideHeaderView(), bottom: HostStyle.Settings.Space.s3)
-        appendText(localized("Spinnet opens a radial Menu wherever you are. This guide sets it up with you, and then you run it once yourself."))
-        appendCard(rows.map(\.view), bottom: HostStyle.Settings.Space.s4)
-        appendText(localized("You can change all of this later in Settings, and reopen this guide from General."),
-                   color: HostStyle.Chrome.secondary)
+        appendText(localized("A radial Menu for every App, set up in a few steps."))
+        appendCard(rows.map(\.view))
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

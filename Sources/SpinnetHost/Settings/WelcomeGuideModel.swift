@@ -8,8 +8,7 @@ enum WelcomeGuideStep: String, CaseIterable, Equatable {
     case officialPlugins
     case addPlugin
     case tryIt
-    case everyApp
-    case oneApp
+    case moreActions
 
     var isLast: Bool { self == Self.allCases.last }
 }
@@ -25,9 +24,11 @@ final class WelcomeGuideModel: ObservableObject {
         didSet {
             guard step != oldValue else { return }
             practice.reset()
+            cameBack = false
             onLeave?(oldValue)
         }
     }
+    private(set) var cameBack = false
     let practice: WelcomeGuidePracticeModel
     @Published var menuStart: WelcomeGuideMenuStart = .starterMenu
 
@@ -109,5 +110,6 @@ final class WelcomeGuideModel: ObservableObject {
         let steps = WelcomeGuideStep.allCases
         guard let index = steps.firstIndex(of: step), index > 0 else { return }
         step = steps[index - 1]
+        cameBack = true
     }
 }

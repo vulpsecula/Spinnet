@@ -444,7 +444,9 @@ package without copying it into Host-owned storage. A sheet then lists the
 access it asks for with each purpose, and any unmet environment prerequisites,
 such as a missing External App or System Permission, which do not prevent the
 installation. Choosing Install agrees to everything listed. A package with no
-access and no unmet prerequisites installs at once.
+access and no unmet prerequisites installs at once. So do the Plugins the
+Welcome Guide recommends, when installed there: checking one agrees to its
+access, which its details in the Library list.
 
 Replacing an installed Plugin with another version keeps the user's agreement
 when the new version reaches no further. Otherwise a sheet lists what it adds,

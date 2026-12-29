@@ -119,7 +119,7 @@ Secrets follow the same brokered rule: stored API keys stay in the macOS Keychai
 
 <br>
 
-Keeping every Command in an installable Plugin ensures Official Plugins have zero privileged backdoors over third-party ones. Every package in [SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins) uses the exact [Documented Plugin Interface](PluginAPI/README.md) published in `PluginAPI/`, goes through the same Capability review, and can be removed cleanly if you don't want it on your Mac. The Welcome Guide installs a recommended starter set in one step on first launch.
+Keeping every Command in an installable Plugin ensures Official Plugins have zero privileged backdoors over third-party ones. Every package in [SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins) uses the exact [Documented Plugin Interface](PluginAPI/README.md) published in `PluginAPI/`, goes through the same Capability review, and can be removed cleanly if you don't want it on your Mac. The Welcome Guide installs a recommended starter set in one step on first launch; checking one of those agrees to its access without the review sheet, and the Library shows that access afterwards.
 
 </details>
 

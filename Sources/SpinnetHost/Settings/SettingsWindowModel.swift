@@ -85,6 +85,7 @@ final class SettingsWindowModel: ObservableObject {
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
     var credentialStore: PluginCredentialStore?
     private let defaults: UserDefaults
+    var isMenuOpen: () -> Bool = { false }
     private var placedStarterMenu = false
 
     init(

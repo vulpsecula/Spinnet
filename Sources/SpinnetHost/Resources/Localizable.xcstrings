@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "More Actions": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多动作"}}}},
+    "Some work in every App, others only in one. Click a line to play it again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "有的在所有 App 里可用，有的只服务于一个 App。点按任意一项可重看。"}}}},
+    "To add an App’s own Actions, choose the App above the Menu in the Menu Editor.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "要添加某个 App 专用的动作，在菜单编辑器的菜单上方选择这个 App。"}}}},
+    "Select the text on the left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选中左侧的文字"}}}},
+    "Drag across all of it, link included.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拖过整段文字，包括链接。"}}}},
+    "Drag across all of it.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拖过整段文字。"}}}},
+    "It opens the link in the text you selected.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它会打开所选文字里的链接。"}}}},
+    "Select the text first.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "先选中文字。"}}}},
+    "With a mouse button, a keyboard shortcut or the trackpad.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "用鼠标按键、键盘快捷键或触控板。"}}}},
+    "It works on the App you are in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "作用于你正在使用的 App。"}}}},
+    "A radial Menu for every App, set up in a few steps.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在任何 App 里都能打开的环形菜单，几步就能设好。"}}}},
+    "Accessibility is for the mouse trigger and selected text. Screen Recording is only for screenshots and pinned windows.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "“辅助功能”用于鼠标触发和所选文本；“屏幕录制”只用于截屏和窗口置顶。"}}}},
+    "A side button on your mouse is quickest. A keyboard shortcut or the trackpad works too.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标侧键最快，也可以用键盘快捷键或触控板。"}}}},
+    "Plugins give the Menu its Actions.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件为菜单提供动作。"}}}},
+    "The Marketplace has more Plugins. The Library has the ones you installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多插件在插件市场里，装好的在资源库里。"}}}},
+    "Onto an empty Slot, or between two Slots.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "放到空槽位上，或两个槽位之间。"}}}},
+    "Run it once for real. It works the same in any App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "真正用一次，在任何 App 里都一样。"}}}},
+    "That’s it.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "就是这样。"}}}},
+    "Click it, or hold, move to it and let go.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它；也可以按住不放，移到它上面再松开。"}}}},
+    "In an Open or Save panel, jumps to the folder you chose.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在“打开”或“存储”窗口中直接跳到你设定的文件夹。"}}}},
     "Configuration": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "配置"}}}},
     "Export to File": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "导出到文件"}}}},
     "Import from File": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从文件导入"}}}},
@@ -1319,16 +1339,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已授予辅助功能"
-          }
-        }
-      }
-    },
-    "Accessibility lets Spinnet see the mouse trigger and work with selected text. Screen Recording is needed only for screenshots and pinned windows.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“辅助功能”让 Spinnet 能识别鼠标触发键并处理所选文本。只有截屏和窗口置顶才需要“屏幕录制”。"
           }
         }
       }
@@ -7344,16 +7354,6 @@
         }
       }
     },
-    "You can change all of this later in Settings, and reopen this guide from General.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你之后可以在设置中更改所有这些选项，也可以从“通用”重新打开本指南。"
-          }
-        }
-      }
-    },
     "Zap deletes related settings and files and may delete files shared by Apps.": {
       "localizations": {
         "zh-Hans": {
@@ -8432,21 +8432,14 @@
     "Homebrew": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew"}}}},
     "Shottr": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Shottr"}}}},
     "Spotify": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spotify"}}}},
-    "Plugins give the Menu its Actions. The recommended ones are checked and take their places on the Menu.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件为菜单提供动作。推荐的插件已勾选，装好后会放进菜单。"}}}},
     "Recommended": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "推荐"}}}},
-    "Now run Spinnet for real. Everything you do on the left works the same way in any App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "现在真正用一次 Spinnet。左侧的操作在任何 App 里都一样。"}}}},
-    "Click it, or keep holding, move to it and let go. The highlighted text is copied.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它；也可以按住不放，移到它上面再松开。高亮的文本会被拷贝。"}}}},
-    "Click it. The highlighted text is copied.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它，高亮的文本会被拷贝。"}}}},
     "The text lands in the empty box.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文本会出现在空白框里。"}}}},
-    "Click it, or keep holding, move to it and let go.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它；也可以按住不放，移到它上面再松开。"}}}},
     "Click it.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它。"}}}},
     "Text to copy": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "要拷贝的文本"}}}},
     "Hello! You copied this with your own Menu.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你好！这段文本是你用自己的菜单拷贝的。"}}}},
     "Empty box": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "空白框"}}}},
-    "That’s it. The same works in every App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "就是这样，在每个 App 里都一样。"}}}},
     "%@, done": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，已完成"}}}},
     "The Menu starts with": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单的起始内容"}}}},
-    "Choose how you open the Menu. A side button on your mouse is quickest. Without one, record a keyboard shortcut or use the trackpad.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择打开菜单的方式。用鼠标侧键最快；没有侧键时，可以录制键盘快捷键或使用触控板。"}}}},
     "The Menu opened": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单已打开"}}}},
     "Try it now": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "现在试一下"}}}},
     "Try It": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试一试"}}}},
@@ -8458,12 +8451,8 @@
     "Choose %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择“%@”"}}}},
     "Open the Menu again and choose %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "再次打开菜单，选择“%@”"}}}},
     "Choose any Menu Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择任意菜单项"}}}},
-    "With a mouse button, a keyboard shortcut or the trackpad, in any App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在任何 App 里，用鼠标按键、键盘快捷键或触控板。"}}}},
     "Point at a Menu Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "指向菜单项"}}}},
-    "The Slot under the pointer rises.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "指针下的槽位会抬起。"}}}},
     "Click to run its Action": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按运行它的动作"}}}},
-    "The Menu closes, and the Action works on the App you are in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单关闭，动作作用于你正在使用的 App。"}}}},
-    "Spinnet opens a radial Menu wherever you are. This guide sets it up with you, and then you run it once yourself.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无论你在哪里，Spinnet 都能打开环形菜单。本指南会带你完成设置，再由你亲自用一次。"}}}},
     "Skip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "跳过"}}}},
     "Run by the system": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "由系统运行"}}}},
     "Stopped": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已停止"}}}},
@@ -8604,36 +8593,24 @@
     "Drag %@ here": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "把 %@ 拖到这里"}}}},
     "Drag it onto the Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "把它拖到菜单上"}}}},
     "Go Up One Folder": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "返回上一级"}}}},
-    "For Every App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有 App 可用"}}}},
     "For One App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "某个 App 专用"}}}},
     "In Finder, opens the folder that holds this one.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达中打开上一级文件夹。"}}}},
     "In Finder, shows the files whose names start with a dot.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达中显示名称以点开头的文件。"}}}},
-    "In an Open or Save panel, such as a code editor’s, jumps to the folder you chose.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在“打开”或“存储”窗口（例如代码编辑器的）中直接跳到你设定的文件夹。"}}}},
     "Invoices": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发票"}}}},
     "It is in Slot %lld.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它在槽位 %lld。"}}}},
-    "Let it go on an empty Slot, or between two Slots for a new one.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "放到空槽位上，或放到两个槽位之间来新增一个。"}}}},
     "Lets it fill the screen.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "让窗口填满屏幕。"}}}},
     "Maximise Window": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最大化窗口"}}}},
-    "More Plugins are in the Marketplace, and the ones you installed are in the Library. Add one to your Menu now.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多插件在插件市场里，装好的在资源库里。现在就往菜单上加一个。"}}}},
     "More for Every App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多：所有 App 可用"}}}},
     "Moves the window in front to the middle of the screen.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "把最前面的窗口移到屏幕中央。"}}}},
     "Notes": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "备忘录"}}}},
     "Open in Terminal": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在终端中打开"}}}},
-    "Others belong to one App. An App Override puts them on the Menu only while that App is in front. Click a line to play it again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "另一些插件只服务于一个 App。用 App 覆盖放上菜单后，只有那个 App 在最前面时才会出现。点按任意一项可重看。"}}}},
     "Pastes something you copied earlier. It asks you before it keeps any copies.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "粘贴之前拷贝过的内容。开始记录前会先征求你的同意。"}}}},
     "Photos": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "照片"}}}},
-    "Puts it back where it was.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "让窗口回到原来的位置。"}}}},
-    "Restore Window": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "还原窗口"}}}},
     "See you on Friday at three.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "周五三点见。"}}}},
     "Show / Hide Hidden Files": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示/隐藏隐藏文件"}}}},
-    "Some Plugins work in every App. On the default Menu, they are there wherever you open it. Click a line to play it again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "有些插件在所有 App 中都能用。放在默认菜单上，在哪里打开菜单都能用到。点按任意一项可重看。"}}}},
-    "Spinnet lists what a Plugin can access before it installs it.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装前，Spinnet 会列出插件能访问什么。"}}}},
     "Spinnet’s website has more ideas for your Menu. Have a look at %@ when you have a minute.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 网站上有更多菜单用法，有空可以看看 %@ 。"}}}},
     "Text with a link": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "带链接的文字"}}}},
-    "The first three are Actions of one Plugin, Window Position. Find it and Clipboard History in the Marketplace.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前三项都是“窗口位置”这一个插件的动作。它和“剪贴板历史”都在插件市场里。"}}}},
-    "The highlighted text has a link in it. Spinnet finds it and opens it in your browser.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "高亮的文字里有一个链接。Spinnet 会找到它，并在浏览器中打开。"}}}},
     "This is your Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "这是你的菜单"}}}},
-    "To set one up, choose the App above the Menu in the Menu Editor, then drag its Plugins in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "想这样设置，在菜单编辑器的菜单上方选择 App，再把它的插件拖进来。"}}}},
     "Website": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "网站"}}}},
     "Weekend Trip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "周末出行"}}}},
     "Files & Documents": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文件与文档"}}}},

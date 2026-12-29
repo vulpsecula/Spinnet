@@ -10,7 +10,7 @@ final class WelcomeGuideStageView: HostView {
         case demonstration
         case menu
         case addPlugin
-        case lesson(WelcomeGuideLesson)
+        case lesson
         case none
     }
 
@@ -135,8 +135,7 @@ final class WelcomeGuideStageView: HostView {
     private var plays: Bool { content == .demonstration || lessonAct != nil }
 
     private var lessonAct: WelcomeGuideLesson.Act? {
-        guard case .lesson(let lesson) = content else { return nil }
-        return lesson.acts[act]
+        content == .lesson ? WelcomeGuideLesson.acts[act] : nil
     }
 
     private var shownSlots: [EditorMenuSlot] { lessonAct?.front.slots ?? slots }
@@ -188,7 +187,7 @@ final class WelcomeGuideStageView: HostView {
     private var occupied: [Int] { slots.indices.filter { !slots[$0].presentation.isEmpty } }
 
     func play(act: Int) {
-        guard case .lesson(let lesson) = content, lesson.acts.indices.contains(act) else { return }
+        guard content == .lesson, WelcomeGuideLesson.acts.indices.contains(act) else { return }
         self.act = act
         restart()
     }
@@ -281,9 +280,9 @@ final class WelcomeGuideStageView: HostView {
     private func showResults(_ results: ArraySlice<WelcomeGuideScene>) {
         guard let result = results.first else {
             schedule(1.4) { stage in
-                guard case .lesson(let lesson) = stage.content else { return }
+                guard stage.content == .lesson else { return }
                 HostMotion.openClose.animate { stage.chip.animator().alphaValue = 0 }
-                stage.act = (stage.act + 1) % lesson.acts.count
+                stage.act = (stage.act + 1) % WelcomeGuideLesson.acts.count
                 stage.updateMenu()
                 stage.onAct?(stage.act)
                 stage.play(.open)

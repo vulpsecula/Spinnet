@@ -62,7 +62,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         installContinue.performClick(nil)
         XCTAssertEqual(continues, 2)
         XCTAssertEqual(fixture.guide.step, .addPlugin)
-        fixture.advance(to: .oneApp)
+        fixture.advance(to: .moreActions)
         settle(controller.view)
 
         XCTAssertNil(optionalButton(spoken: "Skip Welcome Guide", in: controller.view))
@@ -192,7 +192,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     }
 
     func testPendingReviewPresentsInstallSheetAndHandlesInstallCancelAndDismiss() throws {
-        let plugins = Array(OfficialPlugin.all.prefix(2))
+        let plugins = Array(OfficialPlugin.all.filter { !$0.isStarter }.prefix(2))
         let command = CommandDeclaration(id: CommandID("copy.run"), title: "Copy", hostServiceID: "clipboard.write")
         let offers = try plugins.map { plugin in
             let manifest = try PluginManifest(id: plugin.id, name: plugin.name, version: "1.0.0",
@@ -222,6 +222,8 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
             presenter.dismissFromSheet()
             settings.close()
         }
+        settings.styleMask = [.borderless]
+        settings.setFrameOrigin(NSPoint(x: -6000, y: -6000))
         settings.orderFrontRegardless()
         presenter.update(isPresented: true, over: parent) { controller }
         let window = try XCTUnwrap(attachedSheet(to: settings))
@@ -368,12 +370,18 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         fixture.advance(to: .tryIt)
         settle(controller.view)
         let practice = fixture.guide.practice
-        XCTAssertEqual(practice.parts, [.openMenu, .copy, .paste])
+        XCTAssertEqual(practice.parts, [.selectText, .openMenu, .copy, .paste])
         XCTAssertEqual(practice.done, [], "The run starts from its first part")
         let texts = descendants(controller.view).compactMap { $0 as? NSTextView }
         let source = try XCTUnwrap(texts.first { !$0.isEditable })
         let box = try XCTUnwrap(texts.first(where: \.isEditable))
-        XCTAssertTrue(drain { source.selectedRange().length == (source.string as NSString).length }, "There is something to copy")
+        XCTAssertTrue(drain { window.firstResponder === source })
+        XCTAssertEqual(source.selectedRange().length, 0, "The user selects it")
+        source.selectAll(nil)
+        XCTAssertEqual(practice.current, .openMenu)
+        source.setSelectedRange(NSRange(location: 0, length: 0))
+        XCTAssertEqual(practice.current, .selectText, "Nothing is left to copy")
+        source.selectAll(nil)
 
         practice.menuDidOpen()
         practice.actionWillRun(of: OfficialPlugin.copySelectedText)
@@ -391,7 +399,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertNil(practice.current)
         XCTAssertTrue(practice.ranAction)
         settle(controller.view)
-        XCTAssertEqual(spokenRows(in: controller.view).filter { $0.contains(", done") }.count, 3)
+        XCTAssertEqual(spokenRows(in: controller.view).filter { $0.contains(", done") }.count, 4)
 
         practice.reset()
         settle(controller.view)
@@ -407,12 +415,13 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         fixture.advance(to: .tryIt)
         settle(controller.view)
         let practice = fixture.guide.practice
-        XCTAssertEqual(practice.parts, [.openMenu, .copy, .paste, .openLink])
+        XCTAssertEqual(practice.parts, [.selectText, .openMenu, .copy, .paste, .openLink])
         func shownTexts() -> [NSTextView] {
             descendants(controller.view).compactMap { $0 as? NSTextView }.filter { !$0.isHiddenOrHasHiddenAncestor }
         }
         XCTAssertFalse(shownTexts().contains { $0.string.contains(WelcomeGuidePracticeStageView.website) })
 
+        try XCTUnwrap(shownTexts().first).selectAll(nil)
         practice.menuDidOpen()
         practice.actionWillRun(of: OfficialPlugin.copySelectedText)
         fixture.clipboardChanges += 1
@@ -425,7 +434,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(shownTexts().count, 1)
         XCTAssertTrue(text.string.contains(WelcomeGuidePracticeStageView.website))
         XCTAssertIdentical(window.firstResponder, text)
-        XCTAssertEqual(text.selectedRange().length, (text.string as NSString).length, "There is something to jump from")
+        XCTAssertEqual(text.selectedRange().length, 0, "The user selects it")
 
         practice.actionWillRun(of: OfficialPlugin.smartJump)
         XCTAssertNil(practice.current)
@@ -503,16 +512,15 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         let controller = fixture.makeController()
         let window = mount(controller)
         defer { window.close() }
-        for (step, lesson) in [(WelcomeGuideStep.everyApp, WelcomeGuideLesson.everyApp), (.oneApp, .oneApp)] {
-            fixture.advance(to: step)
-            settle(controller.view)
+        fixture.advance(to: .moreActions)
+        settle(controller.view)
+        for index in [2, WelcomeGuideLesson.acts.count - 1] {
             let stage = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? WelcomeGuideStageView }.first)
-            XCTAssertEqual(stage.content, .lesson(lesson))
+            XCTAssertEqual(stage.content, .lesson)
             let scene = try XCTUnwrap(descendants(stage).compactMap { $0 as? WelcomeGuideSceneView }.first)
             XCTAssertFalse(scene.isHidden)
 
-            let last = lesson.acts.count - 1
-            let act = lesson.acts[last]
+            let act = WelcomeGuideLesson.acts[index]
             let menu = try XCTUnwrap(descendants(stage).compactMap { $0 as? RadialMenuView }.first)
             XCTAssertFalse(menu.takesPresetsOnly)
             let line = try button(spoken: "\(act.title). \(act.detail)", in: controller.view)
@@ -530,15 +538,13 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     }
 
     func testEachLessonsActsFollowOn() throws {
-        for lesson in [WelcomeGuideLesson.everyApp, .oneApp] {
-            for act in lesson.acts {
-                XCTAssertEqual(act.front.slots[act.slot].presentation.title, act.title)
-                XCTAssertEqual(act.before.front, act.front)
-                XCTAssertTrue(act.after.allSatisfy { $0.front == act.front })
-            }
-            for (first, second) in zip(lesson.acts, lesson.acts.dropFirst()) where first.front == second.front {
-                XCTAssertEqual(first.after.last, second.before)
-            }
+        for act in WelcomeGuideLesson.acts {
+            XCTAssertEqual(act.front.slots[act.slot].presentation.title, act.title)
+            XCTAssertEqual(act.before.front, act.front)
+            XCTAssertTrue(act.after.allSatisfy { $0.front == act.front })
+        }
+        for (first, second) in zip(WelcomeGuideLesson.acts, WelcomeGuideLesson.acts.dropFirst()) where first.front == second.front {
+            XCTAssertEqual(first.after.last, second.before)
         }
         let own = zip(WelcomeGuideLesson.FrontApp.finder.slots, WelcomeGuideLesson.FrontApp.any.slots)
             .filter { $0.presentation.title != $1.presentation.title }
@@ -562,6 +568,104 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         settle(controller.view)
         XCTAssertFalse(fixture.guide.practice.ranAction)
         XCTAssertEqual(hint.text, "The Menu opened")
+    }
+
+    private func waitPastAutoContinue() {
+        RunLoop.main.run(until: Date().addingTimeInterval(WelcomeGuideSheetViewController.autoContinueDelay + 0.3))
+    }
+
+    func testAStepWhoseConditionsAreMetContinuesByItselfButNotAfterGoingBack() throws {
+        var accessibility = false, screenRecording = false
+        let fixture = try BehaviorFixture(accessibilityCheck: { accessibility }, screenRecordingCheck: { screenRecording })
+        let controller = fixture.makeController()
+        let window = mount(controller)
+        defer { window.close() }
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .welcome, "A step with nothing to do waits for the button")
+
+        fixture.advance(to: .systemPermissions)
+        accessibility = true
+        fixture.privacy.refreshSystemPermissionStatus()
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .systemPermissions, "One permission is still missing")
+        screenRecording = true
+        fixture.privacy.refreshSystemPermissionStatus()
+        settle(controller.view)
+        XCTAssertEqual(fixture.guide.step, .systemPermissions, "The check is seen first")
+        XCTAssertTrue(try button("Continue", in: controller.view).isEnabled)
+        XCTAssertTrue(drain { fixture.guide.step == .menuTrigger })
+
+        settle(controller.view)
+        fixture.guide.back()
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .systemPermissions, "Going back is not undone")
+
+        fixture.guide.next()
+        settle(controller.view)
+        fixture.isMenuOpen = true
+        fixture.guide.practice.menuDidOpen()
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .menuTrigger, "The open Menu is not taken away")
+        fixture.isMenuOpen = false
+        XCTAssertTrue(drain { fixture.guide.step == .officialPlugins })
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .officialPlugins, "What to install is the user's choice")
+    }
+
+    func testPlacingThePluginAndRunningItContinueByThemselves() throws {
+        let fixture = try BehaviorFixture(accessibilityCheck: { true })
+        fixture.menu = WelcomeGuideMenu(isEmpty: false)
+        let controller = fixture.makeController()
+        let window = mount(controller)
+        defer { window.close() }
+        fixture.advance(to: .addPlugin)
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .addPlugin)
+        fixture.menu.openLinkSlot = 3
+        controller.setNeedsModelUpdate()
+        XCTAssertTrue(drain { fixture.guide.step == .tryIt })
+
+        settle(controller.view)
+        XCTAssertEqual(fixture.guide.practice.parts, [.selectText, .openMenu, .openLink])
+        let text = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? NSTextView }.first { $0.string.contains(WelcomeGuidePracticeStageView.website) })
+        text.setSelectedRange(NSRange(location: 0, length: 3))
+        XCTAssertEqual(fixture.guide.practice.current, .selectText, "The link has to be in it")
+        text.selectAll(nil)
+        XCTAssertEqual(fixture.guide.practice.current, .openMenu)
+        XCTAssertTrue(spokenRows(in: controller.view).contains { $0.hasPrefix("Choose Smart Jump. Click it") },
+                      "The first Action says how to run it")
+        fixture.isAppActive = false
+        fixture.guide.practice.menuDidOpen()
+        fixture.guide.practice.actionWillRun(of: OfficialPlugin.smartJump)
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .tryIt, "The browser is in front")
+        fixture.isAppActive = true
+        XCTAssertTrue(drain { fixture.guide.step == .moreActions })
+        waitPastAutoContinue()
+        XCTAssertEqual(fixture.guide.step, .moreActions, "A lesson waits for the button")
+    }
+
+    func testInstalledRecommendedPluginsContinueByThemselvesUnlessMoreAreChecked() throws {
+        let registry = PluginRegistry()
+        for package in try OfficialPluginFixtures.all() where OfficialPlugin.all.contains(where: { $0.id == package.manifest.id && $0.isStarter }) {
+            try registry.register(package)
+        }
+        for checksAnother in [true, false] {
+            let fixture = try BehaviorFixture(registry: registry)
+            let controller = fixture.makeController()
+            let window = mount(controller)
+            defer { window.close() }
+            fixture.advance(to: .officialPlugins)
+            settle(controller.view)
+            if checksAnother {
+                let other = try XCTUnwrap(OfficialPlugin.all.first { !$0.isStarter })
+                fixture.officialPlugins.setSelected(true, for: other.id)
+                settle(controller.view)
+                fixture.officialPlugins.setSelected(false, for: other.id)
+            }
+            waitPastAutoContinue()
+            XCTAssertEqual(fixture.guide.step, checksAnother ? .officialPlugins : .addPlugin)
+        }
     }
 
     private func makeSettingsWindowModel() throws -> SettingsWindowModel {
@@ -656,27 +760,31 @@ private final class BehaviorFixture {
     var clipboardChanges = 0
     var menu = WelcomeGuideMenu(copySlot: 0, pasteSlot: 2, isEmpty: false)
     var preset: MenuItemPreset?
+    var isMenuOpen = false
+    var isAppActive = true
     private(set) var dropped: [Int] = []
     private let slots = (0..<8).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
 
     init(
         accessibilityCheck: @escaping () -> Bool = { false },
+        screenRecordingCheck: @escaping () -> Bool = { false },
         accessibilityPermissionRequest: @escaping () -> Void = {},
         screenRecordingPermissionRequest: @escaping () -> Bool = { false },
+        registry: PluginRegistry = PluginRegistry(),
         store: PluginInstallerStore? = nil
     ) throws {
         suiteName = TestDefaults.suite("WelcomeGuideBehavior")
         defaults = TestDefaults.open(suiteName)
         var changes: () -> Int = { 0 }
         guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { false }, clipboardChangeCount: { changes() })
-        officialPlugins = OfficialPluginInstallModel(installer: try .fixture(registry: PluginRegistry(), store: store))
+        officialPlugins = OfficialPluginInstallModel(installer: try .fixture(registry: registry, store: store))
         privacy = PrivacyPermissionsModel(
             grantStore: PluginCapabilityGrantStore(),
             manifests: { [] },
             accessibilityPermissionCheck: accessibilityCheck,
             accessibilityPermissionRequest: accessibilityPermissionRequest,
             defaults: defaults,
-            screenRecordingPermissionCheck: { false },
+            screenRecordingPermissionCheck: screenRecordingCheck,
             screenRecordingPermissionRequest: screenRecordingPermissionRequest
         )
         trigger = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] },
@@ -709,8 +817,10 @@ private final class BehaviorFixture {
                 onPresetDrop: { [weak self] in
                     self?.dropped.append($1)
                     return true
-                }
+                },
+                isMenuOpen: { [weak self] in self?.isMenuOpen ?? false }
             ),
+            isAppActive: { [weak self] in self?.isAppActive ?? false },
             continueGuide: continueGuide ?? { [weak guide] in guide?.next() }
         )
     }

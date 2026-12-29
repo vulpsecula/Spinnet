@@ -916,15 +916,13 @@ final class UISnapshotTests: XCTestCase {
                     model.menuDidOpen()
                     model.actionWillRun(of: OfficialPlugin.copySelectedText)
                     try snap("6-practice-opened")
-                    model.welcomeGuide.practice.setParts([.openMenu, .openLink])
+                    model.welcomeGuide.practice.setParts([.selectText, .openMenu, .openLink])
                     try snap("6-practice-link")
                     let stage = try XCTUnwrap(guide.view.subviews.compactMap { $0 as? WelcomeGuideStageView }.first)
-                    for (name, lesson) in [("7-every", WelcomeGuideLesson.everyApp), ("8-one", .oneApp)] {
-                        model.welcomeGuide.next()
-                        for act in lesson.acts.indices {
-                            stage.play(act: act)
-                            try snap("\(name)-\(act + 1)")
-                        }
+                    model.welcomeGuide.next()
+                    for act in WelcomeGuideLesson.acts.indices {
+                        stage.play(act: act)
+                        try snap("7-more-\(act + 1)")
                     }
                 }
             }

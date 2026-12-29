@@ -480,6 +480,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings.model.pluginUpdates.checkPluginUpdates = { pluginIDs, isCancelled in
                 pluginUpdater.checkAll(pluginIDs, isCancelled: isCancelled)
             }
+            settings.model.isMenuOpen = { [weak self] in self?.menu?.isOpen ?? false }
             settings.model.officialPlugins.lookUpRelease = { plugin in
                 try pluginUpdater.newestRelease(of: plugin.id, named: plugin.name, from: plugin.updateSource)
             }

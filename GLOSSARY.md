@@ -15,7 +15,7 @@ An installable provider of Commands that extends Spinnet without becoming part o
 _Avoid_: Extension, add-on
 
 **Official Plugin**:
-A Plugin maintained in SpinnetPlugins and offered by the Welcome Guide, with no other standing. Once installed, it is updated and removed like any other Plugin.
+A Plugin maintained in SpinnetPlugins and offered by the Welcome Guide. Installing a recommended one there agrees to its access without asking; it has no other standing. Once installed, it is updated and removed like any other Plugin.
 _Avoid_: Bundled Plugin, built-in Plugin, first-party Plugin, shipped Plugin
 
 **Refused Plugin**:
@@ -123,11 +123,11 @@ The non-executing presentation of a Menu inside the Menu Editor.
 _Avoid_: Preview Menu, test Menu
 
 **Welcome Guide**:
-The Host's first-run walkthrough of System Permissions, how to open the Menu and which Official Plugins to install. The user then installs one more Plugin from the Marketplace, drags it onto the Menu and runs Actions on the real Menu. It ends with two Lessons and opens the Menu Editor. It opens at a launch with no Plugin installed until completed or skipped, and General reopens it.
+The Host's first-run walkthrough of System Permissions, how to open the Menu and which Official Plugins to install. The user then installs one more Plugin from the Marketplace, drags it onto the Menu and runs Actions on the real Menu. It ends with a Lesson and opens the Menu Editor. It opens at a launch with no Plugin installed until completed or skipped, and General reopens it.
 _Avoid_: Onboarding, setup assistant, permission guide
 
 **Lesson**:
-A step of the Welcome Guide that plays what Actions do on a drawn screen and runs none of them. One Lesson shows Plugins for every App, the other Plugins for one App.
+A step of the Welcome Guide that plays what Actions do on a drawn screen and runs none of them. It shows Actions for every App and Actions for one App.
 _Avoid_: Demo, tutorial, tour
 
 **Starter Menu**:

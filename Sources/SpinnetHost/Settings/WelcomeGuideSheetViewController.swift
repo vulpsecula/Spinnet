@@ -11,6 +11,7 @@ struct WelcomeGuideMenuSource {
     var addToMenu: (PluginID) -> Bool = { _ in false }
     var onPresetDrop: (String, Int) -> Bool = { _, _ in false }
     var onPresetInsert: (String, Int) -> Bool = { _, _ in false }
+    var isMenuOpen: () -> Bool = { false }
 }
 
 final class WelcomeGuideSheetViewController: HostViewController {
@@ -24,11 +25,14 @@ final class WelcomeGuideSheetViewController: HostViewController {
     private let onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
     private let menuSource: WelcomeGuideMenuSource
     private let continueGuide: () -> Void
+    private let isAppActive: () -> Bool
 
     private var content: WelcomeGuideSheetContentView { view as! WelcomeGuideSheetContentView }
     private var step: WelcomeGuideStep?
     private var permissionPoll: Timer?
     private var copyPoll: Timer?
+    private var autoContinue: Timer?
+    private var leavesToUser = false
     private var reviewPresenter: HostSheetPresenter?
     private var presentedReview: [PendingPluginInstallation] = []
     private var closingReview = false
@@ -47,7 +51,8 @@ final class WelcomeGuideSheetViewController: HostViewController {
                                                pluginVersion: { model.editor.installedPlugins.manifest($0)?.version.description ?? "" },
                                                addToMenu: { model.addToMenuInWelcomeGuide($0) },
                                                onPresetDrop: { model.addToMenuInWelcomeGuide(PluginID($0), at: $1) },
-                                               onPresetInsert: { model.menuEditor.insertPreset(pluginID: $0, at: $1) }),
+                                               onPresetInsert: { model.menuEditor.insertPreset(pluginID: $0, at: $1) },
+                                               isMenuOpen: { model.isMenuOpen() }),
                   continueGuide: model.continueWelcomeGuide)
         observe(model.menuEditor)
     }
@@ -56,7 +61,8 @@ final class WelcomeGuideSheetViewController: HostViewController {
          privacy: PrivacyPermissionsModel, trigger: MenuTriggerModel, appearance: MenuAppearanceModel? = nil,
          openURL: @escaping (URL) -> Bool, openAccessibilitySettings: @escaping () -> Void,
          onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)? = nil,
-         menu: WelcomeGuideMenuSource = WelcomeGuideMenuSource(), continueGuide: @escaping () -> Void) {
+         menu: WelcomeGuideMenuSource = WelcomeGuideMenuSource(),
+         isAppActive: @escaping () -> Bool = { NSApp.isActive }, continueGuide: @escaping () -> Void) {
         self.guide = guide
         self.officialPlugins = officialPlugins
         self.privacy = privacy
@@ -67,6 +73,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
         self.onMouseCaptureChanged = onMouseCaptureChanged
         self.menuSource = menu
         self.continueGuide = continueGuide
+        self.isAppActive = isAppActive
         super.init(nibName: nil, bundle: nil)
         observe(guide)
         observe(guide.practice)
@@ -115,6 +122,9 @@ final class WelcomeGuideSheetViewController: HostViewController {
         updateStage(current)
         if step != current {
             step = current
+            stopAutoContinue()
+            // Going back to a finished step is to see or change it.
+            leavesToUser = guide.cameBack && isStepDone
             show(current)
         }
         switch content.column {
@@ -131,7 +141,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
             content.stage.setContent(guide.practice.parts.contains { $0 == .copy || $0 == .openLink } ? .none : .menu)
         }
         let title = switch current {
-        case .oneApp: localized("Open Menu Editor")
+        case .moreActions: localized("Open Menu Editor")
         case .officialPlugins: officialPlugins.continueTitle
         default: localized("Continue")
         }
@@ -140,6 +150,44 @@ final class WelcomeGuideSheetViewController: HostViewController {
         updatePermissionPoll()
         updateCopyPoll()
         updateReview()
+        updateAutoContinue()
+    }
+
+    static let autoContinueDelay: TimeInterval = 1.2
+
+    private var isStepDone: Bool {
+        switch guide.step {
+        case .welcome, .moreActions: false
+        case .systemPermissions: PluginSystemPermission.allCases.allSatisfy(privacy.isGranted)
+        case .menuTrigger: guide.practice.current == nil
+        case .officialPlugins: officialPlugins.hasEveryStarter && !officialPlugins.hasInstallsUnderWay
+        case .addPlugin: menuSource.practiceMenu().openLinkSlot != nil
+        case .tryIt: guide.practice.current == nil && privacy.accessibilityPermissionGranted
+        }
+    }
+
+    private func updateAutoContinue() {
+        if guide.step == .officialPlugins, officialPlugins.canInstallSelected { leavesToUser = true }
+        else if !isStepDone, guide.step != .officialPlugins { leavesToUser = false }
+        guard isStepDone, !leavesToUser, !isDisappearing, view.window != nil, guide.isPresented else { return stopAutoContinue() }
+        guard autoContinue == nil else { return }
+        let timer = Timer(timeInterval: Self.autoContinueDelay, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else { return timer.invalidate() }
+                // An open Menu covers the guide, and so does the browser a
+                // practice opened: the next step waits until it can be seen.
+                guard !self.menuSource.isMenuOpen(), self.guide.step != .tryIt || self.isAppActive() else { return }
+                self.stopAutoContinue()
+                self.continueGuide()
+            }
+        }
+        autoContinue = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func stopAutoContinue() {
+        autoContinue?.invalidate()
+        autoContinue = nil
     }
 
     private var addPluginHint: String {
@@ -180,12 +228,9 @@ final class WelcomeGuideSheetViewController: HostViewController {
             column = WelcomeGuideAddPluginView(plugin: OfficialPlugin.all.first { $0.id == OfficialPlugin.smartJump }!,
                                                officialPlugins: officialPlugins, menu: menuSource)
             stage = .addPlugin
-        case .everyApp:
-            column = lessonColumn(.everyApp)
-            stage = .lesson(.everyApp)
-        case .oneApp:
-            column = lessonColumn(.oneApp)
-            stage = .lesson(.oneApp)
+        case .moreActions:
+            column = lessonColumn()
+            stage = .lesson
         case .tryIt:
             column = WelcomeGuidePracticeView(practice: guide.practice, privacy: privacy, trigger: trigger,
                                               menu: menuSource.practiceMenu, openURL: openURL)
@@ -196,9 +241,9 @@ final class WelcomeGuideSheetViewController: HostViewController {
         content.stage.show(stage, overlay: overlay)
     }
 
-    private func lessonColumn(_ lesson: WelcomeGuideLesson) -> WelcomeGuideColumnView {
+    private func lessonColumn() -> WelcomeGuideColumnView {
         let stage = content.stage
-        let column = WelcomeGuideLessonView(lesson) { [weak stage] in stage?.play(act: $0) }
+        let column = WelcomeGuideLessonView { [weak stage] in stage?.play(act: $0) }
         stage.onAct = { [weak column] in column?.show(act: $0) }
         return column
     }
@@ -212,6 +257,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
         stopPermissionPoll()
         copyPoll?.invalidate()
         copyPoll = nil
+        stopAutoContinue()
     }
 
     /// The clipboard has no notification of its changes, so its change count

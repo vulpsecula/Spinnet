@@ -11,7 +11,7 @@ final class WelcomeGuideTriggerColumnView: WelcomeGuideColumnView {
         self.trigger = trigger
         self.privacy = privacy
         super.init()
-        appendText(localized("Choose how you open the Menu. A side button on your mouse is quickest. Without one, record a keyboard shortcut or use the trackpad."))
+        appendText(localized("A side button on your mouse is quickest. A keyboard shortcut or the trackpad works too."))
         appendCard([row])
         updateTrigger()
     }

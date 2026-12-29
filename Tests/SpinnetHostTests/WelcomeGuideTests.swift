@@ -54,7 +54,7 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertFalse(try launch(withPlugins: true).welcomeGuide.isPresented)
     }
 
-    func testTheGuideSetsUpTheMenuThenRunsItThenShowsBothKindsOfPlugin() throws {
+    func testTheGuideSetsUpTheMenuThenRunsItThenShowsMoreActions() throws {
         let guide = try launch().welcomeGuide
         XCTAssertFalse(guide.canGoBack)
 
@@ -63,10 +63,10 @@ final class WelcomeGuideTests: XCTestCase {
             guide.next()
             visited.append(guide.step)
         }
-        XCTAssertEqual(visited, [.welcome, .systemPermissions, .menuTrigger, .officialPlugins, .addPlugin, .tryIt, .everyApp, .oneApp])
+        XCTAssertEqual(visited, [.welcome, .systemPermissions, .menuTrigger, .officialPlugins, .addPlugin, .tryIt, .moreActions])
 
         guide.back()
-        XCTAssertEqual(guide.step, .everyApp)
+        XCTAssertEqual(guide.step, .tryIt)
         XCTAssertTrue(guide.isPresented)
     }
 

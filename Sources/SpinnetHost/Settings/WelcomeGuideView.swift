@@ -10,8 +10,7 @@ extension WelcomeGuideStep {
         case .officialPlugins: return localized("Install Plugins")
         case .addPlugin: return localized("Add a Plugin")
         case .tryIt: return localized("Try It")
-        case .everyApp: return localized("For Every App")
-        case .oneApp: return localized("For One App")
+        case .moreActions: return localized("More Actions")
         }
     }
 
@@ -50,14 +49,18 @@ extension MenuTriggerModel {
 }
 
 extension WelcomeGuidePracticeModel.Part {
-    var title: String {
+    func title(isFirst: Bool) -> String {
+        let plugin: PluginID
         switch self {
-        case .openMenu: localized("Open the Menu")
-        case .copy: localized("Choose \(OfficialPlugin.title(of: OfficialPlugin.copySelectedText))")
-        case .paste: localized("Open the Menu again and choose \(OfficialPlugin.title(of: OfficialPlugin.paste))")
-        case .openLink: localized("Open the Menu again and choose \(OfficialPlugin.title(of: OfficialPlugin.smartJump))")
-        case .runAnything: localized("Choose any Menu Item")
+        case .selectText: return localized("Select the text on the left")
+        case .openMenu: return localized("Open the Menu")
+        case .runAnything: return localized("Choose any Menu Item")
+        case .copy: plugin = OfficialPlugin.copySelectedText
+        case .paste: plugin = OfficialPlugin.paste
+        case .openLink: plugin = OfficialPlugin.smartJump
         }
+        let name = OfficialPlugin.title(of: plugin)
+        return isFirst ? localized("Choose \(name)") : localized("Open the Menu again and choose \(name)")
     }
 }
 

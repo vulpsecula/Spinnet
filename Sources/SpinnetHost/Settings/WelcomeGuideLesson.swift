@@ -1,10 +1,7 @@
 import AppKit
 import SpinnetCore
 
-enum WelcomeGuideLesson: Equatable {
-    case everyApp
-    case oneApp
-
+enum WelcomeGuideLesson {
     struct Act: Equatable {
         let title: String
         let detail: String
@@ -16,33 +13,25 @@ enum WelcomeGuideLesson: Equatable {
 
     enum FrontApp: Equatable { case any, finder, codeEditor }
 
-    var acts: [Act] {
-        switch self {
-        case .everyApp:
-            [
-                Act(title: localized("Centre Window"), detail: localized("Moves the window in front to the middle of the screen."),
-                    front: .any, slot: 0, before: .document(.aside), after: [.document(.centred)]),
-                Act(title: localized("Maximise Window"), detail: localized("Lets it fill the screen."),
-                    front: .any, slot: 1, before: .document(.centred), after: [.document(.maximised)]),
-                Act(title: localized("Restore Window"), detail: localized("Puts it back where it was."),
-                    front: .any, slot: 2, before: .document(.maximised), after: [.document(.centred)]),
-                Act(title: localized("Clipboard History"),
-                    detail: localized("Pastes something you copied earlier. It asks you before it keeps any copies."),
-                    front: .any, slot: 3, before: .document(.centred),
-                    after: [.document(.centred, history: true), .document(.centred, pasted: true)])
-            ]
-        case .oneApp:
-            [
-                Act(title: localized("Go Up One Folder"), detail: localized("In Finder, opens the folder that holds this one."),
-                    front: .finder, slot: 0, before: .finder(.invoices), after: [.finder(.documents)]),
-                Act(title: localized("Show / Hide Hidden Files"),
-                    detail: localized("In Finder, shows the files whose names start with a dot."),
-                    front: .finder, slot: 2, before: .finder(.documents), after: [.finder(.documents, showsHidden: true)]),
-                Act(title: localized("Go to Directory"),
-                    detail: localized("In an Open or Save panel, such as a code editor’s, jumps to the folder you chose."),
-                    front: .codeEditor, slot: 0, before: .openPanel(.documents), after: [.openPanel(.website)])
-            ]
-        }
+    static var acts: [Act] {
+        [
+            Act(title: localized("Centre Window"), detail: localized("Moves the window in front to the middle of the screen."),
+                front: .any, slot: 0, before: .document(.aside), after: [.document(.centred)]),
+            Act(title: localized("Maximise Window"), detail: localized("Lets it fill the screen."),
+                front: .any, slot: 1, before: .document(.centred), after: [.document(.maximised)]),
+            Act(title: localized("Clipboard History"),
+                detail: localized("Pastes something you copied earlier. It asks you before it keeps any copies."),
+                front: .any, slot: 2, before: .document(.maximised),
+                after: [.document(.maximised, history: true), .document(.maximised, pasted: true)]),
+            Act(title: localized("Go Up One Folder"), detail: localized("In Finder, opens the folder that holds this one."),
+                front: .finder, slot: 0, before: .finder(.invoices), after: [.finder(.documents)]),
+            Act(title: localized("Show / Hide Hidden Files"),
+                detail: localized("In Finder, shows the files whose names start with a dot."),
+                front: .finder, slot: 2, before: .finder(.documents), after: [.finder(.documents, showsHidden: true)]),
+            Act(title: localized("Go to Directory"),
+                detail: localized("In an Open or Save panel, jumps to the folder you chose."),
+                front: .codeEditor, slot: 0, before: .openPanel(.documents), after: [.openPanel(.website)])
+        ]
     }
 }
 
@@ -61,12 +50,12 @@ extension WelcomeGuideLesson.FrontApp {
         let everywhere: [(String, String)] = [
             (localized("Centre Window"), "rectangle.center.inset.filled"),
             (localized("Maximise Window"), "rectangle.inset.filled"),
-            (localized("Restore Window"), "arrow.uturn.backward"),
             (localized("Clipboard History"), "list.clipboard"),
             (localized("Smart Jump"), "arrow.up.forward.app"),
             (localized("Screenshot"), "camera.viewfinder"),
             (localized("Copy Selected Text"), "doc.on.doc"),
-            (localized("Paste"), "doc.on.clipboard")
+            (localized("Paste"), "doc.on.clipboard"),
+            (localized("Open URL"), "link")
         ]
         return everywhere.indices.map { index in
             let (title, symbol) = index < own.count ? own[index] : everywhere[index]
@@ -107,32 +96,19 @@ extension WelcomeGuideLesson.FrontApp {
 
 final class WelcomeGuideLessonView: WelcomeGuideColumnView {
     private let rows: [WelcomeGuideRowView]
-    private let acts: [WelcomeGuideLesson.Act]
+    private let acts = WelcomeGuideLesson.acts
 
-    init(_ lesson: WelcomeGuideLesson, onPlay: @escaping (Int) -> Void) {
-        let acts = lesson.acts
-        self.acts = acts
+    init(onPlay: @escaping (Int) -> Void) {
         rows = acts.enumerated().map { index, act in
             let row = WelcomeGuideRowView(.number(index + 1), title: act.title, detail: act.detail, isCurrent: false)
             row.onPress = { onPlay(index) }
             return row
         }
         super.init()
-        switch lesson {
-        case .everyApp:
-            appendText(localized("Some Plugins work in every App. On the default Menu, they are there wherever you open it. Click a line to play it again."))
-        case .oneApp:
-            appendText(localized("Others belong to one App. An App Override puts them on the Menu only while that App is in front. Click a line to play it again."))
-        }
+        appendText(localized("Some work in every App, others only in one. Click a line to play it again."))
         appendCard(rows, bottom: HostStyle.Settings.Space.s4)
-        switch lesson {
-        case .everyApp:
-            appendText(localized("The first three are Actions of one Plugin, Window Position. Find it and Clipboard History in the Marketplace."),
-                       color: HostStyle.Chrome.secondary)
-        case .oneApp:
-            appendText(localized("To set one up, choose the App above the Menu in the Menu Editor, then drag its Plugins in."),
-                       color: HostStyle.Chrome.secondary)
-        }
+        appendText(localized("To add an App’s own Actions, choose the App above the Menu in the Menu Editor."),
+                   color: HostStyle.Chrome.secondary)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

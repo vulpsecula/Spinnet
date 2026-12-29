@@ -25,7 +25,7 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
         permissionContent.append(permission)
         permissionCard = PrivacyCardLayout(content: permissionContent)
         super.init()
-        appendText(localized("Now run Spinnet for real. Everything you do on the left works the same way in any App."))
+        appendText(localized("Run it once for real. It works the same in any App."))
         append(PrivacyCardLayout(content: content), bottom: HostStyle.Settings.Space.s3)
         append(permissionCard, bottom: HostStyle.Settings.Space.s3)
         updatePractice()
@@ -39,7 +39,7 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
             shownParts = practice.parts
             shownMenu = menu
             partRows = shownParts.enumerated().map { index, part in
-                let row = WelcomeGuideRowView(.number(index + 1), title: part.title)
+                let row = WelcomeGuideRowView(.number(index + 1), title: title(part))
                 if let slot = menu.slot(for: part) { row.setTrailing(PluginSlotLocatorView(slotCount: menu.slotCount, litSlots: [slot + 1], side: 20)) }
                 return row
             }
@@ -48,7 +48,7 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
         let granted = privacy.accessibilityPermissionGranted
         for (index, part) in shownParts.enumerated() {
             let done = practice.done.contains(part)
-            partRows[index].update(done ? .done : .number(index + 1), title: part.title, detail: detail(part, granted: granted),
+            partRows[index].update(done ? .done : .number(index + 1), title: title(part), detail: detail(part, granted: granted),
                                    isCurrent: practice.current == part)
         }
         WelcomeGuidePermissionsView.update(permission, for: .accessibility, privacy: privacy)
@@ -58,17 +58,21 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
         }
     }
 
+    private func title(_ part: WelcomeGuidePracticeModel.Part) -> String { part.title(isFirst: part == practice.firstAction) }
+
     private func detail(_ part: WelcomeGuidePracticeModel.Part, granted: Bool) -> String {
-        let release = trigger.runsOnRelease(accessibilityGranted: granted)
+        let choose = trigger.runsOnRelease(accessibilityGranted: granted)
+            ? localized("Click it, or hold, move to it and let go.") : localized("Click it.")
         switch part {
+        case .selectText:
+            return practice.firstAction == .openLink ? localized("Drag across all of it, link included.") : localized("Drag across all of it.")
         case .openMenu: return trigger.openingInstruction(accessibilityGranted: granted)
-        case .copy:
-            return release ? localized("Click it, or keep holding, move to it and let go. The highlighted text is copied.")
-                : localized("Click it. The highlighted text is copied.")
         case .paste: return localized("The text lands in the empty box.")
-        case .openLink: return localized("The highlighted text has a link in it. Spinnet finds it and opens it in your browser.")
-        case .runAnything:
-            return release ? localized("Click it, or keep holding, move to it and let go.") : localized("Click it.")
+        case .openLink:
+            let result = localized("It opens the link in the text you selected.")
+            return part == practice.firstAction ? HostLocalization.joiningSentences([choose, result])
+                : HostLocalization.joiningSentences([localized("Select the text first."), result])
+        case .copy, .runAnything: return choose
         }
     }
 }
@@ -93,7 +97,7 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
         self.privacy = privacy
         super.init()
         setAccessibilityElement(false)
-        box.textView.delegate = self
+        for card in [source, box, link] { card.textView.delegate = self }
         for view in [glass, source, box, link, hint] { addSubview(view) }
         updatePractice()
     }
@@ -112,8 +116,8 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
         case .openMenu?:
             trigger.openingInstructions(accessibilityGranted: privacy.accessibilityPermissionGranted).first
                 ?? trigger.openingInstruction(accessibilityGranted: privacy.accessibilityPermissionGranted)
-        case let part?: part.title
-        case nil: practice.ranAction ? localized("That’s it. The same works in every App.") : localized("The Menu opened")
+        case let part?: part.title(isFirst: part == practice.firstAction)
+        case nil: practice.ranAction ? localized("That’s it.") : localized("The Menu opened")
         }
         if hint.text != text {
             hint.text = text
@@ -134,10 +138,8 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
         guard let window, focused != .some(practice.current) else { return }
         focused = .some(practice.current)
         switch practice.current {
-        case .openMenu?, .copy?, .runAnything?, .openLink?:
-            let text = shownCards.first?.textView ?? source.textView
-            window.makeFirstResponder(text)
-            text.selectAll(nil)
+        case .selectText?, .openMenu?, .copy?, .runAnything?, .openLink?:
+            window.makeFirstResponder(shownCards.first?.textView ?? source.textView)
         case .paste?:
             window.makeFirstResponder(box.textView)
         case nil: break
@@ -148,6 +150,12 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
         super.viewDidMoveToWindow()
         focused = nil
         DispatchQueue.main.async { [weak self] in self?.focusForPractice() }
+    }
+
+    func textViewDidChangeSelection(_ notification: Notification) {
+        guard let text = notification.object as? NSTextView, text !== box.textView, text === shownCards.first?.textView else { return }
+        let selected = (text.string as NSString).substring(with: text.selectedRange())
+        practice.selectionDidChange(hasText: text === link.textView ? selected.contains(Self.website) : !selected.isEmpty)
     }
 
     func textDidChange(_ notification: Notification) {
@@ -182,7 +190,7 @@ private final class WelcomeGuidePracticeTextCard: HostView {
 
     init(title: String, text: String?) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.bodySmMedium, color: HostStyle.Chrome.secondary)
-        textView = text == nil ? NSTextView() : WelcomeGuidePracticeSourceView()
+        textView = NSTextView()
         super.init()
         setAccessibilityElement(false)
         self.title.accessibilityKind = .hidden
@@ -235,12 +243,5 @@ private final class WelcomeGuidePracticeTextCard: HostView {
         title.frame = NSRect(x: inset, y: HostStyle.Settings.Space.s3, width: bounds.width - 2 * inset, height: titleHeight)
         textView.frame = NSRect(x: inset, y: title.frame.maxY + HostStyle.Settings.Space.s2, width: bounds.width - 2 * inset,
                                 height: textHeight(forWidth: bounds.width))
-    }
-}
-
-private final class WelcomeGuidePracticeSourceView: NSTextView {
-    override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
-        selectAll(nil)
     }
 }

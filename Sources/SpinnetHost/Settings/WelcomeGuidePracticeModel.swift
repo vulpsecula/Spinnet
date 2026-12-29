@@ -4,6 +4,7 @@ import SpinnetCore
 
 final class WelcomeGuidePracticeModel: ObservableObject {
     enum Part: Equatable {
+        case selectText
         case openMenu
         case copy
         case paste
@@ -23,6 +24,7 @@ final class WelcomeGuidePracticeModel: ObservableObject {
     }
 
     var current: Part? { parts.first { !done.contains($0) } }
+    var firstAction: Part? { parts.first { $0 != .selectText && $0 != .openMenu } }
     var ranAction: Bool { done.contains { [.paste, .openLink, .runAnything].contains($0) } }
     var awaitsCopy: Bool { clipboardBeforeCopy != nil && !done.contains(.copy) }
 
@@ -34,6 +36,13 @@ final class WelcomeGuidePracticeModel: ObservableObject {
 
     func setParts(_ parts: [Part]) {
         if self.parts != parts { self.parts = parts }
+    }
+
+    /// Clearing the selection before the first Action leaves it nothing to
+    /// work on, so the part opens again.
+    func selectionDidChange(hasText: Bool) {
+        if hasText { finish(.selectText) }
+        else if let firstAction, !done.contains(firstAction) { done.removeAll { $0 == .selectText } }
     }
 
     func menuDidOpen() { finish(.openMenu) }
@@ -77,7 +86,7 @@ struct WelcomeGuideMenu: Equatable {
         var parts: [WelcomeGuidePracticeModel.Part] = []
         if copySlot != nil, pasteSlot != nil { parts += [.copy, .paste] }
         if openLinkSlot != nil { parts.append(.openLink) }
-        if !parts.isEmpty { return accessibilityGranted ? [.openMenu] + parts : [.openMenu] }
+        if !parts.isEmpty { return accessibilityGranted ? [.selectText, .openMenu] + parts : [.openMenu] }
         return isEmpty ? [.openMenu] : [.openMenu, .runAnything]
     }
 
@@ -86,7 +95,7 @@ struct WelcomeGuideMenu: Equatable {
         case .copy: copySlot
         case .paste: pasteSlot
         case .openLink: openLinkSlot
-        case .openMenu, .runAnything: nil
+        case .selectText, .openMenu, .runAnything: nil
         }
     }
 }
