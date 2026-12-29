@@ -145,11 +145,31 @@ public struct ClipboardHistorySnapshot: Codable, Equatable {
     }
 }
 
-public struct ClipboardHistorySettings {
+public struct ClipboardHistorySettings: Codable, Equatable {
     public let enabled: Bool
     public let paused: Bool
     public let retentionDays: Int
     public let excludedApplications: [String]
+
+    public init(enabled: Bool, paused: Bool, retentionDays: Int, excludedApplications: [String]) {
+        self.enabled = enabled
+        self.paused = paused
+        self.retentionDays = retentionDays
+        self.excludedApplications = excludedApplications
+    }
+
+    public static let initial = ClipboardHistorySettings(
+        enabled: false, paused: false, retentionDays: ClipboardHistoryBudgets.defaultRetentionDays,
+        excludedApplications: ClipboardHistoryStore.defaultExcludedApplications)
+
+    public func validate() throws {
+        guard ClipboardHistoryBudgets.retentionDayOptions.contains(retentionDays) else {
+            throw PluginHostServiceError.invalidInput("Retention must be 1, 7, or 30 days")
+        }
+        guard excludedApplications.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 256 && !$0.contains(where: \.isWhitespace) }) else {
+            throw PluginHostServiceError.invalidInput("Enter an application bundle identifier")
+        }
+    }
 }
 
 public enum ClipboardHistoryControl {
@@ -181,8 +201,7 @@ public final class ClipboardHistoryStore {
                 : "Clipboard History is preparing retained entries. Try again shortly.")
         }
     }
-    private var committedSettings = ClipboardHistorySettings(enabled: false, paused: false, retentionDays: ClipboardHistoryBudgets.defaultRetentionDays,
-                                                             excludedApplications: defaultExcludedApplications)
+    private var committedSettings = ClipboardHistorySettings.initial
 
     public var observationSession: ObservationSession {
         lifecycleLock.lock(); defer { lifecycleLock.unlock() }
@@ -310,6 +329,8 @@ public final class ClipboardHistoryStore {
         var plainPreviewVersion: Int? = nil
         var lastImageNumber: Int? = nil
         var imageNumberingVersion: Int? = nil
+
+        static let empty = Archive(markdownClassificationVersion: 1, plainPreviewVersion: 1, imageNumberingVersion: 1)
     }
     public static let defaultExcludedApplications = ["com.apple.Passwords", "com.apple.keychainaccess"]
 
@@ -318,13 +339,44 @@ public final class ClipboardHistoryStore {
         return committedSettings.excludedApplications
     }
 
+    private static func addedExclusions(_ bundleIDs: [String]) -> [String] {
+        Array(Set(bundleIDs.filter { id in !defaultExcludedApplications.contains { $0.caseInsensitiveCompare(id) == .orderedSame } })).sorted()
+    }
+
+    /// The settings saved at `fileURL`, without opening a store, which would
+    /// expire entries. Nil when nothing is saved there.
+    public static func savedSettings(at fileURL: URL) throws -> ClipboardHistorySettings? {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
+        return settingsSnapshot(try JSONDecoder().decode(Archive.self, from: Data(contentsOf: fileURL)))
+    }
+
+    /// Replaces the settings saved at `fileURL` and keeps the entries. Only
+    /// while no store is open: an open one would write its own back.
+    public static func saveSettings(_ settings: ClipboardHistorySettings, at fileURL: URL) throws {
+        try settings.validate()
+        var archive = FileManager.default.fileExists(atPath: fileURL.path)
+            ? try JSONDecoder().decode(Archive.self, from: Data(contentsOf: fileURL)) : .empty
+        archive.enabled = settings.enabled
+        archive.paused = settings.paused
+        archive.retentionDays = settings.retentionDays
+        archive.excludedApplications = addedExclusions(settings.excludedApplications)
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+        let staged = fileURL.appendingPathExtension("pending-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: staged) }
+        guard FileManager.default.createFile(atPath: staged.path, contents: try JSONEncoder().encode(archive),
+                                             attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+        guard rename(staged.path, fileURL.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+
     private func performExclusions(_ bundleIDs: [String]) throws {
         lock.lock(); defer { lock.unlock() }
         guard bundleIDs.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 256 && !$0.contains(where: \.isWhitespace) }) else {
             throw PluginHostServiceError.invalidInput("Enter an application bundle identifier")
         }
         var next = archive
-        next.excludedApplications = Array(Set(bundleIDs.filter { id in !Self.defaultExcludedApplications.contains { $0.caseInsensitiveCompare(id) == .orderedSame } })).sorted()
+        next.excludedApplications = Self.addedExclusions(bundleIDs)
         try persist(next)
     }
 
@@ -353,8 +405,8 @@ public final class ClipboardHistoryStore {
         self.writeFile = writeFile
         archive = FileManager.default.fileExists(atPath: fileURL.path)
             ? try JSONDecoder().decode(Archive.self, from: Data(contentsOf: fileURL))
-            : Archive(markdownClassificationVersion: 1, plainPreviewVersion: 1, imageNumberingVersion: 1)
-        committedSettings = settingsSnapshot(archive)
+            : .empty
+        committedSettings = Self.settingsSnapshot(archive)
         try performDiscardCleared()
         try expire()
         try removeUnreferencedPayloads()
@@ -474,9 +526,9 @@ public final class ClipboardHistoryStore {
         return Set(archive.entries.map { $0.copyID ?? $0.id }).count
     }
 
-    private func settingsSnapshot(_ archive: Archive) -> ClipboardHistorySettings {
+    private static func settingsSnapshot(_ archive: Archive) -> ClipboardHistorySettings {
         ClipboardHistorySettings(enabled: archive.enabled, paused: archive.paused, retentionDays: archive.retentionDays,
-            excludedApplications: Self.defaultExcludedApplications + (archive.excludedApplications ?? []))
+            excludedApplications: defaultExcludedApplications + (archive.excludedApplications ?? []))
     }
 
     private func performConfigure(enabled: Bool, paused: Bool, retentionDays: Int) throws {
@@ -942,7 +994,7 @@ public final class ClipboardHistoryStore {
         }
         archive = next
         if next.entries.isEmpty { historyReady = true; historyPreparationFailed = false }
-        committedSettings = settingsSnapshot(next)
+        committedSettings = Self.settingsSnapshot(next)
         lifecycleLock.unlock()
         try removeUnreferencedPayloads()
         return true

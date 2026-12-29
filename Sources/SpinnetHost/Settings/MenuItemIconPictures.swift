@@ -29,9 +29,14 @@ struct MenuItemIconPictures {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(name)
         try png.write(to: url, options: .atomic)
+        setTitle(title, of: name)
+        return name
+    }
+
+    func setTitle(_ title: String, of name: String) {
+        guard let url = url(of: name) else { return }
         let title = Data(title.utf8.prefix(256))
         _ = title.withUnsafeBytes { setxattr(url.path, Self.titleAttribute, $0.baseAddress, $0.count, 0, 0) }
-        return name
     }
 
     private static let titleAttribute = "com.spinnet.icon-title"

@@ -261,7 +261,7 @@ public final class PluginStorage {
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]
             )
-            for file in files where Self.isKeyFileName(file.lastPathComponent) {
+            for file in files where Self.isDigest(file.lastPathComponent) {
                 let values = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
                 guard values.isRegularFile == true else { continue }
                 let key = Self.readKey(of: file)
@@ -325,7 +325,7 @@ public final class PluginStorage {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func isKeyFileName(_ name: String) -> Bool {
+    public static func isDigest(_ name: String) -> Bool {
         name.utf8.count == 64 && name.utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
     }
 

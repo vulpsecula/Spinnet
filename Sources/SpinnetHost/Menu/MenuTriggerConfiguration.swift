@@ -317,7 +317,7 @@ struct MenuTriggerConfiguration: Equatable {
         defaults.removeObject(forKey: Keys.legacyOpeningDelay)
     }
 
-    private enum Keys {
+    enum Keys {
         static let mouseButton = "trigger.mouse-button"
         static let mouseClickDragEnabled = "trigger.mouse-click-drag-enabled"
         static let mouseOpeningDelay = "trigger.mouse-opening-delay"

@@ -52,11 +52,11 @@ final class PluginUpdatesModel: ObservableObject {
         }
     }
 
-    private static let historyKey = "plugin-updates.history"
+    static let historyKey = "plugin-updates.history"
     private static let historyLimit = 20
     @Published private(set) var history: [Record]
     static let showsUpdateSummaryKey = "plugin-updates.show-summary"
-    private static let unshownUpdatesKey = "plugin-updates.unshown-summary"
+    static let unshownUpdatesKey = "plugin-updates.unshown-summary"
     @Published var showsUpdateSummary: Bool {
         didSet {
             guard showsUpdateSummary != oldValue else { return }

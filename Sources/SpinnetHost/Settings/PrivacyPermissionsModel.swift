@@ -27,7 +27,7 @@ final class PrivacyPermissionsModel: ObservableObject {
     var persistPluginConsents: ([PluginConsent]) throws -> Void = { _ in }
     var onEndpointConsentSaved: (() -> Void)?
 
-    private enum Keys {
+    enum Keys {
         static let screenRecordingRequested = "privacy.screen-recording-requested"
         static let accessibilityRequested = "privacy.accessibility-requested"
     }

@@ -39,10 +39,15 @@ final class InterfaceLanguageModel: ObservableObject {
     private func save(_ choice: InterfaceLanguage) {
         if choice == .system {
             defaults.removeObject(forKey: Self.choiceKey)
-            defaults.removeObject(forKey: Self.appleLanguagesKey)
         } else {
             defaults.set(choice.rawValue, forKey: Self.choiceKey)
-            defaults.set([choice.rawValue], forKey: Self.appleLanguagesKey)
         }
+        Self.tellMacOS(choice, in: defaults)
+    }
+
+    /// macOS reads it as a process starts, before any of Spinnet's code runs.
+    static func tellMacOS(_ choice: InterfaceLanguage, in defaults: UserDefaults) {
+        if choice == .system { defaults.removeObject(forKey: appleLanguagesKey) }
+        else { defaults.set([choice.rawValue], forKey: appleLanguagesKey) }
     }
 }

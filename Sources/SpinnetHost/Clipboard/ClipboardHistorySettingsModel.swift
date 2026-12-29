@@ -42,7 +42,7 @@ final class ClipboardHistorySettingsModel: ObservableObject {
     var onWillChange: (() throws -> Void)?
     var onChange: (() -> Void)?
 
-    private enum Keys {
+    enum Keys {
         static let collectionEnabled = "privacy.clipboard-collection-enabled"
         static let collectionAsked = "privacy.clipboard-collection-asked"
         static let retention = "privacy.clipboard-retention"

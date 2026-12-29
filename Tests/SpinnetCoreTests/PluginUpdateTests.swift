@@ -730,7 +730,7 @@ enum HandmadeZip {
         var local = Data(), central = Data()
         for entry in entries {
             let name = Data(entry.name.utf8)
-            let crc = PluginPackageArchive.crc32([UInt8](entry.contents))
+            let crc = ZipArchive.crc32([UInt8](entry.contents))
             let size = UInt32(entry.contents.count)
             let offset = UInt32(local.count)
             le32(0x0403_4B50, into: &local)

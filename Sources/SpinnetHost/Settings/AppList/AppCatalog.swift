@@ -38,7 +38,7 @@ struct ListedApp: Hashable, Identifiable {
 final class AppCatalog {
     static let shared = AppCatalog()
 
-    private static let chosenKey = "app-list.chosen-in-finder"
+    static let chosenKey = "app-list.chosen-in-finder"
     private static let chosenLimit = 8
 
     private let defaults: UserDefaults
