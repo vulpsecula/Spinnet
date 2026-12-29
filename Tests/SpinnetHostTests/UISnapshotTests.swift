@@ -84,7 +84,7 @@ final class UISnapshotTests: XCTestCase {
     func testMenuRowsAndAppLists() throws {
         func badge(_ symbol: String) -> MenuItemIcon { MenuItemIcon(symbolName: symbol) }
         let app = { (name: String) in ListedApp(at: URL(fileURLWithPath: "/System/Applications/\(name).app")) }
-        let catalog = AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { ["Calendar", "Mail", "Notes"].map(app) },
+        let catalog = AppCatalog(defaults: TestDefaults.open(), running: { ["Calendar", "Mail", "Notes"].map(app) },
                                  installed: { ["Books", "Calculator", "Dictionary", "Maps", "Music", "Photos", "Reminders"].map(app) },
                                  runInBackground: { $0() }, deliver: { $0() })
         catalog.refresh {}
@@ -218,7 +218,7 @@ final class UISnapshotTests: XCTestCase {
         for id in order { try registry.register(try XCTUnwrap(packages[id])) }
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "UISnapshotTests.board.\(UUID())"))
+        let defaults = TestDefaults.open(TestDefaults.suite("UISnapshotTests.board"))
         let activationStore = RecordedActivationStore()
         let snapshotDate = Date(timeIntervalSince1970: 1_796_000_000)
         activationStore.setTrialStart(snapshotDate.addingTimeInterval(-7 * 86_400))
@@ -591,7 +591,7 @@ final class UISnapshotTests: XCTestCase {
                 removal.keepsData.sendAction(removal.keepsData.action, to: removal.keepsData.target)
                 try writeSheet(removal, "settings-sheet-removal-\(keeps ? "keep" : "delete")-\(appearance)")
             }
-            let defaults = try XCTUnwrap(UserDefaults(suiteName: "UISnapshotTests.sheets"))
+            let defaults = TestDefaults.open(TestDefaults.suite("UISnapshotTests.sheets"))
             defer { defaults.removePersistentDomain(forName: "UISnapshotTests.sheets") }
             let clipboard = ClipboardHistorySettingsModel(store: nil, defaults: defaults)
             try writeSheet(ClipboardCollectionSheetViewController(model: clipboard), "settings-sheet-collection-\(appearance)")
@@ -683,8 +683,8 @@ final class UISnapshotTests: XCTestCase {
         registry.recordRefused(RefusedPlugin(id: legacy.id, installed: InstalledPlugin(legacy), reason: "Unsupported version"))
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
-        let suite = "UISnapshotTests.privacy.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("UISnapshotTests.privacy")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults,
                                         accessibilityPermissionCheck: { true },
@@ -867,8 +867,8 @@ final class UISnapshotTests: XCTestCase {
         try eachAppearance { appearance in
             for chinese in [false, true] {
                 try HostLocalization.withLanguage(chinese ? .simplifiedChinese : .english) {
-                    let suite = "UISnapshotTests.guide.\(UUID())"
-                    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+                    let suite = TestDefaults.suite("UISnapshotTests.guide")
+                    let defaults = TestDefaults.open(suite)
                     defer { defaults.removePersistentDomain(forName: suite) }
                     var granted = false
                     let registry = PluginRegistry()
@@ -1137,8 +1137,8 @@ final class UISnapshotTests: XCTestCase {
     }
 
     func testActivationReminderWindow() throws {
-        let suite = "UISnapshotTests.activation.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("UISnapshotTests.activation")
+        let defaults = TestDefaults.open(suite)
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let activation = ActivationModel(isOfficialBuild: false, store: RecordedActivationStore(), defaults: defaults,
                                          purchaseURL: URL(string: "https://example.com/buy"))

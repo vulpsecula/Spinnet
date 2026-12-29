@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import Foundation
 import SpinnetCore
 import SpinnetReviewedTools
@@ -68,6 +69,19 @@ final class HostIdentityMigrationTests: XCTestCase {
         XCTAssertEqual(try read("configuration.json", in: "Spinnet"), "release edit", "The shared folder is untouched")
     }
 
+    func testATestBuildSharesNothingWithTheOthersAndCopiesNothing() throws {
+        let test = SpinnetBuildIdentity.test
+        for other in [SpinnetBuildIdentity.release, .development] {
+            XCTAssertNotEqual(test.hostBundleIdentifier, other.hostBundleIdentifier)
+            XCTAssertNotEqual(test.identifierPrefix, other.identifierPrefix)
+            XCTAssertNotEqual(test.dataFolderName, other.dataFolderName)
+        }
+        try write("{}", to: "configuration.json", in: "Spinnet")
+        let folder = HostIdentityMigration.prepareDataDirectory(in: support, for: .test)
+        XCTAssertEqual(folder.lastPathComponent, "Spinnet Test")
+        XCTAssertFalse(files.fileExists(atPath: folder.path))
+    }
+
     func testADevelopmentBuildWithNoSharedDataStartsEmpty() {
         let folder = HostIdentityMigration.prepareDataDirectory(in: support, for: .development)
         XCTAssertFalse(files.fileExists(atPath: folder.path))
@@ -81,9 +95,9 @@ final class HostIdentityMigrationTests: XCTestCase {
     }
 
     func testAReleaseAdoptsTheBetaSettingsOnlyWhileItsOwnAreEmpty() throws {
-        let beta = "HostIdentityMigrationTests.beta." + UUID().uuidString
-        let release = "HostIdentityMigrationTests.release." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: release))
+        let beta = TestDefaults.suite("HostIdentityMigrationTests.beta")
+        let release = TestDefaults.suite("HostIdentityMigrationTests.release")
+        let defaults = TestDefaults.open(release)
         defer {
             defaults.removePersistentDomain(forName: beta)
             defaults.removePersistentDomain(forName: release)
@@ -103,9 +117,9 @@ final class HostIdentityMigrationTests: XCTestCase {
     }
 
     func testAReleaseAsksMacOSForItsOwnSystemPermissions() throws {
-        let beta = "HostIdentityMigrationTests.beta." + UUID().uuidString
-        let release = "HostIdentityMigrationTests.release." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: release))
+        let beta = TestDefaults.suite("HostIdentityMigrationTests.beta")
+        let release = TestDefaults.suite("HostIdentityMigrationTests.release")
+        let defaults = TestDefaults.open(release)
         defer {
             defaults.removePersistentDomain(forName: beta)
             defaults.removePersistentDomain(forName: release)

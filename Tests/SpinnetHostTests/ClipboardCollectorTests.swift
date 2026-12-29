@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Combine
 import XCTest
@@ -66,8 +67,8 @@ final class ClipboardCollectorTests: XCTestCase {
         try collector.start()
         XCTAssertEqual(collector.interval, ClipboardHistoryBudgets.expiryInterval)
 
-        let suite = "ClipboardCollectorTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardCollectorTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(true, forKey: "privacy.clipboard-collection-asked")
         let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)

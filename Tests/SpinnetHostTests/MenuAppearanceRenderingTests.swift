@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -67,8 +68,8 @@ final class MenuAppearanceRenderingTests: XCTestCase {
     }
 
     func testMenuThemeDoesNotOverrideSettingsWindowAppearance() throws {
-        let suiteName = "SpinnetHostTests.MenuThemeIsolation.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MenuThemeIsolation")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         defaults.set("Dark", forKey: MenuAppearanceConfiguration.themeDefaultsKey)
 
@@ -228,16 +229,16 @@ final class MenuAppearanceRenderingTests: XCTestCase {
     }
 
     func testSavedMenuSizesMigrateOnceToTheNewScale() throws {
-        let suite = "spinnet.menu-size-migration.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("spinnet.menu-size-migration")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
         defaults.set("180", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
         XCTAssertEqual(MenuAppearanceConfiguration(defaults: defaults).menuSize, "120")
         XCTAssertEqual(MenuAppearanceConfiguration(defaults: defaults).menuSize, "120", "Migration runs once")
 
-        let named = "spinnet.menu-size-migration.\(UUID().uuidString)"
-        let namedDefaults = try XCTUnwrap(UserDefaults(suiteName: named))
+        let named = TestDefaults.suite("spinnet.menu-size-migration")
+        let namedDefaults = TestDefaults.open(named)
         defer { namedDefaults.removePersistentDomain(forName: named) }
         namedDefaults.set("Large", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
         XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "125")
@@ -245,8 +246,8 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "Large",
                        "A Large chosen after the move is the new Large")
 
-        let small = "spinnet.menu-size-migration.\(UUID().uuidString)"
-        let smallDefaults = try XCTUnwrap(UserDefaults(suiteName: small))
+        let small = TestDefaults.suite("spinnet.menu-size-migration")
+        let smallDefaults = TestDefaults.open(small)
         defer { smallDefaults.removePersistentDomain(forName: small) }
         smallDefaults.set("60", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
         XCTAssertEqual(MenuAppearanceConfiguration(defaults: smallDefaults).menuSize, "50",
@@ -330,8 +331,8 @@ final class MenuAppearanceRenderingTests: XCTestCase {
     }
 
     func testMenuSizeSliderAdjustmentCreatesOneUndoEntry() throws {
-        let suiteName = "SpinnetHostTests.MenuSizeUndo.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MenuSizeUndo")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),

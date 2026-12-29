@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -39,8 +40,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
             }
             try data.write(to: url, options: .atomic)
         })
-        let suite = "ClipboardIndexRace." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardIndexRace")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults,
             clipboardHistoryStore: h.store, accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
@@ -88,8 +89,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
             }
             try data.write(to: url, options: .atomic)
         })
-        let suite = "ClipboardSlowDisk." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardSlowDisk")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults,
             clipboardHistoryStore: h.store, accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
@@ -113,8 +114,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
 
     func testSettingsClearInvalidatesAnInFlightScheduledCopy() throws {
         let h = try RichClipboardHistoryTests.Harness()
-        let suite = "ClipboardLifecycle." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardLifecycle")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults,
             clipboardHistoryStore: h.store, accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
@@ -151,8 +152,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
 
     func testSettingsHistoryUpgradeRevocationReauthorizationAndRestartUsePersistedScope() throws {
         let h = try RichClipboardHistoryTests.Harness()
-        let suite = "HistoryUpgrade." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("HistoryUpgrade")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let grantsURL = h.directory.appendingPathComponent("grants.json")
         let installedURL = h.directory.appendingPathComponent("Plugins")
@@ -223,8 +224,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
 
     func testExcludedApplicationsSettingsPersistAndControlTheCollectorWithoutReplayingCopies() throws {
         let h = try RichClipboardHistoryTests.Harness()
-        let suite = "ClipboardExclusions." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardExclusions")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults,
             clipboardHistoryStore: h.store, accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
@@ -252,8 +253,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         let h = try RichClipboardHistoryTests.Harness()
         h.board.clearContents(); h.board.setString("to clear", forType: .string); try h.collector.poll()
         let package = try h.package(types: ["text"]); h.grant(package)
-        let suite = "SpinnetHostTests.HistoryManagement.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("SpinnetHostTests.HistoryManagement")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let controller = SettingsWindowController(editor: try makeEditor(), capabilityGrantStore: h.grants,
             defaults: defaults, clipboardHistoryStore: h.store)
@@ -303,8 +304,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         wait(for: [writing], timeout: 2)
         XCTAssertThrowsError(try h.store.query(dataTypes: ["text"]))
         XCTAssertThrowsError(try h.store.readContent(entryID: id, dataTypes: ["text"], offset: 0, length: 100))
-        let suite = "ClipboardMigration." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardMigration")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, capabilityGrantStore: h.grants,
             defaults: defaults, clipboardHistoryStore: h.store, accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
@@ -327,8 +328,8 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
-        let suite = "ClipboardSettings." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ClipboardSettings")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let grants = PluginCapabilityGrantStore()
         let consent = PluginConsent(pluginID: PluginID("history"), grants: [.init(.readClipboardHistory)])

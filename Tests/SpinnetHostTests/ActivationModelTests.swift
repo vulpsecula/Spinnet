@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import CryptoKit
 import Foundation
 import SpinnetCore
@@ -13,8 +14,8 @@ final class ActivationModelTests: XCTestCase {
 
     override func setUpWithError() throws {
         store = RecordedActivationStore()
-        let suite = "ActivationModelTests.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("ActivationModelTests")
+        defaults = TestDefaults.open(suite)
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
     }
 

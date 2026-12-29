@@ -68,7 +68,7 @@ final class TranslatorMigrationsTests: XCTestCase {
         for package in try OfficialPluginFixtures.all() where package.manifest.id != Self.pluginID {
             try registry.register(package)
         }
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "TranslatorMigrationsTests-\(UUID().uuidString)"))
+        let defaults = TestDefaults.open(TestDefaults.suite("TranslatorMigrationsTests"))
 
         XCTAssertEqual(try StoredDataMigration.migrate(configuration, registry: registry, pluginSettings: nil), configuration,
                        "A removed Translator leaves its Menu Items unavailable, as any removed Plugin does")

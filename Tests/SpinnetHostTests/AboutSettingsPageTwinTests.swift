@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import CryptoKit
 import SpinnetCore
@@ -76,7 +77,7 @@ final class AboutSettingsPageTwinTests: XCTestCase {
 
 @MainActor
 final class AboutPageFixture {
-    private let suite = "AboutPageTests.\(UUID().uuidString)"
+    private let suite = TestDefaults.suite("AboutPageTests")
     private let defaults: UserDefaults
     private let key = Curve25519.Signing.PrivateKey()
     let store = RecordedActivationStore()
@@ -87,7 +88,7 @@ final class AboutPageFixture {
     let updates: SpinnetUpdatesModel
 
     init() throws {
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults = TestDefaults.open(suite)
         updates = SpinnetUpdatesModel(defaults: defaults)
         updates.runningVersion = "0.1"
     }

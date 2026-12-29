@@ -30,8 +30,8 @@ final class PluginUpgradeAccessTests: XCTestCase {
 
     func testSameAccessUpdatesImmediatelyAndNewAccessWaitsForConfirmation() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let suite = "PluginUpgradeAccess." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("PluginUpgradeAccess")
+        let defaults = TestDefaults.open(suite)
         defer {
             try? FileManager.default.removeItem(at: directory)
             defaults.removePersistentDomain(forName: suite)
@@ -89,7 +89,7 @@ final class PluginUpgradeAccessTests: XCTestCase {
             capabilities: ["contact_https"], hosts: ["api.example.com"]))
         let configuration = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
         let settings = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
-            metadata: .current, capabilityGrantStore: grants, defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)),
+            metadata: .current, capabilityGrantStore: grants, defaults: TestDefaults.open(),
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
         settings.pluginInstaller.store = InstalledPluginFiles(installer, registry: registry)
 

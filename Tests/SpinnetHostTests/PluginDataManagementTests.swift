@@ -105,8 +105,8 @@ final class PluginDataManagementTests: XCTestCase {
     func testPrivacyDoesNotReadEveryPluginsGrantsWhenItIsCreated() throws {
         var reads = 0
         let plugin = try manifest(1)
-        let suite = "PluginDataManagement." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("PluginDataManagement")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(),
                                               manifests: { reads += 1; return [plugin] },

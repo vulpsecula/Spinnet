@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -77,8 +78,8 @@ final class InterfaceLanguageTests: XCTestCase {
     }
 
     private func makeDefaults() throws -> (UserDefaults, String) {
-        let suite = "InterfaceLanguageTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("InterfaceLanguageTests")
+        let defaults = TestDefaults.open(suite)
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         return (defaults, suite)
     }

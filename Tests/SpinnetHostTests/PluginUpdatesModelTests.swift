@@ -17,8 +17,8 @@ final class PluginUpdatesModelTests: XCTestCase {
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        suite = "PluginUpdatesModel." + UUID().uuidString
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        suite = TestDefaults.suite("PluginUpdatesModel")
+        defaults = TestDefaults.open(suite)
         grants = PluginCapabilityGrantStore()
         registry = PluginRegistry(grantStore: grants)
         store = PluginInstallationStore(directory: directory.appendingPathComponent("Installed"),

@@ -316,6 +316,25 @@ running app path and Plugin versions when reporting packaged-app acceptance.
 Launch can write what the user agreed to for each Plugin and migrate existing
 settings, even before the user edits a Menu.
 
+### Spinnet Test
+
+To try Spinnet or a Plugin without touching the saved data you use, run a test
+build:
+
+```sh
+./script/build_and_run.sh --test --install-plugins ../SpinnetPlugins --verify
+./script/build_and_run.sh --test --erase
+```
+
+It is a separate app, Spinnet Test (`com.vulpsecula.SpinnetHost.test`), in
+`dist/test`, with its own data folder, settings, caches and Keychain items. It
+starts empty at every launcher run, copies nothing from another Spinnet, and
+`--erase` quits it and erases what it saved; a crash leaves only its own data.
+Reopening Spinnet from inside the app keeps the data, as a relaunch should.
+System Permissions are granted to it once. The clipboard and other Apps are
+still shared. Quit the Spinnet in use first: both would answer the same trigger,
+and the launcher stops rather than quit it for you.
+
 ### Plugins for development
 
 The packaged app contains no Plugins. Official packages live in the
@@ -330,7 +349,7 @@ install them through the path a user takes:
 
 `--install-plugins DIR` installs or updates every `.spinnetplugin` package in
 `DIR`, or in `DIR/Plugins` for a SpinnetPlugins checkout, into the user's saved
-data before the app opens. Naming the folder agrees to everything its Plugins
+data before the app opens; after `--test` they go into Spinnet Test instead. Naming the folder agrees to everything its Plugins
 ask for. An update keeps Plugin Storage. `--verify` reports the installed Plugin versions, as saved on disk,
 once the app has stayed up. Both modes write or read your real saved data.
 A leading `--official` builds an [Official Build](#source-and-binaries) instead
@@ -359,6 +378,8 @@ through `SpinnetTestSupport`. Host windows also report the pointer as away from
 them, so where the user's pointer is cannot change a result. To watch a run's
 windows, set `SPINNET_TEST_WINDOWS_ON_SCREEN=1`; the keyboard still stays with
 the user.
+Tests open their settings with `TestDefaults` from `Tests/Support`, which keeps
+them in a temporary folder; `TestDefaultsGuardTests` fails on any other suite.
 Passing package tests does not establish native permissions or actual App
 behaviour. Report native acceptance with the change being verified.
 

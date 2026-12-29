@@ -565,8 +565,8 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     }
 
     private func makeSettingsWindowModel() throws -> SettingsWindowModel {
-        let suiteName = "WelcomeGuideBehavior.Settings.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("WelcomeGuideBehavior.Settings")
+        let defaults = TestDefaults.open(suiteName)
         addTeardownBlock { defaults.removePersistentDomain(forName: suiteName) }
         return SettingsWindowModel(
             editor: try makeEditor(), metadata: .current, defaults: defaults,
@@ -665,8 +665,8 @@ private final class BehaviorFixture {
         screenRecordingPermissionRequest: @escaping () -> Bool = { false },
         store: PluginInstallerStore? = nil
     ) throws {
-        suiteName = "WelcomeGuideBehavior.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("WelcomeGuideBehavior")
+        defaults = TestDefaults.open(suiteName)
         var changes: () -> Int = { 0 }
         guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { false }, clipboardChangeCount: { changes() })
         officialPlugins = OfficialPluginInstallModel(installer: try .fixture(registry: PluginRegistry(), store: store))

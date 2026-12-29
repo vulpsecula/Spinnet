@@ -10,7 +10,7 @@ final class DevelopmentPluginInstallTests: XCTestCase {
 
     override func setUpWithError() throws {
         dataDirectory = temporary("SpinnetData")
-        defaultsSuite = "DevelopmentPluginInstallTests-\(UUID())"
+        defaultsSuite = TestDefaults.suite("DevelopmentPluginInstallTests")
     }
 
     override func tearDownWithError() throws {
@@ -25,7 +25,7 @@ final class DevelopmentPluginInstallTests: XCTestCase {
 
     private func installer() throws -> DevelopmentPluginInstall {
         DevelopmentPluginInstall(dataDirectory: dataDirectory,
-                                 defaults: try XCTUnwrap(UserDefaults(suiteName: defaultsSuite)))
+                                 defaults: TestDefaults.open(defaultsSuite))
     }
 
     private func packages(_ versions: [String: String], in directory: URL? = nil) throws -> URL {

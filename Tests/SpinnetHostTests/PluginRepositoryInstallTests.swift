@@ -18,8 +18,8 @@ final class PluginRepositoryInstallTests: XCTestCase {
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        suite = "PluginRepositoryInstall." + UUID().uuidString
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        suite = TestDefaults.suite("PluginRepositoryInstall")
+        defaults = TestDefaults.open(suite)
         grants = PluginCapabilityGrantStore()
         registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { [weak self] _ in
             self?.systemPermissionGranted == true

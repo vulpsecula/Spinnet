@@ -1,15 +1,16 @@
+import SpinnetTestSupport
 import Security
 import XCTest
 @testable import SpinnetHost
 
 final class KeychainActivationStoreTests: XCTestCase {
     private var defaults: UserDefaults!
-    private let suite = "KeychainActivationStoreTests"
+    private let suite = TestDefaults.suite("KeychainActivationStoreTests")
     private var items: [String: [String: Any]] = [:]
     private var protectedReads = 0
 
     override func setUp() {
-        defaults = UserDefaults(suiteName: suite)
+        defaults = TestDefaults.open(suite)
         defaults.removePersistentDomain(forName: suite)
     }
 

@@ -92,8 +92,8 @@ final class ScreenshotHostCommandTests: XCTestCase {
     }
 
     func testTheSettingsModelRemembersEachChangeAndReportsIt() throws {
-        let suite = "Spinnet.screenshot-settings.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("Spinnet.screenshot-settings")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = ScreenshotSettingsModel(defaults: defaults)
         var changes = 0
@@ -109,8 +109,8 @@ final class ScreenshotHostCommandTests: XCTestCase {
     }
 
     func testTheSettingsModelWarnsOnlyWhenACaptureThatSavesCannotUseTheFolder() throws {
-        let suite = "Spinnet.screenshot-settings.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("Spinnet.screenshot-settings")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = ScreenshotSettingsModel(defaults: defaults)
         model.saveFolder = "/nonexistent/\(UUID().uuidString)"

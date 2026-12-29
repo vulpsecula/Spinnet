@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetWindowing
 @testable import SpinnetCore
@@ -50,8 +51,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testEditorBridgeSynchronizesTheSettingsModel() throws {
-        let name = "test-library-bridge.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("test-library-bridge")
+        let defaults = TestDefaults.open(name)
         defer { defaults.removePersistentDomain(forName: name) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         defer { controller.close() }
@@ -254,8 +255,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let otherOffer = PluginUpdateOffer(tag: offer.tag, manifest: otherNext,
                                            review: PluginInstallationReview(manifest: otherNext, requestedAccess: []),
                                            packageURL: offer.packageURL)
-        let suite = "test-library-update-all.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("test-library-update-all")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let updates = PluginUpdatesModel(installed: { [installed, other].map(InstalledPlugin.init) }, defaults: defaults)
         updates.runInBackground = { _, work in work() }
@@ -288,8 +289,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     func testWhatWasUpdatedStandsOnTopUntilReadOrDismissed() throws {
         let editor = try makeEditor()
         let manifest = try XCTUnwrap(editor.installedPlugins.manifests.first)
-        let suite = "test-library-summary.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("test-library-summary")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let updates = PluginUpdatesModel(installed: { [InstalledPlugin(manifest)] }, defaults: defaults)
         var opened: [PluginID] = []
@@ -404,7 +405,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let plugins = [PublishedPlugin(id: id, releaseTitle: "Fixture", version: "1.0.0"),
                        PublishedPlugin(id: PluginID("com.example.clock"), releaseTitle: "Clock", version: "1.0.0")]
         let registry = PluginRegistry()
-        let model = PluginRepositoryModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)), installer: try .fixture(registry: registry))
+        let model = PluginRepositoryModel(defaults: TestDefaults.open(), installer: try .fixture(registry: registry))
         model.runListingInBackground = { $0() }
         model.deliver = { $0() }
         model.listReleases = { _, _ in PluginRepositoryListing(plugins: plugins, isTruncated: false) }
@@ -618,8 +619,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testAddRepositoryClosesByButtonEscapeAndAdding() throws {
-        let suite = "AddRepository.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("AddRepository")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         defer { controller.close() }
@@ -742,8 +743,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testUpdateReviewSheetClosesFromEscapeAndTheModel() throws {
-        let name = "test-update-review.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("test-update-review")
+        let defaults = TestDefaults.open(name)
         defer { defaults.removePersistentDomain(forName: name) }
         let (_, installed, offer) = try updateFixture(asksForMore: true)
         let registry = PluginRegistry()
@@ -795,8 +796,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let offer = PluginUpdateOffer(tag: "v2.0.0", manifest: next,
                                      review: PluginInstallationReview(manifest: next, requestedAccess: access),
                                      packageURL: URL(fileURLWithPath: "/tmp/test-update-fixture.spinnetplugin"))
-        let name = "test-library-check-updates.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("test-library-check-updates")
+        let defaults = TestDefaults.open(name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: defaults)
         updates.runInBackground = { _, work in work() }

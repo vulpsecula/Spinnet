@@ -17,8 +17,8 @@ final class PluginViewPinsTests: XCTestCase {
     private var registry: PluginRegistry!
 
     override func setUpWithError() throws {
-        let suite = "PluginViewPinsTests.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("PluginViewPinsTests")
+        defaults = TestDefaults.open(suite)
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Plugins-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }

@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetWindowing
 @testable import SpinnetCore
@@ -56,7 +57,7 @@ final class PluginLibraryTwinTests: XCTestCase {
     func testCardSectionsAndStates() throws {
         let installed = try updateManifest(version: "1.0.0")
         let next = try updateManifest(version: "2.0.0")
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let defaults = TestDefaults.open()
         let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: defaults)
         updates.runInBackground = { _, work in work() }
         updates.deliver = { $0() }
@@ -165,7 +166,7 @@ final class PluginLibraryTwinTests: XCTestCase {
     func testUpdateControlsListAndBanner() throws {
         let installed = try updateManifest(version: "1.0.0")
         let next = try updateManifest(version: "2.0.0")
-        let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: TestDefaults.open())
         updates.runInBackground = { _, work in work() }
         updates.deliver = { $0() }
         let checkDate = Date().addingTimeInterval(-2 * 24 * 60 * 60)
@@ -238,8 +239,8 @@ final class PluginLibraryTwinTests: XCTestCase {
 
     func testWholePanel() throws {
         let editor = try boardEditor()
-        let name = "test-library-twin.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("test-library-twin")
+        let defaults = TestDefaults.open(name)
         defer { defaults.removePersistentDomain(forName: name) }
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults)
         let order = ["com.spinnet.builtin.screenshot", "com.spinnet.clipboard-history", "com.spinnet.window-position",
@@ -350,7 +351,7 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
     configure(installer)
     let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
                                           accessibilityPermissionCheck: { true }, accessibilityPermissionRequest: {},
-                                          defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                                          defaults: TestDefaults.open(),
                                           screenRecordingPermissionCheck: { true }, screenRecordingPermissionRequest: { true })
     return PluginLibraryPanelView.Inputs(menuEditor: menuEditor, installer: installer, privacy: privacy, updates: updates,
                                          repositories: repositories, hasPluginSettings: { $0.hasSettings },
@@ -360,7 +361,7 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
 
 @MainActor
 func fixtureRepositories() throws -> PluginRepositoryModel {
-    let model = PluginRepositoryModel(defaults: UserDefaults(suiteName: UUID().uuidString)!, installer: try .fixture(
+    let model = PluginRepositoryModel(defaults: TestDefaults.open(), installer: try .fixture(
         registry: fixtureRegistry([fixtureManifest("com.spinnet.smart-jump", name: "Smart Jump")])))
     model.runListingInBackground = { $0() }
     model.deliver = { $0() }

@@ -46,8 +46,8 @@ final class HostServicesTests: XCTestCase {
         let configuration = try HostConfiguration(actions: [action], menu: MenuConfiguration(items: [
             MenuItemConfiguration(primaryActionID: action.id)
         ]))
-        let suite = "Spinnet.upgrade.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("Spinnet.upgrade")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
             metadata: .current, capabilityGrantStore: grants, defaults: defaults, accessibilityPermissionCheck: { true })
@@ -152,8 +152,8 @@ final class HostServicesTests: XCTestCase {
             MenuItemConfiguration(primaryActionID: action.id)
         ]))
         let editor = HostConfigurationEditor(registry: restoredRegistry, configuration: configuration)
-        let suite = "Spinnet.permissions.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("Spinnet.permissions")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: editor, metadata: .current, capabilityGrantStore: restoredGrants,
                                         defaults: defaults, accessibilityPermissionCheck: { true })

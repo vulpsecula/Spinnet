@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import SpinnetCore
@@ -258,7 +259,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
 @MainActor
 enum SlotSheetFixtures {
     static func defaults() throws -> UserDefaults {
-        try XCTUnwrap(UserDefaults(suiteName: "SlotSheet-\(UUID())"))
+        TestDefaults.open(TestDefaults.suite("SlotSheet"))
     }
 
     static func privacy(

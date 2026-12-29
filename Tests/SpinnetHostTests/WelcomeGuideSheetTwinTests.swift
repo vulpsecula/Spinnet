@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 import SpinnetWindowing
@@ -150,8 +151,8 @@ private final class WelcomeGuideTwinFixture {
         failedPluginIDs: Set<PluginID> = [],
         offersStarterMenu: Bool = true
     ) throws {
-        suiteName = "WelcomeGuideTwin.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("WelcomeGuideTwin")
+        defaults = TestDefaults.open(suiteName)
         self.offersStarterMenu = offersStarterMenu
 
         guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { !installedPluginIDs.isEmpty })

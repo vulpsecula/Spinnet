@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -11,7 +12,7 @@ final class RecentPluginUpdatesTests: XCTestCase {
     }
 
     private func model(_ records: [PluginUpdatesModel.Record], plugins: [PluginManifest]) throws -> PluginUpdatesModel {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let defaults = TestDefaults.open()
         defaults.set(try JSONEncoder().encode(records), forKey: "plugin-updates.history")
         return PluginUpdatesModel(installed: { plugins.map(InstalledPlugin.init) }, defaults: defaults)
     }

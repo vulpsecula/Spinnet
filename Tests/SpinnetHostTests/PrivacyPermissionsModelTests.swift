@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 import SpinnetCore
 @testable import SpinnetHost
@@ -8,8 +9,8 @@ final class PrivacyPermissionsModelTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        suiteName = "SpinnetHostTests.Privacy.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("SpinnetHostTests.Privacy")
+        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

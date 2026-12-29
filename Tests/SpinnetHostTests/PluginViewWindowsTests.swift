@@ -253,8 +253,8 @@ final class PluginViewWindowsTests: XCTestCase {
     }
 
     func testARestartOpensNoViewAndTheNextOpeningRestoresThePin() throws {
-        let suite = "PluginViewWindowsTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("PluginViewWindowsTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         harness = try PluginViewHarness(pins: PluginViewPins(defaults: defaults))
         try harness.present(PluginViewHarness.form(title: "First"))

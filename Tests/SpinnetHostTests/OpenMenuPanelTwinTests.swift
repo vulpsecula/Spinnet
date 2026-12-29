@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import XCTest
@@ -104,11 +105,11 @@ final class OpenMenuPanelTwinTests: XCTestCase {
 final class OpenMenuFixture {
     let trigger: MenuTriggerModel
     let privacy: PrivacyPermissionsModel
-    private let domain = "SpinnetHostTests.OpenMenu.\(UUID().uuidString)"
+    private let domain = TestDefaults.suite("SpinnetHostTests.OpenMenu")
     private let defaults: UserDefaults
 
     init(granted: Bool = false, boardTriggers: Bool = false, conflicts: Bool = false) {
-        defaults = UserDefaults(suiteName: domain)!
+        defaults = TestDefaults.open(domain)
         trigger = MenuTriggerModel(defaults: defaults, conflictCheck: { button, delay in
             guard conflicts, button == 3, delay > 0 else { return [] }
             let conflict = MouseInputConflictDetector.knownDrivers[0]

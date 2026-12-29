@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetHost
@@ -65,8 +66,8 @@ final class AppearanceSettingsPanelTwinTests: XCTestCase {
 
 @MainActor
 func withAppearanceModels<T>(_ body: (MenuAppearanceModel, MenuTriggerModel) throws -> T) throws -> T {
-    let suite = "SpinnetHostTests.AppearancePanel.\(UUID().uuidString)"
-    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    let suite = TestDefaults.suite("SpinnetHostTests.AppearancePanel")
+    let defaults = TestDefaults.open(suite)
     defer { defaults.removePersistentDomain(forName: suite) }
     return try body(MenuAppearanceModel(defaults: defaults),
                     MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] }, trackpadConflictCheck: { _ in [] }))

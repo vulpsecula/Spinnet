@@ -73,6 +73,8 @@ elif name == "git":
         print(os.environ.get("LAUNCHER_TEST_COMMITS", "1234"))
 elif name == "ditto":
     shutil.copytree(args[0], args[1], dirs_exist_ok=True)
+elif name == "pgrep" and "-x" in args and os.environ.get("LAUNCHER_TEST_RUNNING"):
+    print("4242")
 elif name == "SpinnetHost" and "--report-installed-plugins" in args:
     print("com.example.fixture 1.2.3 Fixture")
 '''
@@ -144,7 +146,9 @@ class LauncherTests(unittest.TestCase):
                  ("--install-plugins", str(self.packages), "--help"),
                  ("--install-plugins", str(self.packages), "--verify", "ignored"),
                  ("--verify", "--install-plugins", str(self.packages)),
-                 ("--background-lifecycle-check",)]
+                 ("--background-lifecycle-check",), ("--erase",), ("--official", "--erase"),
+                 ("--test", "--erase", "ignored"), ("--test", "--test"), ("--test", "--official"),
+                 ("--test", "--install-plugins", str(self.packages), "--erase"), ("--verify", "--test")]
         for args in cases:
             with self.subTest(args=args):
                 result, commands = self.launch(*args, LAUNCHER_TEST_STOP_AT_BUILD="1")
@@ -332,6 +336,58 @@ class LauncherTests(unittest.TestCase):
         result, commands = self.launch("--package", SPINNET_BUILD_CONFIGURATION="fast",
                                        LAUNCHER_TEST_STOP_AT_BUILD="1")
         self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(commands, [])
+
+    def test_a_test_build_is_an_app_of_its_own_beside_the_everyday_one(self):
+        identity = (ROOT / "Sources/SpinnetCore/Configuration/SpinnetBuildIdentity.swift").read_text()
+        test_id = "com.vulpsecula.SpinnetHost.test"
+        self.assertIn(f'hostBundleIdentifier: "{test_id}",\n        identifierPrefix: "{test_id}"', identity)
+        for args, scratch in [(["--test"], ".build/test"), (["--official", "--test"], ".build/official-test")]:
+            with self.subTest(args=args):
+                result, commands = self.launch(*args, "--install-plugins", str(self.packages), "--verify",
+                                               SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                for build in [call["args"] for call in commands if call["tool"] == "swift"]:
+                    self.assertEqual(build[build.index("--scratch-path") + 1], scratch)
+                    self.assertIn("-DSPINNET_TEST_BUILD", build)
+                    self.assertEqual("-DSPINNET_OFFICIAL_BUILD" in build, "--official" in args)
+                info = plistlib.loads((self.root / "dist/test/SpinnetHost.app/Contents/Info.plist").read_bytes())
+                self.assertEqual((info["CFBundleIdentifier"], info["CFBundleName"]), (test_id, "Spinnet Test"))
+                signed = [call["args"] for call in commands if call["tool"] == "codesign" and "--identifier" in call["args"]]
+                self.assertEqual({args[args.index("--identifier") + 1] for args in signed},
+                                 {test_id + "." + suffix for suffix in HELPERS.values() if suffix})
+                self.assertEqual(self.sentinel.read_text(), "existing app")
+                for quit_call in [call["args"] for call in commands if call["tool"] == "pkill"]:
+                    self.assertEqual(quit_call, ["-f", str(self.root / "dist/test/SpinnetHost.app/Contents/MacOS/SpinnetHost")])
+                steps = [call["args"][0] if call["tool"] == "SpinnetHost" else call["tool"] for call in commands
+                         if call["tool"] in ("SpinnetHost", "open") and call["args"][:1] != ["--verify-localizations"]
+                         and call["args"][:1] != ["--verify-homebrew-transport"]]
+                self.assertEqual(steps, ["--erase-test-data", "--install-plugins", "open", "--report-installed-plugins"])
+
+    def test_erasing_a_test_build_only_quits_it_and_runs_its_own_erase(self):
+        result, commands = self.launch("--test", "--erase")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(commands, [])
+        self.launch("--test", "--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+        result, commands = self.launch("--test", "--erase")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call["tool"] for call in commands], ["pkill", "pgrep", "SpinnetHost"])
+        self.assertEqual(commands[-1]["args"], ["--erase-test-data"])
+        self.assertEqual(self.sentinel.read_text(), "existing app")
+
+    def test_a_test_build_does_not_start_beside_another_spinnet_or_quit_it(self):
+        result, commands = self.launch("--test", LAUNCHER_TEST_RUNNING="1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("another Spinnet is running", result.stderr)
+        self.assertNotIn("swift", [call["tool"] for call in commands])
+
+    def test_no_other_build_erases_saved_data(self):
+        for args in [("--verify",), ("--official", "--verify"), ("--test", "--package")]:
+            with self.subTest(args=args):
+                _, commands = self.launch(*args, SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+                self.assertNotIn(["--erase-test-data"], [call["args"] for call in commands])
+        result, commands = self.launch("--test", SPINNET_BUILD_CONFIGURATION="release")
+        self.assertEqual(result.returncode, 2)
         self.assertEqual(commands, [])
 
     def test_release_packaging_rejects_a_label_that_is_not_the_host_version(self):

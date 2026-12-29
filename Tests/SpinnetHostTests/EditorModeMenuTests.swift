@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import SpinnetCore
@@ -951,7 +952,7 @@ final class EditorModeMenuTests: XCTestCase {
                 replacingEmptySlot: true
             ))
         }
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "editor-mode-page-switch"))
+        let defaults = TestDefaults.open(TestDefaults.suite("editor-mode-page-switch"))
         defaults.removePersistentDomain(forName: "editor-mode-page-switch")
         let controller = SettingsWindowController(editor: editor, defaults: defaults)
         controller.showWindow(nil)

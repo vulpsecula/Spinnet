@@ -1087,6 +1087,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
 SymbolGlyphs.drawIfRequested(arguments: CommandLine.arguments)
 
+#if DEBUG
+if let status = TestBuildData.eraseIfRequested(arguments: CommandLine.arguments) { exit(status) }
+#endif
+
 // A release build that replaced a beta keeps the beta's settings, and a
 // development build starts from a copy of the shared saved data. Before
 // anything reads either, the interface language included.

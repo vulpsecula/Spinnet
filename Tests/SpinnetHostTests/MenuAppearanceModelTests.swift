@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Combine
 import XCTest
@@ -9,8 +10,8 @@ final class MenuAppearanceModelTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        suiteName = "SpinnetHostTests.Appearance.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("SpinnetHostTests.Appearance")
+        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

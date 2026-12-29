@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -366,8 +367,8 @@ final class SettingsShellBehaviorTests: XCTestCase {
     private func makeSettingsController(openURL: @escaping (URL) -> Bool = { _ in false },
                                         slotCount: Int = 2) throws -> SettingsWindowController {
         _ = NSApplication.shared
-        let name = "settings-shell.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("settings-shell")
+        let defaults = TestDefaults.open(name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         let editor = try makeEditor()
         for _ in 1..<slotCount { try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count) }

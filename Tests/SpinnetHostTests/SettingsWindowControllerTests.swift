@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import SpinnetCore
@@ -225,8 +226,8 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testAlternateActionsSettingKeepsItsSavedValue() throws {
-        let suiteName = "SpinnetHostTests.AlternateActions.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.AlternateActions")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
         model.trigger.alternateActionMode = .alternateRing
@@ -236,8 +237,8 @@ final class SettingsWindowControllerTests: XCTestCase {
 
     func testSettingsAppearanceUpdatesTheRuntimeMenu() throws {
         let editor = try makeEditor()
-        let suiteName = "SpinnetHostTests.RuntimeAppearance.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.RuntimeAppearance")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults)
         let items = MenuPresentationFactory.makeSlots(configuration: editor.configuration,
@@ -258,8 +259,8 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testAppearanceUndoRedoAndClipboardPrivacyStatePersistAtTheSettingsSeam() throws {
-        let suiteName = "SpinnetHostTests.SettingsState.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.SettingsState")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),
@@ -306,8 +307,8 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testResetAppearanceIsOneUndoableChange() throws {
-        let suiteName = "SpinnetHostTests.AppearanceReset.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.AppearanceReset")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),
@@ -410,8 +411,8 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testAppearanceChangesPersistImmediatelyWithoutASaveButton() throws {
-        let suiteName = "SpinnetHostTests.Appearance.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.Appearance")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let editor = try makeEditor()
         let model = SettingsWindowModel(
@@ -470,8 +471,8 @@ final class SettingsWindowControllerTests: XCTestCase {
 
     func testTurningCollectionOnFromItsWindowAsksTheFirstTimeOnly() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let suiteName = "SpinnetHostTests.TurnOn.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.TurnOn")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: directory) }
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, clipboardHistoryStore: store)

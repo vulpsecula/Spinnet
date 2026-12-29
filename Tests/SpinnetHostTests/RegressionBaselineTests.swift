@@ -28,7 +28,7 @@ final class RegressionBaselineTests: XCTestCase {
             try FileManager.default.copyItem(at: Self.baseline.appendingPathComponent(name),
                                              to: directory.appendingPathComponent(name))
         }
-        defaultsSuite = "RegressionBaselineTests-\(UUID().uuidString)"
+        defaultsSuite = TestDefaults.suite("RegressionBaselineTests")
     }
 
     override func tearDownWithError() throws {
@@ -46,7 +46,7 @@ final class RegressionBaselineTests: XCTestCase {
         let store = HostConfigurationStore(fileURL: directory.appendingPathComponent("configuration.json"))
         let stored = try XCTUnwrap(store.load())
 
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
+        let defaults = TestDefaults.open(defaultsSuite)
         let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
 
         let expected = stored
@@ -83,7 +83,7 @@ final class RegressionBaselineTests: XCTestCase {
         let baseline = try XCTUnwrap(HostConfigurationStore(
             fileURL: Self.baseline.appendingPathComponent("configuration.json")
         ).load())
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
+        let defaults = TestDefaults.open(defaultsSuite)
 
         let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
 

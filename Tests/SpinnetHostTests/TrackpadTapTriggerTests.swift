@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetHost
@@ -84,8 +85,8 @@ final class TrackpadTapTriggerTests: XCTestCase {
         rig.clock.advance(by: 0.1)
         XCTAssertEqual(rig.log, ["menu"])
 
-        let suite = "TrackpadTapTriggerTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("TrackpadTapTriggerTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadOpeningDelay, 0.25)
         MenuTriggerConfiguration(trackpadOpeningDelay: 0.5).save(to: defaults)
@@ -364,8 +365,8 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testTheTriggerIsSavedWithTheOtherTriggers() throws {
-        let suite = "TrackpadTapTriggerTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("TrackpadTapTriggerTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadTrigger, .off)
         MenuTriggerConfiguration(trackpadTrigger: .fourFingers).save(to: defaults)
@@ -373,8 +374,8 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testSettingsChooseTheGestureAndNameASystemGestureThatUsesIt() throws {
-        let suite = "TrackpadTapTriggerTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("TrackpadTapTriggerTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         var trackpadSettings = ["TrackpadThreeFingerTapGesture": 2]
         let model = SettingsWindowModel(

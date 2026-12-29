@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetCore
@@ -194,8 +195,8 @@ final class ClipboardHistoryWindowTests: XCTestCase {
     }
 
     func testPinPersistsAcrossControllersAndUnpinKeepsTheCurrentSize() throws {
-        let suite = "Spinnet.history-pin.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("Spinnet.history-pin")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let pluginID = PluginID("com.example.history")
         let pins = PluginViewPins(defaults: defaults)

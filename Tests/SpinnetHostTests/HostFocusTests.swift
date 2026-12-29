@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetWindowing
 import XCTest
@@ -6,14 +7,14 @@ import XCTest
 @MainActor
 final class HostFocusTests: XCTestCase {
     func testAPlainFieldShowsTheCaretAlone() throws {
-        let catalog = AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { [] },
+        let catalog = AppCatalog(defaults: TestDefaults.open(), running: { [] },
                                  installed: { [ListedApp(name: "Notes", bundleID: "com.apple.Notes", url: nil)] },
                                  runInBackground: { $0() }, deliver: { $0() })
         catalog.refresh {}
         let surfaces: [NSView] = [
             AppListView(model: AppListModel(catalog: catalog) { AppListContent() }, listHeight: 208),
             PluginLibrarySearchRowView(),
-            MenuSizeControlView(appearance: MenuAppearanceModel(defaults: UserDefaults(suiteName: UUID().uuidString)!)),
+            MenuSizeControlView(appearance: MenuAppearanceModel(defaults: TestDefaults.open())),
             ClipboardHistoryHeaderView()
         ]
         var shown: Set<String> = ["PluginViewPlainTextField", "PageNSTextField"] // In a Plugin View, whose box has a ring.

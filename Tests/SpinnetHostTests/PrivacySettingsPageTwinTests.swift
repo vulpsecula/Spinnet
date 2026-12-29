@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -87,9 +88,9 @@ extension XCTestCase {
     @MainActor
     func makePrivacyPageFixture(scenario: String = "board", scale: CGFloat = 1,
                                 store: ClipboardHistoryStore? = nil) throws -> PrivacyPageFixture {
-        let suite = "PrivacySettingsPageTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let suite = TestDefaults.suite("PrivacySettingsPageTests")
+        let defaults = TestDefaults.open(suite)
+        addTeardownBlock { TestDefaults.open(suite).removePersistentDomain(forName: suite) }
         let editor = try makeEditor()
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults)
         model.appearance.textScale = Double(scale)

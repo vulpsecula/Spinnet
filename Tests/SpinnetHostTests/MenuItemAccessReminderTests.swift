@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 import SpinnetCore
 @testable import SpinnetHost
@@ -12,8 +13,8 @@ final class MenuItemAccessReminderTests: XCTestCase {
         let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { [unowned self] _ in accessibility }, externalAppExists: { _ in true })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/access"), manifest: manifest))
         let empty = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty, .empty]))
-        let suite = "MenuItemAccessReminderTests"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("MenuItemAccessReminderTests")
+        let defaults = TestDefaults.open(suite)
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         PrivacyPermissionsModel.systemPermissionRequestKeys.forEach { defaults.set(true, forKey: $0) }
         let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: empty), metadata: .current,

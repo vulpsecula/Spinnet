@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import XCTest
@@ -149,8 +150,8 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
 
     func testEscapeClosesTheNativePanelInSettings() throws {
         _ = NSApplication.shared
-        let domain = "SpinnetHostTests.OpenMenu.Escape.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        let domain = TestDefaults.suite("SpinnetHostTests.OpenMenu.Escape")
+        let defaults = TestDefaults.open(domain)
         defer { defaults.removePersistentDomain(forName: domain) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         defer { controller.close() }

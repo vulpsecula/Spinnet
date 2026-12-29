@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 @testable import SpinnetCore
 import XCTest
@@ -261,8 +262,8 @@ final class SettingsShellPresentationTests: XCTestCase {
     }
 
     private func makeDefaults() throws -> UserDefaults {
-        let name = "settings-presentations.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("settings-presentations")
+        let defaults = TestDefaults.open(name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         return defaults
     }

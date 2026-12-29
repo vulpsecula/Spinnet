@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 import SpinnetCore
 @testable import SpinnetHost
@@ -12,8 +13,8 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         directory = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("SpinnetHostTests.ClipboardSettings.\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        suiteName = "SpinnetHostTests.ClipboardSettings.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("SpinnetHostTests.ClipboardSettings")
+        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

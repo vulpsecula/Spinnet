@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
@@ -7,8 +8,8 @@ final class MenuTriggerModelTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        suiteName = "SpinnetHostTests.Trigger.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("SpinnetHostTests.Trigger")
+        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Sparkle
 import XCTest
@@ -25,8 +26,8 @@ final class SpinnetUpdatesTests: XCTestCase {
     private let update = SpinnetUpdate(version: "1.0.0-beta.4", build: "1200")
 
     override func setUpWithError() throws {
-        suite = "SpinnetUpdates." + UUID().uuidString
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        suite = TestDefaults.suite("SpinnetUpdates")
+        defaults = TestDefaults.open(suite)
     }
 
     override func tearDown() { defaults.removePersistentDomain(forName: suite) }

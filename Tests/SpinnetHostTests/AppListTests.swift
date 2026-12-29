@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import SpinnetWindowing
@@ -12,7 +13,7 @@ final class AppListTests: XCTestCase {
     private let designer = ListedApp(name: "Affinity Designer", bundleID: "com.seriflabs.designer", url: nil)
 
     private func catalog(running: [ListedApp] = [], installed: [ListedApp] = []) -> AppCatalog {
-        let catalog = AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { running },
+        let catalog = AppCatalog(defaults: TestDefaults.open(), running: { running },
                                  installed: { installed }, runInBackground: { $0() }, deliver: { $0() })
         catalog.refresh {}
         return catalog
@@ -75,7 +76,7 @@ final class AppListTests: XCTestCase {
     func testTheChosenRowStaysClearOfTheFadedEdges() throws {
         let apps = (0..<30).map { ListedApp(name: "App \($0)", bundleID: "com.example.app\($0)", url: nil) }
         let content = AppListContent(leading: [.init(title: nil, items: apps.map { .init(app: $0) })])
-        let model = AppListModel(catalog: AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { [] },
+        let model = AppListModel(catalog: AppCatalog(defaults: TestDefaults.open(), running: { [] },
                                                      installed: { [] }, runInBackground: { $0() }, deliver: { $0() })) { content }
         let view = AppListView(model: model, listHeight: 208)
         let window = HostWindow(contentRect: NSRect(origin: .zero, size: view.intrinsicContentSize),

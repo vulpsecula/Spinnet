@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import SpinnetCore
@@ -11,8 +12,8 @@ final class MenuTriggerInputTests: XCTestCase {
     }
 
     func testMenuTriggerDefaultsToMouseSideButtonWithoutAKeyboardShortcut() throws {
-        let suiteName = "SpinnetHostTests.MenuTriggerDefaults.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MenuTriggerDefaults")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let configuration = MenuTriggerConfiguration(defaults: defaults)
@@ -22,8 +23,8 @@ final class MenuTriggerInputTests: XCTestCase {
     }
 
     func testOptionalKeyboardShortcutPersistsAndAppliesImmediately() throws {
-        let suiteName = "SpinnetHostTests.MenuTriggerPersistence.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MenuTriggerPersistence")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),
@@ -295,8 +296,8 @@ final class MenuTriggerInputTests: XCTestCase {
     }
 
     func testMouseTriggerCanPersistAndDescribeMiddleOrAdditionalButtons() throws {
-        let suiteName = "SpinnetHostTests.MouseTriggerButton.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MouseTriggerButton")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         MenuTriggerConfiguration(mouseButton: 2, mouseClickDragEnabled: true).save(to: defaults)
@@ -309,8 +310,8 @@ final class MenuTriggerInputTests: XCTestCase {
     }
 
     func testMouseTriggerRejectsLeftAndRightButtonsFromStoredOrNewConfiguration() throws {
-        let suiteName = "SpinnetHostTests.MouseTriggerValidation.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MouseTriggerValidation")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         defaults.set(0, forKey: "trigger.mouse-button")
 
@@ -363,8 +364,8 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testSettingsModelRefreshesRunningMouseInputConflicts() throws {
         var runningApplications: [RunningApplicationIdentity] = []
-        let suiteName = "SpinnetHostTests.MouseInputConflicts.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.MouseInputConflicts")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),

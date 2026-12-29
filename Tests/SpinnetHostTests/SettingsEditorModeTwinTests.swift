@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -142,9 +143,9 @@ extension XCTestCase {
     func makeEditorModeTestModel() throws -> SettingsWindowModel {
         let editor = try makeEditor()
         for _ in 0..<3 { try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count) }
-        let name = "SettingsEditorModeTests.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        let name = TestDefaults.suite("SettingsEditorModeTests")
+        let defaults = TestDefaults.open(name)
+        addTeardownBlock { TestDefaults.open(name).removePersistentDomain(forName: name) }
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults,
                                         accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _, _ in [] },
                                         trackpadConflictCheck: { _ in [] })

@@ -423,8 +423,8 @@ final class LocalizationCompletenessTests: XCTestCase {
 
     @MainActor
     func testEveryWelcomeGuideStepInSimplifiedChineseShowsNoHostOwnedEnglish() throws {
-        let suite = "SpinnetHostTests.Localization.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("SpinnetHostTests.Localization")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         try HostLocalization.withLanguage(.simplifiedChinese) {
             let model = SettingsWindowModel(

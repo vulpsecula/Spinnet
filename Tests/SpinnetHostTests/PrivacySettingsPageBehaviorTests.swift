@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -150,8 +151,8 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
 
     func testOnlyPermissionsSomethingNeedsAreCountedAndMarked() throws {
         let fixture = try makePrivacyPageFixture()
-        let suite = "PrivacySettingsPageTests.needs"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("PrivacySettingsPageTests.needs")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         func plugin(_ name: String, _ capability: PluginCapability) throws -> PluginManifest {
             try PluginManifest(id: PluginID("com.example.\(name.lowercased())"), name: name, version: "1.0.0", capabilities: [capability],

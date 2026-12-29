@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import XCTest
@@ -12,8 +13,8 @@ final class OpenMenuShortcutRecordingTests: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         _ = NSApplication.shared
-        suiteName = "SpinnetHostTests.ShortcutRecording.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("SpinnetHostTests.ShortcutRecording")
+        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

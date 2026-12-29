@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetWindowing
 import QuartzCore
@@ -80,8 +81,8 @@ final class HostLayerTurnTests: XCTestCase {
     }
 
     func testTheFirstSpinAfterSwitchingToMarketplaceTurnsAboutTheGlyphsCentre() throws {
-        let name = "test-marketplace-spin.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("test-marketplace-spin")
+        let defaults = TestDefaults.open(name)
         defer { defaults.removePersistentDomain(forName: name) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         defer { controller.close() }
@@ -102,8 +103,8 @@ final class HostLayerTurnTests: XCTestCase {
     }
 
     func testTheFirstRefreshPressAfterSwitchingToMarketplaceSpinsAboutTheGlyphsCentre() throws {
-        let name = "test-marketplace-refresh.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("test-marketplace-refresh")
+        let defaults = TestDefaults.open(name)
         defer { defaults.removePersistentDomain(forName: name) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         defer { controller.close() }

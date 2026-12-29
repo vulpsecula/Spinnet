@@ -186,7 +186,7 @@ extension RefusedPluginLaunchTests {
         XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Update it, or install its current version from the Marketplace."))
         XCTAssertEqual(refused.libraryName, "Bob", "The old declaration still names it")
 
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SpinnetHostTests.Refused.\(UUID().uuidString)"))
+        let defaults = TestDefaults.open(TestDefaults.suite("SpinnetHostTests.Refused"))
         let settings = try SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))),
                                            metadata: .current, defaults: defaults)
         let published = PublishedPlugin(id: package.manifest.id, releaseTitle: "Bob", version: package.manifest.version)

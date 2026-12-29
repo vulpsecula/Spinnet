@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetCore
@@ -126,7 +127,7 @@ enum PluginSheetFixtures {
     }
 
     static func defaults() throws -> UserDefaults {
-        try XCTUnwrap(UserDefaults(suiteName: "PluginSheets-\(UUID())"))
+        TestDefaults.open(TestDefaults.suite("PluginSheets"))
     }
 
     static func listField(template: Bool = true) -> CommandConfigurationField {

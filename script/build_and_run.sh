@@ -2,13 +2,16 @@
 set -euo pipefail
 
 usage() {
-    printf 'usage: %s [--official] [--install-plugins DIR] [run|--debug|--logs|--telemetry|--verify|--lifecycle-check]\n' "$0"
+    printf 'usage: %s [--official] [--test] [--install-plugins DIR] [run|--debug|--logs|--telemetry|--verify|--lifecycle-check]\n' "$0"
     printf '       %s --package\n' "$0"
+    printf '       %s [--official] --test --erase\n' "$0"
     printf '\n--install-plugins installs or updates every .spinnetplugin package in DIR,\n'
     printf 'or in DIR/Plugins for a SpinnetPlugins checkout, into your saved data through\n'
     printf 'the install-and-update path the Library uses, before the app opens.\n'
     printf '%s\n' '--verify reports the installed Plugin versions saved on disk once the app has stayed up.'
     printf '%s\n' '--official (or SPINNET_OFFICIAL_BUILD=1) builds an Official Build, with its Trial and Activation.'
+    printf '%s\n' '--test builds Spinnet Test, a separate app that starts empty every time and never reads or writes your saved data.'
+    printf '%s\n' '--test --erase quits it and erases everything it saved. System Permissions stay, so you grant them once.'
     printf '%s\n' 'SPINNET_BUILD_CONFIGURATION=release builds the release configuration; SPINNET_DIST_DIR moves dist/.'
     printf '%s\n' 'Release DMGs are made by script/package_release.sh.'
 }
@@ -28,14 +31,26 @@ if [[ "${1-}" == --official ]]; then
     shift
 fi
 [[ "$OFFICIAL_BUILD" == 0 || "$OFFICIAL_BUILD" == 1 ]] || reject_arguments
+# Spinnet Test is an app of its own, so whatever happens to it, and however it
+# is reopened, the Spinnet in use keeps its saved data.
+TEST_BUILD=0
+if [[ "${1-}" == --test ]]; then
+    TEST_BUILD=1
+    shift
+fi
 SWIFT_BUILD_ARGUMENTS=()
-if [[ "$OFFICIAL_BUILD" == 1 ]]; then
+if [[ "$OFFICIAL_BUILD" == 1 && "$TEST_BUILD" == 1 ]]; then
+    SWIFT_BUILD_ARGUMENTS=(--scratch-path .build/official-test -Xswiftc -DSPINNET_OFFICIAL_BUILD -Xswiftc -DSPINNET_TEST_BUILD)
+elif [[ "$OFFICIAL_BUILD" == 1 ]]; then
     SWIFT_BUILD_ARGUMENTS=(--scratch-path .build/official -Xswiftc -DSPINNET_OFFICIAL_BUILD)
+elif [[ "$TEST_BUILD" == 1 ]]; then
+    SWIFT_BUILD_ARGUMENTS=(--scratch-path .build/test -Xswiftc -DSPINNET_TEST_BUILD)
 fi
 # Release packaging (script/package_release.sh) builds the release
 # configuration, which leaves out DEBUG-only Developer tools.
 BUILD_CONFIGURATION="${SPINNET_BUILD_CONFIGURATION:-debug}"
 [[ "$BUILD_CONFIGURATION" == debug || "$BUILD_CONFIGURATION" == release ]] || reject_arguments
+[[ "$TEST_BUILD" == 0 || "$BUILD_CONFIGURATION" == debug ]] || reject_arguments
 SWIFT_BUILD_ARGUMENTS+=(-c "$BUILD_CONFIGURATION")
 INSTALL_PLUGINS_DIR=""
 if [[ "${1-}" == --install-plugins ]]; then
@@ -54,6 +69,9 @@ case "$MODE" in
         usage
         exit 0
         ;;
+    --erase)
+        [[ $# -eq 1 && "$TEST_BUILD" == 1 && -z "$INSTALL_PLUGINS_DIR" ]] || reject_arguments
+        ;;
     run|--package|--lifecycle-check|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify)
         [[ $# -le 1 ]] || reject_arguments
         ;;
@@ -61,6 +79,7 @@ case "$MODE" in
 esac
 
 APP_NAME="SpinnetHost"
+DISPLAY_NAME="Spinnet"
 # The release configuration is Spinnet itself; the debug configuration is a
 # separate development app, so the two never share System Permissions,
 # settings, saved data or the Root helper. SpinnetBuildIdentity.swift holds
@@ -68,6 +87,10 @@ APP_NAME="SpinnetHost"
 if [[ "$BUILD_CONFIGURATION" == release ]]; then
     BUNDLE_ID="com.vulpsecula.SpinnetHost"
     ID_PREFIX="com.vulpsecula.SpinnetHost"
+elif [[ "$TEST_BUILD" == 1 ]]; then
+    BUNDLE_ID="com.vulpsecula.SpinnetHost.test"
+    ID_PREFIX="com.vulpsecula.SpinnetHost.test"
+    DISPLAY_NAME="Spinnet Test"
 else
     BUNDLE_ID="com.vulpsecula.SpinnetHost.dev"
     ID_PREFIX="com.vulpsecula.SpinnetHost.dev"
@@ -93,6 +116,8 @@ if [[ ! "$RELEASE_LABEL" =~ ^${APP_VERSION//./\\.}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)
     exit 1
 fi
 DIST_DIR="${SPINNET_DIST_DIR:-$ROOT_DIR/dist}"
+# Beside the everyday app, which a test run neither replaces nor quits.
+if [[ "$TEST_BUILD" == 1 ]]; then DIST_DIR="$DIST_DIR/test"; fi
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 APP_CONTENTS="$APP_BUNDLE/Contents"
 APP_MACOS="$APP_CONTENTS/MacOS"
@@ -101,6 +126,34 @@ APP_BINARY="$APP_MACOS/$APP_NAME"
 INFO_PLIST="$APP_CONTENTS/Info.plist"
 HOST_ENTITLEMENTS="$ROOT_DIR/Resources/SpinnetHost.entitlements"
 ALLOW_ADHOC_SIGNING="${SPINNET_ALLOW_ADHOC_SIGNING:-0}"
+
+quit_test_app() {
+    pkill -f "$APP_BINARY" >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        [[ -n "$(pgrep -f "$APP_BINARY" || true)" ]] || return 0
+        sleep 0.5
+    done
+    echo "error: Spinnet Test is still running; quit it and try again" >&2
+    return 1
+}
+
+if [[ "$MODE" == --erase ]]; then
+    if [[ ! -x "$APP_BINARY" ]]; then
+        echo "error: no Spinnet Test in $DIST_DIR; run $0 --test first" >&2
+        exit 1
+    fi
+    quit_test_app
+    "$APP_BINARY" --erase-test-data
+    echo "Erased everything Spinnet Test saved"
+    exit 0
+fi
+if [[ "$TEST_BUILD" == 1 && "$MODE" != --package ]]; then
+    quit_test_app
+    if [[ -n "$(pgrep -x "$APP_NAME" || true)" ]]; then
+        echo "error: another Spinnet is running and would answer the same trigger; quit it, then run this again" >&2
+        exit 1
+    fi
+fi
 
 HELPER_SPECS=(
     'SpinnetPluginHelper|'
@@ -259,9 +312,9 @@ cat >"$INFO_PLIST" <<PLIST
   <key>CFBundleIdentifier</key>
   <string>$BUNDLE_ID</string>
   <key>CFBundleName</key>
-  <string>Spinnet</string>
+  <string>$DISPLAY_NAME</string>
   <key>CFBundleDisplayName</key>
-  <string>Spinnet</string>
+  <string>$DISPLAY_NAME</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleIconName</key>
@@ -330,6 +383,9 @@ if [[ -n "$SIGNING_IDENTITY" && "$SIGNING_IDENTITY" != "-" ]]; then
         echo "error: the signed Task runner refused this Host's signature; Homebrew Tasks would fail with runner_refused" >&2
         exit 1
     fi
+fi
+if [[ "$TEST_BUILD" == 1 && "$MODE" != --package ]]; then
+    "$APP_BINARY" --erase-test-data
 fi
 if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
     echo "Installing Plugin packages from $INSTALL_PLUGINS_DIR"

@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 import SpinnetCore
 @testable import SpinnetHost
@@ -8,8 +9,8 @@ final class WelcomeGuideTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        suiteName = "SpinnetHostTests.WelcomeGuide.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        suiteName = TestDefaults.suite("SpinnetHostTests.WelcomeGuide")
+        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

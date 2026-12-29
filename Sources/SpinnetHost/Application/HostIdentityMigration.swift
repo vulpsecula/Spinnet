@@ -28,7 +28,7 @@ enum HostIdentityMigration {
                                      fileManager: FileManager = .default) -> URL {
         let folder = support.appendingPathComponent(identity.dataFolderName, isDirectory: true)
         let shared = support.appendingPathComponent(SpinnetBuildIdentity.sharedDataFolderName, isDirectory: true)
-        if folder != shared, !fileManager.fileExists(atPath: folder.path), fileManager.fileExists(atPath: shared.path) {
+        if identity != .test, folder != shared, !fileManager.fileExists(atPath: folder.path), fileManager.fileExists(atPath: shared.path) {
             // A failed copy leaves no folder, so the build starts empty and
             // the next launch tries again; the shared folder is never changed.
             do { try fileManager.copyItem(at: shared, to: folder) }
@@ -43,7 +43,7 @@ enum HostIdentityMigration {
     static func adoptBetaSettingsIfNeeded(bundleIdentifier: String? = Bundle.main.bundleIdentifier,
                                           identity: SpinnetBuildIdentity = .current,
                                           defaults: UserDefaults = .standard) {
-        guard let bundleIdentifier, bundleIdentifier == identity.hostBundleIdentifier,
+        guard let bundleIdentifier, bundleIdentifier == identity.hostBundleIdentifier, identity != .test,
               bundleIdentifier != SpinnetBuildIdentity.betaHostBundleIdentifier else { return }
         adoptSettings(from: SpinnetBuildIdentity.betaHostBundleIdentifier, into: bundleIdentifier, defaults: defaults)
     }

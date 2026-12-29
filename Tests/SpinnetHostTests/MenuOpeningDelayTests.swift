@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Carbon
 import XCTest
@@ -10,8 +11,8 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testTheOpenMenuPanelShowsTheDelayAndItsEdits() throws {
-        let suite = "MenuOpeningDelayTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("MenuOpeningDelayTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
         var applied: [TimeInterval] = []

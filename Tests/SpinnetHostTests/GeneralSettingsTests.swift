@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -106,8 +107,8 @@ final class GeneralSettingsTests: XCTestCase {
     }
 
     func testEndedTaskRetentionDefaultsToOneHourAndPersists() throws {
-        let suite = "GeneralSettingsTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("GeneralSettingsTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
         XCTAssertEqual(model.endedTaskRetention, .oneHour)
@@ -124,8 +125,8 @@ final class GeneralSettingsTests: XCTestCase {
     }
 
     func testShowStatusItemIsASavedPreferenceThatDefaultsOn() throws {
-        let suite = "GeneralSettingsTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("GeneralSettingsTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         func make() throws -> SettingsWindowController {
             SettingsWindowController(editor: try makeEditor(), defaults: defaults,
@@ -210,8 +211,8 @@ final class GeneralSettingsTests: XCTestCase {
     }
 
     func testLaunchRemovesTheRetiredDeveloperPageRevealValue() throws {
-        let suite = "GeneralSettingsTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("GeneralSettingsTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(true, forKey: "settings.developer-page-revealed")
         defaults.set(false, forKey: SettingsWindowModel.showsStatusItemKey)
@@ -233,8 +234,8 @@ final class GeneralSettingsTests: XCTestCase {
     }
 
     private func makeGeneralController(loginItem: LoginItemService) throws -> SettingsWindowController {
-        let suite = "GeneralSettingsTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("GeneralSettingsTests")
+        let defaults = TestDefaults.open(suite)
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, loginItem: loginItem)
         controller.select(page: .general)
@@ -247,8 +248,8 @@ final class GeneralSettingsTests: XCTestCase {
 
     #if DEBUG
     func testDeveloperIsGeneralsLastSectionInADevelopmentBuildWithoutARevealStep() throws {
-        let suite = "GeneralSettingsTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("GeneralSettingsTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         controller.developerTools = DeveloperTools(

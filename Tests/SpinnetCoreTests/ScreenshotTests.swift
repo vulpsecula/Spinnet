@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 
@@ -143,8 +144,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testTheSettingsAreRememberedAndAStoredValueThatNoLongerReadsFallsBackToTheDefaults() throws {
-        let suite = "Spinnet.screenshots.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("Spinnet.screenshots")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
 
         XCTAssertEqual(ScreenshotSettings(defaults: defaults), ScreenshotSettings())

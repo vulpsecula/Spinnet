@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import QuartzCore
 import XCTest
@@ -178,8 +179,8 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
 @MainActor
 extension XCTestCase {
     func makeGeneralPageFixture(canRelaunch: Bool = false, relaunch: @escaping () -> Void = {}) throws -> GeneralPageFixture {
-        let name = "GeneralSettingsPageTests.\(UUID())"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = TestDefaults.suite("GeneralSettingsPageTests")
+        let defaults = TestDefaults.open(name)
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         let login = GeneralPageLoginItem()
         let language = InterfaceLanguageModel(defaults: defaults, canRelaunch: canRelaunch, relaunch: relaunch)

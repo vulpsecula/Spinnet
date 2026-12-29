@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -27,8 +28,8 @@ final class SettingsShellTwinTests: XCTestCase {
                 ("attention", false, true, false),
                 ("off", true, false, false)
             ] {
-                let suite = "settings-shell-twins.\(UUID())"
-                let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+                let suite = TestDefaults.suite("settings-shell-twins")
+                let defaults = TestDefaults.open(suite)
                 defer { defaults.removePersistentDomain(forName: suite) }
                 let trigger = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] },
                                                trackpadConflictCheck: { _ in [] })

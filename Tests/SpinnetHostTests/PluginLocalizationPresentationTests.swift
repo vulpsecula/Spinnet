@@ -12,8 +12,8 @@ final class PluginLocalizationPresentationTests: XCTestCase {
             HostLocalization.locale = previousLocale
             PluginLanguage.preferences = previousPreferences
         }
-        let suite = "PluginLocalizationPresentationTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("PluginLocalizationPresentationTests")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(["zh-Hans-CN"], forKey: InterfaceLanguageModel.appleLanguagesKey)
         HostLocalization.applyPreferredLanguage(from: defaults)

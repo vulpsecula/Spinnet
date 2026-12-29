@@ -319,8 +319,8 @@ final class MenuEditorWorkflowTests: XCTestCase {
     }
 
     func testAddingAnEmptySlotAndPlacingALibraryPluginOpensThatSlotEditor() throws {
-        let suiteName = "SpinnetHostTests.SlotPlacement.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let suiteName = TestDefaults.suite("SpinnetHostTests.SlotPlacement")
+        let defaults = TestDefaults.open(suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),

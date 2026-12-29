@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 import SpinnetWindowing
@@ -278,8 +279,8 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
     }
 
     func testEditorBridgeAppliesTextSizeInOneLayout() throws {
-        let suite = "SpinnetHostTests.AppearanceEditorBridge.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let suite = TestDefaults.suite("SpinnetHostTests.AppearanceEditorBridge")
+        let defaults = TestDefaults.open(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, openURL: { _ in false })
         defer { controller.close() }
