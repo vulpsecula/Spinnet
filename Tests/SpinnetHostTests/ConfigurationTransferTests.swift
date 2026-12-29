@@ -118,6 +118,8 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertNil(transfer.pendingImport)
         XCTAssertFalse(model.welcomeGuide.isPresented, "The next launch would continue the guide over the imported configuration")
         XCTAssertTrue(FileManager.default.fileExists(atPath: ConfigurationReplacement.folder(in: directory).path))
+        transfer.read(file)
+        XCTAssertFalse(transfer.isBusy, "Another file would replace the one the relaunch imports")
         try XCTUnwrap(cancel)()
         XCTAssertFalse(FileManager.default.fileExists(atPath: ConfigurationReplacement.folder(in: directory).path),
                        "A relaunch the user called off imports nothing later")
@@ -133,6 +135,13 @@ final class ConfigurationTransferTests: XCTestCase {
         transfer.confirmImport()
         XCTAssertEqual(replacement.applyAtLaunch(), .imported)
         replacement.launchSucceeded()
+        let relaunched = try makeSettings().model
+        relaunched.configurationTransfer.relaunch = { _ in true }
+        try checkUndo(in: relaunched, replacement)
+    }
+
+    private func checkUndo(in model: SettingsWindowModel, _ replacement: ConfigurationReplacement) throws {
+        let transfer = model.configurationTransfer
         transfer.refreshUndo()
         XCTAssertNotNil(transfer.importedAt)
         let rows = try rows(of: model)

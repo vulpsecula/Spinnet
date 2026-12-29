@@ -12,7 +12,6 @@ struct StagedConfiguration {
     /// What the import agrees to and this Mac has not agreed to yet.
     let access: [PluginInstallationReview]
     let startsClipboardCollection: Bool
-    /// The credentials this Mac does not have.
     let credentialsToEnter: [(plugin: PluginManifest, titles: [String])]
     let slotCount: Int
     let overrideCount: Int

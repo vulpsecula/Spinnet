@@ -3,7 +3,6 @@ import SpinnetCore
 import SpinnetWindowing
 import UniformTypeIdentifiers
 
-/// What an import leaves alone on this Mac.
 struct KeptOnThisMac: Equatable {
     var clipboardEntries = 0
     var credentials = 0
@@ -58,6 +57,7 @@ final class ConfigurationTransferModel: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    private var isRelaunching = false
 
     init(defaults: UserDefaults) { self.defaults = defaults }
 
@@ -105,7 +105,8 @@ final class ConfigurationTransferModel: ObservableObject {
     }
 
     func read(_ file: URL) {
-        guard let dataDirectory, !isBusy else { return }
+        // Reading would replace what the relaunch is about to import.
+        guard let dataDirectory, !isBusy, !isRelaunching else { return }
         cancelImport()
         let importer = ConfigurationImporter(dataDirectory: dataDirectory, defaults: defaults, hasSecret: hasSecret)
         work({ try importer.stage(file) }) { [weak self] result in
@@ -141,8 +142,10 @@ final class ConfigurationTransferModel: ObservableObject {
     }
 
     private func relaunchAfter(_ schedule: (ConfigurationReplacement) throws -> Void) {
-        guard let replacement else { return }
+        guard let replacement, !isRelaunching else { return }
+        isRelaunching = true
         let cancel = { [weak self] in
+            self?.isRelaunching = false
             replacement.cancelScheduled()
             self?.refreshUndo()
         }

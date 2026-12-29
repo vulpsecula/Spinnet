@@ -7,7 +7,6 @@ import SpinnetCore
 struct SavedPreferences {
     enum Kind {
         case bool, number, string, strings
-        /// Saved as encoded JSON.
         case json
 
         func fileValue(of saved: Any) -> Any? {

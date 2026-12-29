@@ -135,7 +135,6 @@ final class ConfigurationImportValueRow: PrivacyLayoutView {
     }
 }
 
-/// Spinnet's own icon, as About shows it.
 private final class ConfigurationImportBadgeView: HostView {
     private let image = NSImageView(image: NSApp.applicationIconImage)
 

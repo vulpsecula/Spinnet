@@ -1,6 +1,5 @@
 import AppKit
 
-/// General's rows for exporting and importing the configuration.
 final class ConfigurationTransferRowsView: PrivacyVerticalLayout {
     private let transfer: ConfigurationTransferModel
     private let exportRow: SettingsControlRow

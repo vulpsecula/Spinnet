@@ -374,11 +374,77 @@ final class ConfigurationFileTests: XCTestCase {
         try importing(export(configured()), into: present)
         try present.replacement.scheduleUndo()
         try stopAfterEveryStep(of: { XCTAssertEqual($0.applyAtLaunch(), .undone) }, in: present) { stopped, step in
-            XCTAssertEqual(stopped.replacement.applyAtLaunch(), .undone, "step \(step)")
+            // Once everything is back, only cleaning up is left to repeat.
+            XCTAssertTrue([.undone, .nothing].contains(stopped.replacement.applyAtLaunch()), "step \(step)")
             XCTAssertEqual(try stopped.contents(), before.0, "step \(step)")
             XCTAssertEqual(stopped.preferences(), before.1, "step \(step)")
             XCTAssertEqual(try stopped.clipboard(), before.2, "step \(step)")
         }
+    }
+
+    /// As on a full disk: nothing more can be saved in the import's folder.
+    private func withoutSaving(in spinnet: SavedSpinnet, _ body: () throws -> Void) throws {
+        let folder = ConfigurationReplacement.folder(in: spinnet.files.directory)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        defer {
+            for name in ["Configuration Import", "Discarded Configuration Import"] {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: spinnet.files.url(name).path)
+            }
+        }
+        try body()
+    }
+
+    func testAnImportWhoseSuccessCannotBeSavedStaysImported() throws {
+        let present = try inUse()
+        try present.replacement.schedule(stage(export(configured()), in: present))
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .imported)
+        try withoutSaving(in: present) { present.replacement.launchSucceeded() }
+        XCTAssertNil(present.replacement.undoableImportDate)
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .nothing)
+        try assertHoldsTheSourcesConfiguration(present)
+        XCTAssertFalse(present.files.exists("Discarded Configuration Import"))
+    }
+
+    func testAnImportThatCannotBeScheduledLeavesTheEarlierOneUndoable() throws {
+        let file = try export(configured())
+        let present = try inUse()
+        let before = (try present.contents(), present.preferences(), try present.clipboard())
+        try importing(file, into: present)
+        let staged = try stage(file, in: present)
+        try withoutSaving(in: present) { XCTAssertThrowsError(try present.replacement.schedule(staged)) }
+        try present.replacement.scheduleUndo()
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .undone)
+        XCTAssertEqual(try present.contents(), before.0)
+        XCTAssertEqual(present.preferences(), before.1)
+        XCTAssertEqual(try present.clipboard(), before.2)
+    }
+
+    func testAScheduledImportWhoseFilesAreGoneChangesNothing() throws {
+        let present = try inUse()
+        let before = try present.contents()
+        let staged = try stage(export(configured()), in: present)
+        try present.replacement.schedule(staged)
+        staged.discard()
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .putBack)
+        XCTAssertEqual(try present.contents(), before)
+    }
+
+    func testPuttingBackAgainKeepsWhatChangedSinceTheFirstTime() throws {
+        let present = spinnet("New")
+        try FileManager.default.createDirectory(at: present.files.directory, withIntermediateDirectories: true)
+        try present.replacement.schedule(stage(export(configured()), in: present))
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .imported)
+        let history = try Data(contentsOf: present.files.clipboardHistoryFile)
+        try Data("unreadable".utf8).write(to: present.files.clipboardHistoryFile)
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .putBack)
+        XCTAssertFalse(present.files.exists(SavedDataFiles.configuration))
+
+        try Data("{}".utf8).write(to: present.files.url(SavedDataFiles.configuration))
+        try history.write(to: present.files.clipboardHistoryFile)
+        XCTAssertEqual(present.replacement.applyAtLaunch(), .nothing)
+        XCTAssertTrue(present.files.exists(SavedDataFiles.configuration), "The user made it after the first time")
+        XCTAssertFalse(try XCTUnwrap(ClipboardHistoryStore.savedSettings(at: present.files.clipboardHistoryFile)).enabled)
+        XCTAssertFalse(present.files.exists("Configuration Import"))
     }
 
     func testALaunchThatFailsGoesBackAndSaysSoOnce() throws {

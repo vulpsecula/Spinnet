@@ -21,7 +21,6 @@ enum ConfigurationFile {
         var formatVersion = ConfigurationFile.formatVersion
         let spinnetVersion: String
         let exportedAt: Date
-        /// Every other file's path and SHA-256.
         let files: [String: String]?
 
         enum CodingKeys: String, CodingKey {
@@ -93,7 +92,6 @@ enum ConfigurationFile {
 }
 
 enum ConfigurationFileError: Error, Equatable {
-    /// What is wrong, for the log.
     case damaged(String)
     case needsNewerSpinnet
 }
