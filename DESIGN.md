@@ -172,7 +172,10 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   at 68 and its name in `titleSm`, then a 44 pt Inactive | Active control 264
   wide, radius 14, with thumbs of radius 10 inset 4 and labels in `cta`.
   Active tints its thumb with the accent at 14% and accent text; Inactive is
-  the white thumb.
+  the white thumb. Its Configuration group comes last: importing asks first in a
+  sheet, since it relaunches Spinnet and can agree to access, and lists what is
+  replaced, what this Mac keeps, the access that is new here and the
+  credentials to enter again. Undo stays in the row until Spinnet quits.
 - **Stage pages** (Menu, Appearance) have no header band. The stage fills the
   page's left side, `window.stageInset` in from every edge. The
   `window.sideColumn` column sits 20 from the right edge and 16 from the

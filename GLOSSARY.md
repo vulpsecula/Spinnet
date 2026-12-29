@@ -174,6 +174,10 @@ _Avoid_: Menu Item Configuration, Preset defaults
 The global visual configuration shared by a Menu's Editor Mode and Runtime Mode, excluding anything in a Menu Item Configuration.
 _Avoid_: Menu Item Configuration, Plugin theme
 
+**Configuration File**:
+A file the user exports in General that holds everything needed to set Spinnet up the same way: the Menu with its App Overrides, the installed Plugins with their settings, data and agreed access, and Spinnet's own settings. It never holds Plugin credentials, Clipboard History entries or the activation. Importing one replaces the present configuration.
+_Avoid_: Backup, profile, preset
+
 **Status Item**:
 Spinnet's icon in the macOS menu bar, distinct from the radial Menu.
 _Avoid_: Menu, tray icon
@@ -425,6 +429,7 @@ The Chinese for each term, chosen once for the interface's 简体中文. Host-ow
 | Configuration Sheet | 配置表单 |
 | Plugin Settings | 插件设置 |
 | Appearance | 外观 |
+| Configuration File | 配置文件 |
 | Status Item | 菜单栏图标 |
 | Host Activity | 宿主活动 |
 | Effect | 效果 |
