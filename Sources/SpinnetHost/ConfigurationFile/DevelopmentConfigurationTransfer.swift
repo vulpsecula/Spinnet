@@ -26,7 +26,7 @@ struct DevelopmentConfigurationTransfer {
             + staged.plugins.map { "\($0.id.rawValue) \($0.version)" }
             + staged.access.map { "\($0.manifest.id.rawValue) now allows " // Not localized: launcher terminal output
                 + ($0.requestedAccess.map(\.rawValue) + $0.addedHTTPSHosts).joined(separator: ", ") }
-            + staged.credentialsToEnter.map { "\($0.id.rawValue) needs its credentials" } // Not localized: launcher terminal output
+            + staged.credentialsToEnter.map { "\($0.plugin.id.rawValue) needs its credentials" } // Not localized: launcher terminal output
             + staged.refusedPlugins.map { "refused \($0.id.rawValue): \($0.reason)" } // Not localized: launcher terminal output
         report.failed = !staged.refusedPlugins.isEmpty
         return report

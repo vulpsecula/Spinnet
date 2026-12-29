@@ -139,9 +139,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var sources: HostRunSources!
     private var sourceGrantObserver: UUID?
     private static let defaultSlotCount = 8
+    private let configurationReplacement = ConfigurationReplacement(dataDirectory: HostDataDirectory.url, defaults: .standard)
+    /// A file that was opened before Spinnet could show it.
+    private var configurationToOpen: URL?
 
     func applicationWillTerminate(_ notification: Notification) {
         settings?.undo.end()
+        configurationReplacement.discardUndo()
         HostQuit.shared.terminationProceeds()
         actionDispatcher?.shutdown()
         keepAwake.shutdown()
@@ -152,6 +156,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Before anything reads or writes saved data.
         if HostSingleInstance.deferToRunningInstance() { exit(0) }
+        let replaced = configurationReplacement.applyAtLaunch()
+        if replaced != .nothing {
+            HostLocalization.applyPreferredLanguage()
+            activities.setEndedTaskRetention(SettingsWindowModel.savedEndedTaskRetention(.standard))
+        }
         HostScreenPresence.setActivationPolicy(.accessory)
         // Never shown, but it is how editing shortcuts reach text fields.
         NSApp.mainMenu = HostEditMenu.make()
@@ -515,19 +524,29 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             installStatusItem()
             settings.onShowsStatusItemChanged = { [weak self] in self?.statusItemController?.setShowsStatusItem($0) }
             try installTriggers()
+            configurationReplacement.launchSucceeded()
+            settings.model.configurationTransfer.dataDirectory = HostDataDirectory.url
             if settings.openAtLaunch() {
                 settings.present()
             } else {
                 presentActivationReminderIfDue()
             }
+            settings.model.configurationTransfer.tell(replaced)
+            if let configurationToOpen { settings.importConfiguration(configurationToOpen) }
             #if DEBUG
             if CommandLine.arguments.contains("--lifecycle-check") {
                 showLifecycleTestWindow()
             }
             #endif
         } catch {
-            showStartupFailure(error)
+            if HostRelaunch.isAvailable, configurationReplacement.launchFailed() { HostRelaunch.relaunch() }
+            else { showStartupFailure(error) }
         }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let file = urls.first(where: { $0.isFileURL && $0.pathExtension.lowercased() == ConfigurationFile.pathExtension }) else { return }
+        if let settings, settings.model.configurationTransfer.dataDirectory != nil { settings.importConfiguration(file) } else { configurationToOpen = file }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -1116,6 +1135,11 @@ if CommandLine.arguments.contains("--verify-homebrew-transport") {
 }
 
 #if DEBUG
+if let status = DevelopmentConfigurationTransfer.runIfRequested(arguments: CommandLine.arguments,
+                                                                dataDirectory: HostDataDirectory.url) {
+    exit(status)
+}
+
 // The launcher's development commands; neither opens the app. It installs
 // only after quitting any running Host. Its report, which `--verify` runs
 // beside the running Host, reads the installed Plugins as saved on disk.

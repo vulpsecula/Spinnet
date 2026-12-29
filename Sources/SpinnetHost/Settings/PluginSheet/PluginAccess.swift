@@ -145,3 +145,10 @@ extension PluginCapability {
         }
     }
 }
+
+extension [PluginAccess] {
+    /// Plugins that reach further come first.
+    var rank: Int {
+        first.flatMap { PluginCapability.allCases.firstIndex(of: $0.capability) } ?? PluginCapability.allCases.count
+    }
+}

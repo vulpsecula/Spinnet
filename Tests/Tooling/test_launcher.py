@@ -146,6 +146,11 @@ class LauncherTests(unittest.TestCase):
                  ("--install-plugins", str(self.packages), "--help"),
                  ("--install-plugins", str(self.packages), "--verify", "ignored"),
                  ("--verify", "--install-plugins", str(self.packages)),
+                 ("--import-configuration",), ("--import-configuration", ""), ("--export-configuration",),
+                 ("--import-configuration", str(self.packages), "--package"),
+                 ("--test", "--import-configuration", str(self.packages), "--erase"),
+                 ("--export-configuration", "file", "--verify"), ("--verify", "--export-configuration", "file"),
+                 ("--import-configuration", str(self.packages), "--export-configuration", "file"),
                  ("--background-lifecycle-check",), ("--erase",), ("--official", "--erase"),
                  ("--test", "--erase", "ignored"), ("--test", "--test"), ("--test", "--official"),
                  ("--test", "--install-plugins", str(self.packages), "--erase"), ("--verify", "--test")]
@@ -374,6 +379,45 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual([call["tool"] for call in commands], ["pkill", "pgrep", "SpinnetHost"])
         self.assertEqual(commands[-1]["args"], ["--erase-test-data"])
         self.assertEqual(self.sentinel.read_text(), "existing app")
+
+    def test_a_configuration_is_imported_into_the_erased_test_build_before_plugins(self):
+        file = self.root / "a file.spinnetconfig"
+        file.write_text("fixture")
+        for source in [str(file), file.name]:
+            result, commands = self.launch("--test", "--import-configuration", source, "--install-plugins", str(self.packages),
+                                           "--verify", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            steps = [call["args"][:1] if call["tool"] == "SpinnetHost" else call["tool"] for call in commands
+                     if call["tool"] in ("SpinnetHost", "open") and not call["args"][0].startswith("--verify-")]
+            self.assertEqual(steps, [["--erase-test-data"], ["--import-configuration"], ["--install-plugins"], "open",
+                                     ["--report-installed-plugins"]])
+            imported = next(call["args"][1] for call in commands if call["args"][:1] == ["--import-configuration"])
+            self.assertTrue(os.path.isabs(imported) and os.path.samefile(imported, file))
+        result, commands = self.launch("--test", "--import-configuration", "absent.spinnetconfig")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing configuration", result.stderr)
+        self.assertEqual(commands, [])
+
+    def test_exporting_runs_the_app_built_last_and_nothing_else(self):
+        result, commands = self.launch("--test", "--export-configuration", "out.spinnetconfig")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(commands, [])
+        self.launch("--test", "--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+        result, commands = self.launch("--test", "--export-configuration", "out.spinnetconfig")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call["tool"] for call in commands], ["SpinnetHost"])
+        self.assertEqual(commands[0]["args"][0], "--export-configuration")
+        self.assertTrue(os.path.isabs(commands[0]["args"][1]))
+
+    def test_only_a_release_opens_configuration_files(self):
+        for configuration, opens in [("debug", False), ("release", True)]:
+            self.launch("--package", SPINNET_BUILD_CONFIGURATION=configuration, SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+            info = plistlib.loads((self.root / "dist/SpinnetHost.app/Contents/Info.plist").read_bytes())
+            self.assertEqual("CFBundleDocumentTypes" in info, opens)
+            if opens:
+                declared = info["UTExportedTypeDeclarations"][0]
+                self.assertEqual(declared["UTTypeTagSpecification"]["public.filename-extension"], ["spinnetconfig"])
+                self.assertEqual(info["CFBundleDocumentTypes"][0]["LSItemContentTypes"], [declared["UTTypeIdentifier"]])
 
     def test_a_test_build_does_not_start_beside_another_spinnet_or_quit_it(self):
         result, commands = self.launch("--test", LAUNCHER_TEST_RUNNING="1")

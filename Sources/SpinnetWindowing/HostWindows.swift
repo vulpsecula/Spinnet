@@ -238,6 +238,13 @@ public enum HostDialogs {
         return alert
     }
 
+    public static func makeSavePanel() -> NSSavePanel {
+        let panel = NSSavePanel()
+        panel.collectionBehavior = HostDesktopPolicy.behavior(panel.collectionBehavior)
+        HostScreenPresence.conceal(panel)
+        return panel
+    }
+
     public static func makeOpenPanel() -> NSOpenPanel {
         let panel = NSOpenPanel()
         panel.collectionBehavior = HostDesktopPolicy.behavior(panel.collectionBehavior)

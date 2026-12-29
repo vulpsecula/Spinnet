@@ -335,6 +335,25 @@ System Permissions are granted to it once. The clipboard and other Apps are
 still shared. Quit the Spinnet in use first: both would answer the same trigger,
 and the launcher stops rather than quit it for you.
 
+### Saved configurations
+
+A `.spinnetconfig` file, exported from General or with the launcher, sets up a
+test build in one step:
+
+```sh
+./script/build_and_run.sh --test --export-configuration ~/Desktop/Menu.spinnetconfig
+./script/build_and_run.sh --test --import-configuration ~/Desktop/Menu.spinnetconfig --verify
+```
+
+The file is a ZIP of the saved data: the Menu and its icons, the Plugin packages
+with their settings and storage, and the preferences. It leaves out Plugin
+credentials, Clipboard History entries and Activation. `--import-configuration`
+also takes a folder the file was unpacked into, whose checksums are not
+checked, so it can be edited; it agrees to everything the file says was agreed
+to. `--export-configuration` uses the app built last and changes nothing.
+Without `--test` both use your development app's saved data, and importing
+replaces it. Only a release opens these files from Finder.
+
 ### Plugins for development
 
 The packaged app contains no Plugins. Official packages live in the

@@ -68,6 +68,7 @@ final class SettingsWindowModel: ObservableObject {
     let officialPlugins: OfficialPluginInstallModel
     let pluginRepositories: PluginRepositoryModel
     let pluginData: PluginDataManagementModel
+    let configurationTransfer: ConfigurationTransferModel
     let undo = HostUndoPresenter()
 
     var onScreenshotSettingsChanged: (() -> Void)?
@@ -108,6 +109,7 @@ final class SettingsWindowModel: ObservableObject {
         self.activation = activation ?? ActivationModel(defaults: defaults)
         self.defaults = defaults
         launchAtLogin = LaunchAtLoginModel(service: loginItem)
+        configurationTransfer = ConfigurationTransferModel(defaults: defaults)
         self.interfaceLanguage = interfaceLanguage ?? InterfaceLanguageModel(defaults: defaults)
         showsStatusItem = defaults.object(forKey: Self.showsStatusItemKey) as? Bool ?? true
         endedTaskRetention = Self.savedEndedTaskRetention(defaults)
@@ -127,6 +129,7 @@ final class SettingsWindowModel: ObservableObject {
         pluginData = PluginDataManagementModel(manifests: { [editor] in editor.installedPlugins.manifests },
                                                refused: { [editor] in editor.installedPlugins.refusedPlugins })
         pluginData.undo = undo
+        configurationTransfer.undo = undo
         menuEditor.undo = undo
         appearance.undoPresenter = undo
         clipboardHistory.undo = undo
@@ -139,6 +142,12 @@ final class SettingsWindowModel: ObservableObject {
         })
         officialPlugins = OfficialPluginInstallModel(installer: pluginInstaller)
         pluginRepositories = PluginRepositoryModel(defaults: defaults, installer: pluginInstaller)
+        configurationTransfer.hasSecret = { [weak self] in self?.credentialStore?.hasSecret(for: $0, reference: $1) ?? false }
+        configurationTransfer.kept = { [weak self] in self?.keptOnThisMac(with: $0) ?? KeptOnThisMac() }
+        // The imported configuration is a finished one.
+        configurationTransfer.willImport = { [weak welcomeGuide] in
+            if welcomeGuide?.isPresented == true { welcomeGuide?.skip() }
+        }
         pluginData.afterClear = { [weak self, weak menuEditor] in
             self?.openPluginSettings?.reload()
             menuEditor?.refreshMenuSlots()
@@ -301,6 +310,16 @@ final class SettingsWindowModel: ObservableObject {
         )
         if let setup { menuEditor.savePresetSetup(draft.configuration, for: setup) }
         else { menuEditor.saveMenuItemConfiguration(draft.configuration) }
+    }
+
+    private func keptOnThisMac(with plugins: [PluginManifest]) -> KeptOnThisMac {
+        clipboardHistory.refreshEntryCount()
+        let pluginIDs = Set((plugins + editor.installedPlugins.manifests).map(\.id))
+        var isActivated = false
+        if case .activated = activation.state { isActivated = true }
+        return KeptOnThisMac(clipboardEntries: clipboardHistory.entryCount,
+                             credentials: pluginIDs.reduce(0) { $0 + (credentialStore?.secretCount(for: $1) ?? 0) },
+                             isActivated: isActivated)
     }
 
     func keptData(of pluginID: PluginID) -> PluginKeptData {

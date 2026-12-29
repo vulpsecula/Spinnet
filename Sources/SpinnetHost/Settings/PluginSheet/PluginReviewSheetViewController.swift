@@ -12,9 +12,7 @@ final class PluginReviewSheetViewController: HostViewController {
         var prerequisites: [PluginPrerequisite] = []
 
         var asksForNothing: Bool { access.isEmpty && prerequisites.isEmpty }
-        var rank: Int {
-            access.first.flatMap { PluginCapability.allCases.firstIndex(of: $0.capability) } ?? PluginCapability.allCases.count
-        }
+        var rank: Int { access.rank }
     }
 
     private let question: Question
@@ -183,12 +181,12 @@ final class PluginReviewSheetViewController: HostViewController {
     }
 }
 
-private final class PluginReviewLabelView: PrivacyLayoutView {
+final class PluginReviewLabelView: PrivacyLayoutView {
     private let badge: PluginBadgeView
     private let name: HostLabel
     private let version: HostLabel
 
-    init(icon: MenuItemIcon?, name: String, version: String) {
+    init(icon: MenuItemIcon?, name: String, version: String = "") {
         badge = PluginBadgeView(side: HostStyle.Settings.badgeSize, icon: icon)
         self.name = HostLabel(name, style: HostStyle.Settings.Font.bodyStrong)
         self.version = HostLabel(version, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)

@@ -471,6 +471,7 @@ enum LocalizedSurfaces {
         "Application/DeveloperTools.swift": "developer diagnostics, copied into bug reports in English",
         "Application/DevelopmentPluginInstall.swift": "the launcher's --install-plugins terminal output",
         "Application/HostPluginFiles.swift": "folder names",
+        "ConfigurationFile/DevelopmentConfigurationTransfer.swift": "the launcher's configuration export and import output",
         "Application/HostRelaunch.swift": "a shell command",
         "Application/LifecycleTestWindow.swift": "a Debug-only developer window",
         "Application/UIPreviewRenderer.swift": "the developer --render-ui option and its fixtures",

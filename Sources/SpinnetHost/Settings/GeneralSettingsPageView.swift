@@ -13,6 +13,7 @@ final class GeneralSettingsPageView: HostView {
     private let loginFailureFooter = GeneralSettingsStack()
     private let statusSwitch: GeneralSettingsToggle
     private let retention: SettingsCapsulePopUpButton
+    private let transferRows: ConfigurationTransferRowsView
     #if DEBUG
     private var developer: DeveloperSettingsSectionView?
     #endif
@@ -34,6 +35,10 @@ final class GeneralSettingsPageView: HostView {
         retention = SettingsCapsulePopUpButton(label: retentionLabel, titles: Self.retentions.map(retentionTitle),
                                               selectedIndex: Self.retentionIndex(model.endedTaskRetention)) { [weak model] in
             model?.endedTaskRetention = Self.retentions[$0]
+        }
+        let updates = model.spinnetUpdates
+        transferRows = ConfigurationTransferRowsView(transfer: model.configurationTransfer) {
+            if updates.updatesItself { updates.checkForUpdates() } else { updates.openReleases() }
         }
         super.init()
 
@@ -81,7 +86,10 @@ final class GeneralSettingsPageView: HostView {
         welcome.cell?.setAccessibilityTitle("")
         languageHelp.addRow(SettingsCardRowView(title: localized("Welcome Guide"), control: welcome, verticalPadding: HostStyle.Settings.Space.s2))
 
+        Self.addSection(to: column, title: localized("Configuration"), rowInset: 0).addRow(transferRows)
+
         observe(model)
+        observe(model.configurationTransfer)
         observe(model.launchAtLogin)
         observe(model.pluginUpdates)
         applyModelState()
@@ -105,6 +113,7 @@ final class GeneralSettingsPageView: HostView {
             loginFailure.setText(failure, symbol: "exclamationmark.triangle.fill")
         }
         statusSwitch.isOn = model.showsStatusItem
+        transferRows.update()
         let index = Self.retentionIndex(model.endedTaskRetention)
         if retention.selectedIndex != index { retention.selectedIndex = index }
 
@@ -127,12 +136,13 @@ final class GeneralSettingsPageView: HostView {
     }
 
     private static func addSection(to column: GeneralSettingsStack, title: String,
-                                   after: CGFloat = HostStyle.Settings.Space.s5) -> GeneralSettingsStack {
+                                   after: CGFloat = HostStyle.Settings.Space.s5,
+                                   rowInset: CGFloat = HostStyle.Settings.Space.s4) -> GeneralSettingsStack {
         let section = GeneralSettingsStack()
         section.sectionName = title
         section.addRow(PrivacySectionHeading(title), after: HostStyle.Settings.sectionHeadingGap)
         let card = SettingsCardView()
-        let rows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
+        let rows = GeneralSettingsStack(horizontalInset: rowInset)
         card.contentView.pinGeneralContent(rows)
         section.addRow(card)
         column.addRow(section, after: after)

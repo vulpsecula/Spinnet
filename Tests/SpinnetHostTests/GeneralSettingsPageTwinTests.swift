@@ -124,7 +124,7 @@ private final class GeneralTwinColumn: HostView {
     }
 }
 
-private final class GeneralTwinStage: HostView {
+final class GeneralTwinStage: HostView {
     private let size: NSSize
 
     init(_ page: NSView, size: NSSize) {

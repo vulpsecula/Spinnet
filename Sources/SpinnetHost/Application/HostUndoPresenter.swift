@@ -40,12 +40,12 @@ final class HostUndoPresenter {
         return offer
     }
 
-    func suggest(_ title: String, detail: String? = nil, action: String, perform: @escaping () -> Void) {
+    func suggest(_ title: String, detail: String? = nil, symbol: String? = "exclamationmark.circle", action: String, perform: @escaping () -> Void) {
         end()
         toast.present(for: Self.duration) { chip in
             chip.text = title
             chip.reason = detail
-            chip.symbolName = "exclamationmark.circle"
+            chip.symbolName = symbol
             chip.setAction(action, accessibilityLabel: action) { [weak self] in
                 self?.toast.dismiss()
                 perform()
@@ -53,9 +53,9 @@ final class HostUndoPresenter {
         }
     }
 
-    func tell(_ title: String, detail: String? = nil) {
+    func tell(_ title: String, detail: String? = nil, for duration: TimeInterval = 3) {
         end()
-        toast.present(for: 3) { chip in
+        toast.present(for: duration) { chip in
             chip.text = title
             chip.reason = detail
             chip.symbolName = detail == nil ? HostToastChip.symbol(for: title) : nil

@@ -2,12 +2,15 @@
 set -euo pipefail
 
 usage() {
-    printf 'usage: %s [--official] [--test] [--install-plugins DIR] [run|--debug|--logs|--telemetry|--verify|--lifecycle-check]\n' "$0"
+    printf 'usage: %s [--official] [--test] [--install-plugins DIR] [--import-configuration FILE] [run|--debug|--logs|--telemetry|--verify|--lifecycle-check]\n' "$0"
     printf '       %s --package\n' "$0"
     printf '       %s [--official] --test --erase\n' "$0"
+    printf '       %s [--official] [--test] --export-configuration FILE\n' "$0"
     printf '\n--install-plugins installs or updates every .spinnetplugin package in DIR,\n'
     printf 'or in DIR/Plugins for a SpinnetPlugins checkout, into your saved data through\n'
     printf 'the install-and-update path the Library uses, before the app opens.\n'
+    printf '%s\n' '--import-configuration replaces your saved Menu, Plugins and settings with a .spinnetconfig file, or a folder one was unpacked into.'
+    printf '%s\n' '--export-configuration writes them to FILE from the app built last, without building or quitting it.'
     printf '%s\n' '--verify reports the installed Plugin versions saved on disk once the app has stayed up.'
     printf '%s\n' '--official (or SPINNET_OFFICIAL_BUILD=1) builds an Official Build, with its Trial and Activation.'
     printf '%s\n' '--test builds Spinnet Test, a separate app that starts empty every time and never reads or writes your saved data.'
@@ -52,16 +55,30 @@ BUILD_CONFIGURATION="${SPINNET_BUILD_CONFIGURATION:-debug}"
 [[ "$BUILD_CONFIGURATION" == debug || "$BUILD_CONFIGURATION" == release ]] || reject_arguments
 [[ "$TEST_BUILD" == 0 || "$BUILD_CONFIGURATION" == debug ]] || reject_arguments
 SWIFT_BUILD_ARGUMENTS+=(-c "$BUILD_CONFIGURATION")
+absolute_path() {
+    case "$1" in
+        /*) printf '%s' "$1" ;;
+        *) printf '%s/%s' "$PWD" "$1" ;;
+    esac
+}
+EXPORT_FILE=""
+if [[ "${1-}" == --export-configuration ]]; then
+    [[ $# -eq 2 && -n "$2" && "$BUILD_CONFIGURATION" == debug ]] || reject_arguments
+    EXPORT_FILE="$(absolute_path "$2")"
+    set -- --export-configuration
+fi
 INSTALL_PLUGINS_DIR=""
-if [[ "${1-}" == --install-plugins ]]; then
-    [[ $# -ge 2 && -n "$2" ]] || reject_arguments
-    INSTALL_PLUGINS_DIR="$2"
+IMPORT_SOURCE=""
+while [[ "${1-}" == --install-plugins || "${1-}" == --import-configuration ]]; do
+    [[ $# -ge 2 && -n "$2" && "$BUILD_CONFIGURATION" == debug ]] || reject_arguments
+    if [[ "$1" == --install-plugins ]]; then INSTALL_PLUGINS_DIR="$2"; else IMPORT_SOURCE="$(absolute_path "$2")"; fi
     shift 2
     case "${1-run}" in
         run|--lifecycle-check|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify) ;;
+        --install-plugins|--import-configuration) ;;
         *) reject_arguments ;;
     esac
-fi
+done
 MODE="${1-run}"
 case "$MODE" in
     -h|--help)
@@ -70,7 +87,10 @@ case "$MODE" in
         exit 0
         ;;
     --erase)
-        [[ $# -eq 1 && "$TEST_BUILD" == 1 && -z "$INSTALL_PLUGINS_DIR" ]] || reject_arguments
+        [[ $# -eq 1 && "$TEST_BUILD" == 1 && -z "$INSTALL_PLUGINS_DIR$IMPORT_SOURCE" ]] || reject_arguments
+        ;;
+    --export-configuration)
+        [[ -n "$EXPORT_FILE" ]] || reject_arguments
         ;;
     run|--package|--lifecycle-check|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify)
         [[ $# -le 1 ]] || reject_arguments
@@ -103,6 +123,10 @@ if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
         exit 1
     fi
     INSTALL_PLUGINS_DIR="$(cd "$INSTALL_PLUGINS_DIR" && pwd)"
+fi
+if [[ -n "$IMPORT_SOURCE" && ! -e "$IMPORT_SOURCE" ]]; then
+    echo "error: missing configuration: $IMPORT_SOURCE" >&2
+    exit 1
 fi
 VERSION_SOURCE="$ROOT_DIR/Sources/SpinnetCore/Plugins/HostCompatibility.swift"
 APP_VERSION="$(sed -nE 's/^[[:space:]]*public static let currentString = "([0-9]+\.[0-9]+\.[0-9]+)"[[:space:]]*$/\1/p' "$VERSION_SOURCE")"
@@ -145,6 +169,14 @@ if [[ "$MODE" == --erase ]]; then
     quit_test_app
     "$APP_BINARY" --erase-test-data
     echo "Erased everything Spinnet Test saved"
+    exit 0
+fi
+if [[ "$MODE" == --export-configuration ]]; then
+    if [[ ! -x "$APP_BINARY" ]]; then
+        echo "error: no $DISPLAY_NAME in $DIST_DIR; build it first" >&2
+        exit 1
+    fi
+    "$APP_BINARY" --export-configuration "$EXPORT_FILE"
     exit 0
 fi
 if [[ "$TEST_BUILD" == 1 && "$MODE" != --package ]]; then
@@ -212,6 +244,47 @@ if [[ "$OFFICIAL_BUILD" == 1 && "$BUILD_CONFIGURATION" == release ]]; then
   <true/>
   <key>SUAllowsPackageUpdates</key>
   <false/>"
+fi
+
+# Only an installed release opens configuration files: a development build
+# would take them over in Finder from the Spinnet in use.
+DOCUMENT_KEYS=""
+if [[ "$BUILD_CONFIGURATION" == release ]]; then
+    DOCUMENT_KEYS="  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>com.vulpsecula.spinnet.configuration</string>
+      <key>UTTypeDescription</key>
+      <string>Spinnet Configuration</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.data</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>spinnetconfig</string>
+        </array>
+      </dict>
+    </dict>
+  </array>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Spinnet Configuration</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Owner</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>com.vulpsecula.spinnet.configuration</string>
+      </array>
+    </dict>
+  </array>"
 fi
 
 SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -335,6 +408,7 @@ cat >"$INFO_PLIST" <<PLIST
   <key>SpinnetSourceRevision</key>
   <string>$SOURCE_REVISION</string>
 $UPDATE_KEYS
+$DOCUMENT_KEYS
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>
@@ -386,6 +460,10 @@ if [[ -n "$SIGNING_IDENTITY" && "$SIGNING_IDENTITY" != "-" ]]; then
 fi
 if [[ "$TEST_BUILD" == 1 && "$MODE" != --package ]]; then
     "$APP_BINARY" --erase-test-data
+fi
+if [[ -n "$IMPORT_SOURCE" ]]; then
+    echo "Importing the configuration $IMPORT_SOURCE"
+    "$APP_BINARY" --import-configuration "$IMPORT_SOURCE"
 fi
 if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
     echo "Installing Plugin packages from $INSTALL_PLUGINS_DIR"

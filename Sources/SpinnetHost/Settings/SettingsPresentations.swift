@@ -9,6 +9,7 @@ final class SettingsPresentations {
         case agreement(PluginManifest), pluginSettings(PluginManifest), installation(PendingPluginInstallation)
         case removal(PendingPluginRemoval), addRepository, repositoryReview(PendingPluginInstallation)
         case updateReview(PluginUpdatesModel.Confirmation), collection, welcomeGuide, slot
+        case configurationImport(PendingConfigurationImport)
     }
 
     private let model: SettingsWindowModel
@@ -72,6 +73,7 @@ final class SettingsPresentations {
         if model.pluginRepositories.asksForRepository { return .addRepository }
         if isVisible, let review = model.pluginRepositories.pendingReview { return .repositoryReview(review) }
         if isVisible, let confirmation = model.pluginUpdates.pendingConfirmation { return .updateReview(confirmation) }
+        if let pending = model.configurationTransfer.pendingImport { return .configurationImport(pending) }
         if model.clipboardHistory.asksBeforeCollecting { return .collection }
         if model.welcomeGuide.isPresented { return .welcomeGuide }
         if model.menuEditor.editingMenuIndex != nil { return .slot }
@@ -88,7 +90,9 @@ final class SettingsPresentations {
         case .repositoryReview(let review): model.pluginRepositories.pendingReview == review
         case .updateReview(let confirmation): model.pluginUpdates.pendingConfirmation?.id == confirmation.id
         case .collection: model.clipboardHistory.asksBeforeCollecting
-        case .welcomeGuide: model.welcomeGuide.isPresented
+        // On a new Mac the guide is open when a configuration file is.
+        case .welcomeGuide: model.welcomeGuide.isPresented && model.configurationTransfer.pendingImport == nil
+        case .configurationImport(let pending): model.configurationTransfer.pendingImport == pending
         case .slot: model.menuEditor.editingMenuIndex != nil
         }
     }
@@ -134,6 +138,10 @@ final class SettingsPresentations {
             case .welcomeGuide: WelcomeGuideSheetViewController(model: model, openURL: openURL,
                                                               openAccessibilitySettings: openAccessibilitySettings)
             case .slot: SlotConfigurationSheetViewController(model: model)
+            case .configurationImport(let pending):
+                ConfigurationImportSheetViewController(pending, appearance: model.appearance,
+                                                       onCancel: model.configurationTransfer.cancelImport,
+                                                       onImport: model.configurationTransfer.confirmImport)
             }
         }
     }
@@ -151,6 +159,7 @@ final class SettingsPresentations {
         case .updateReview(let confirmation): model.pluginUpdates.declineConfirmation(confirmation.id)
         case .collection: model.clipboardHistory.cancelCollecting()
         case .welcomeGuide: model.welcomeGuide.skip()
+        case .configurationImport: model.configurationTransfer.cancelImport()
         case .slot:
             if editor.pendingPresetSetup != nil { editor.cancelPresetSetup() }
             else { editor.editingMenuIndex = nil }

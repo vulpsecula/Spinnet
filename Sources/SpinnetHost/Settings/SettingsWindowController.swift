@@ -251,6 +251,12 @@ final class SettingsWindowController: NSWindowController {
         HostScreenPresence.activateSpinnet()
     }
 
+    func importConfiguration(_ file: URL) {
+        select(page: .general)
+        present()
+        model.configurationTransfer.read(file)
+    }
+
     func refreshMenuSlots() { model.menuEditor.refreshMenuSlots() }
 
     func prepareToQuit(relaunching: Bool) {

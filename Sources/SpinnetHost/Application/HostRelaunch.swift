@@ -16,14 +16,21 @@ enum HostRelaunch {
 
     static var isAvailable: Bool { Bundle.main.bundleURL.pathExtension == "app" }
 
-    static func relaunch() {
+    static func relaunch() { _ = relaunch(onCancel: {}) }
+
+    /// False when Spinnet stays open because nothing could open it again.
+    static func relaunch(onCancel: @escaping () -> Void) -> Bool {
         guard let arguments = shellArguments(waitingFor: ProcessInfo.processInfo.processIdentifier,
-                                             reopening: Bundle.main.bundleURL) else { return }
+                                             reopening: Bundle.main.bundleURL) else { return false }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = arguments
-        do { try process.run() } catch { return }
+        do { try process.run() } catch { return false }
         // A quit the user cancels must not reopen Spinnet when it quits later.
-        HostQuit.shared.quit(relaunching: true, onCancel: { if process.isRunning { process.terminate() } })
+        HostQuit.shared.quit(relaunching: true, onCancel: {
+            if process.isRunning { process.terminate() }
+            onCancel()
+        })
+        return true
     }
 }

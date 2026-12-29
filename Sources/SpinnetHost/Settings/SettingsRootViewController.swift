@@ -40,6 +40,7 @@ final class SettingsRootViewController: HostViewController {
         observe(model.menuEditor) { [weak self] in self?.schedulePresentationUpdate() }
         observe(model.pluginInstaller) { [weak self] in self?.schedulePresentationUpdate() }
         observe(model.clipboardHistory) { [weak self] in self?.schedulePresentationUpdate() }
+        observe(model.configurationTransfer) { [weak self] in self?.schedulePresentationUpdate() }
         reviews = Publishers.Merge3(model.pluginRepositories.$asksForRepository.map { _ in },
                                     model.pluginRepositories.$pendingReview.map { _ in },
                                     model.pluginUpdates.$pendingConfirmation.map { _ in })

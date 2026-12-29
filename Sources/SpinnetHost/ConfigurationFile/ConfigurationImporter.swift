@@ -12,8 +12,11 @@ struct StagedConfiguration {
     /// What the import agrees to and this Mac has not agreed to yet.
     let access: [PluginInstallationReview]
     let startsClipboardCollection: Bool
-    /// The Plugins that need a credential this Mac does not have.
-    let credentialsToEnter: [PluginManifest]
+    /// The credentials this Mac does not have.
+    let credentialsToEnter: [(plugin: PluginManifest, titles: [String])]
+    let slotCount: Int
+    let overrideCount: Int
+    let packageRoots: [PluginID: URL]
     let folder: URL
 
     func discard() { try? FileManager.default.removeItem(at: folder) }
@@ -157,6 +160,7 @@ struct ConfigurationImporter {
         let registry: PluginRegistry
         let grants: PluginCapabilityGrantStore
         let settings: PluginSettingsStore
+        var slots: [MenuSlotConfiguration] = []
         do {
             (registry, grants) = try incoming.loadPlugins()
             settings = try PluginSettingsStore(fileURL: incoming.url(SavedDataFiles.pluginSettings))
@@ -164,6 +168,7 @@ struct ConfigurationImporter {
             if let stored = try store.load() {
                 let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
                 if migrated != stored { try store.save(migrated) }
+                slots = migrated.menu.slots
             }
         } catch {
             throw ConfigurationFileError.damaged("\(error)")
@@ -174,15 +179,24 @@ struct ConfigurationImporter {
         let policy = incoming.exists(ConfigurationFile.Name.clipboardHistory)
             ? try read(incoming.url(ConfigurationFile.Name.clipboardHistory), ConfigurationFile.ClipboardPolicy.self) : nil
         let collects = policy?.collecting == true
+        var credentials: [(plugin: PluginManifest, titles: [String])] = []
+        for manifest in plugins {
+            let values = manifest.resolvedSettings(stored: settings.values(for: manifest.id))
+            let missing = manifest.missingSettings(in: values) { hasSecret(manifest.id, $0) }.filter { $0.kind == .credential }
+            if !missing.isEmpty { credentials.append((manifest, missing.map { $0.title ?? localized("Credential") })) }
+        }
+        var packageRoots: [PluginID: URL] = [:]
+        for (id, name) in try incoming.installedIndex() {
+            packageRoots[PluginID(id)] = incoming.pluginsDirectory.appendingPathComponent(name, isDirectory: true)
+        }
         return StagedConfiguration(
             exportedAt: manifest.exportedAt, spinnetVersion: manifest.spinnetVersion, plugins: plugins,
             refusedPlugins: registry.refusedPlugins(),
             access: newAccess(of: plugins, agreed: agreed),
             startsClipboardCollection: collects && !defaults.bool(forKey: ClipboardHistorySettingsModel.Keys.collectionAsked),
-            credentialsToEnter: plugins.filter { manifest in
-                manifest.missingSettings(in: manifest.resolvedSettings(stored: settings.values(for: manifest.id)),
-                                         hasSecret: { hasSecret(manifest.id, $0) }).contains { $0.kind == .credential }
-            },
+            credentialsToEnter: credentials,
+            slotCount: slots.count, overrideCount: slots.reduce(0) { $0 + $1.appOverrides.count },
+            packageRoots: packageRoots,
             folder: incoming.directory
         )
     }
