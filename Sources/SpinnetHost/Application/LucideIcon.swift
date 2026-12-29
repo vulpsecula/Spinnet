@@ -104,6 +104,15 @@ struct LucideIcon: Hashable {
     private static let grid: CGFloat = 24
     static let lineWidth: CGFloat = 1.75
     static let glyphScale: CGFloat = 0.91
+    /// In points, however small the icon is drawn.
+    static let thinnestLine: CGFloat = 1.4
+    static let thinnestCheckLine: CGFloat = 1.75
+
+    /// On the grid, for an icon drawn at `size` points.
+    func lineWidth(size: CGFloat) -> CGFloat {
+        let thinnest = self == .check ? Self.thinnestCheckLine : Self.thinnestLine
+        return max(Self.lineWidth, thinnest * Self.grid / (size * Self.glyphScale))
+    }
 
     func outline(size: CGFloat, part: (CGRect) -> CGAffineTransform = { _ in .identity }) -> CGPath? {
         let scale = size * Self.glyphScale / Self.grid
@@ -117,8 +126,9 @@ struct LucideIcon: Hashable {
             var moveOnGrid = toPoints.concatenating(move).concatenating(toPoints.inverted())
             lines.append(line.copy(using: &moveOnGrid) ?? line)
         }
+        let lineWidth = lineWidth(size: size)
         func stroke(_ line: CGPath) -> CGPath {
-            line.copy(strokingWithWidth: Self.lineWidth, lineCap: .round, lineJoin: .round, miterLimit: 1)
+            line.copy(strokingWithWidth: lineWidth, lineCap: .round, lineJoin: .round, miterLimit: 1)
         }
         guard isSolid, let body = lines.first else {
             let strokes = CGMutablePath()

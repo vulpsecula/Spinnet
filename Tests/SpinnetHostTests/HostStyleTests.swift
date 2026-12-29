@@ -88,6 +88,17 @@ final class HostStyleTests: XCTestCase {
         }
     }
 
+    func testSmallIconsKeepALineThickEnoughToSee() throws {
+        func points(_ icon: LucideIcon, _ size: CGFloat) -> CGFloat { icon.lineWidth(size: size) * size * LucideIcon.glyphScale / 24 }
+        for size in stride(from: CGFloat(10), through: 32, by: 1) {
+            XCTAssertGreaterThanOrEqual(points(.undo2, size), 1.4 - 0.001, "\(size)")
+            XCTAssertGreaterThanOrEqual(points(.check, size), 1.75 - 0.001, "\(size)")
+        }
+        XCTAssertEqual(LucideIcon.undo2.lineWidth(size: 32), LucideIcon.lineWidth)
+        let bar = try XCTUnwrap(LucideIcon("bar", "M5 12h14").outline(size: 14)).boundingBoxOfPath
+        XCTAssertEqual(bar.height, 1.4, accuracy: 0.01)
+    }
+
     func testRepeatedPartsOfAnIconLookAlike() throws {
         for scale in [1, 2] {
             for size in stride(from: CGFloat(11), through: 20, by: 1) {
@@ -97,8 +108,11 @@ final class HostStyleTests: XCTestCase {
                     let columns = (0..<dots[0].count).map { x in dots.reduce(0) { $0 + $1[x] } }
                     let pitch = Int((size * CGFloat(scale) * LucideIcon.glyphScale * 7 / 24).rounded())
                     let first = try XCTUnwrap(columns.firstIndex { $0 > 0 }, id)
-                    let runs = (0..<3).map { columns[(first + $0 * pitch)..<(first + ($0 + 1) * pitch)].reduce(0, +) }
-                    XCTAssertEqual(runs.reduce(0, +), columns.reduce(0, +), id)
+                    var runs = (0..<3).map { columns[(first + $0 * pitch)..<(first + ($0 + 1) * pitch)].reduce(0, +) }
+                    // A dot's faint edge can reach into the next run; the last dot's edge is what the first run lacks.
+                    let edge = columns[(first + 3 * pitch)...]
+                    XCTAssertLessThanOrEqual(edge.dropFirst().reduce(0, +), 0, id)
+                    runs[0] += edge.reduce(0, +)
                     XCTAssertLessThanOrEqual((runs.max() ?? 0) - (runs.min() ?? 0), 12, "\(id): \(runs)")
 
                     let rows = try ink(.chevronsUpDown, size: size, scale: scale, asImage: asImage).map { $0.reduce(0, +) }
