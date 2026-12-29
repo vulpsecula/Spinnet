@@ -45,6 +45,20 @@ final class HostWindowShadow {
     }
 }
 
+/// The window for a shadow that is attached to its caster.
+final class HostShadowPanel: HostPanel {
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = true
+        animationBehavior = .none
+    }
+
+    /// macOS keeps windows below the menu bar, which would part the shadow
+    /// from a caster near the top of the screen.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
 /// Draws the shadows outside the caster only: it is translucent, and a shadow
 /// under it would darken it.
 final class HostWindowShadowView: HostView {

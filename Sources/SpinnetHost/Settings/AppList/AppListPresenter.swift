@@ -160,11 +160,7 @@ final class AppListPanel: HostPanel {
     }
 
     static func makeShadow() -> HostWindowShadow {
-        let window = AppListShadowPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.hidesOnDeactivate = true
-        window.animationBehavior = .none
-        return HostWindowShadow(window: window, margin: 80, casts: shadows)
+        HostWindowShadow(window: HostShadowPanel(), margin: 80, casts: shadows)
     }
 
     static func shadows(dark: Bool) -> [NSShadow] {
@@ -192,12 +188,6 @@ final class AppListPanel: HostPanel {
         }
         return true
     }
-}
-
-private final class AppListShadowPanel: HostPanel {
-    /// macOS keeps windows below the menu bar, which would part the shadow
-    /// from a list near the top of the screen.
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 private final class AppListSurface: HostView {

@@ -352,6 +352,14 @@ glass panel is solid white.
 On a white panel glass has nothing to bend, so in Light a glass button or
 pop-up has a 0.5 pt hairline, black at 12%, and a short shadow outside it.
 
+**A floating panel in a borderless window** (the App list, the toast) is
+round all the way out: its content is clipped to the corner radius, because
+glass darkens the square corners of its window, and `HostWindowShadow` casts
+its shadow, because the system's draws a black line around it. Check such a
+panel on a real screen, Light and Dark, over a light part of the stage: a
+capture from beyond the screens shows neither fault.
+`BorderlessWindowGuardTests` lists every borderless window.
+
 **Cards** hold reading content in one layer, never a border inside a border.
 
 Only rounded rectangles, capsules and circles carry glass. Reduce
