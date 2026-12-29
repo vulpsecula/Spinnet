@@ -6,13 +6,13 @@ import SpinnetWindowing
 /// system's window shadow adds a dark line. The shadow has a window of its own
 /// behind it, which clicks pass through.
 final class HostWindowShadow {
-    static let margin: CGFloat = 40
-
     let window: NSPanel
-    let view = HostWindowShadowView()
+    let view: HostWindowShadowView
 
-    init(window: NSPanel = HostFeedbackPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 112))) {
+    init(window: NSPanel = HostFeedbackPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 112)),
+         margin: CGFloat = 40, casts: @escaping (_ dark: Bool) -> [NSShadow] = { [HostToastChip.shadow(dark: $0)] }) {
         self.window = window
+        view = HostWindowShadowView(margin: margin, casts: casts)
         window.ignoresMouseEvents = true
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -41,23 +41,30 @@ final class HostWindowShadow {
     private func fit(_ caster: NSWindow, cornerRadius: CGFloat) {
         view.cornerRadius = cornerRadius
         window.appearance = caster.appearance
-        window.setFrame(caster.frame.insetBy(dx: -Self.margin, dy: -Self.margin), display: true)
+        window.setFrame(caster.frame.insetBy(dx: -view.margin, dy: -view.margin), display: true)
     }
 }
 
-/// Draws the shadow outside the chip only: the chip is translucent, and a
-/// shadow under it would darken it.
+/// Draws the shadows outside the caster only: it is translucent, and a shadow
+/// under it would darken it.
 final class HostWindowShadowView: HostView {
     var cornerRadius: CGFloat = HostStyle.Radius.chip { didSet { needsLayout = true } }
-    private let cast = CALayer()
+    let margin: CGFloat
+    private let casts: (Bool) -> [NSShadow]
+    private let layers: [CALayer]
     private let outside = CAShapeLayer()
 
-    override init() {
+    init(margin: CGFloat, casts: @escaping (_ dark: Bool) -> [NSShadow]) {
+        self.margin = margin
+        self.casts = casts
+        layers = casts(false).map { _ in CALayer() }
         super.init()
         outside.fillRule = .evenOdd
         layer?.mask = outside
-        layer?.addSublayer(cast)
-        cast.shadowOpacity = 1
+        for cast in layers {
+            cast.shadowOpacity = 1
+            layer?.addSublayer(cast)
+        }
         setAccessibilityElement(false)
         refreshLayerColors()
     }
@@ -66,27 +73,30 @@ final class HostWindowShadowView: HostView {
 
     override func layout() {
         super.layout()
-        let chip = bounds.insetBy(dx: HostWindowShadow.margin, dy: HostWindowShadow.margin)
-        guard chip.width > 0, chip.height > 0 else { return }
-        let radius = min(cornerRadius, min(chip.width, chip.height) / 2)
-        let outline = CGPath(roundedRect: chip, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        let caster = bounds.insetBy(dx: margin, dy: margin)
+        guard caster.width > 0, caster.height > 0 else { return }
+        let radius = min(cornerRadius, min(caster.width, caster.height) / 2)
+        let outline = CGPath(roundedRect: caster, cornerWidth: radius, cornerHeight: radius, transform: nil)
         let around = CGMutablePath()
         around.addRect(bounds)
         around.addPath(outline)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        cast.frame = bounds
-        cast.shadowPath = outline
+        for cast in layers {
+            cast.frame = bounds
+            cast.shadowPath = outline
+        }
         outside.frame = bounds
         outside.path = around
         CATransaction.commit()
     }
 
     override func updateLayerColors() {
-        let shadow = HostToastChip.shadow(dark: effectiveAppearance.isDark)
-        cast.shadowColor = shadow.shadowColor?.cgColor
-        cast.shadowRadius = shadow.shadowBlurRadius
-        // The layer's y grows downwards in a flipped view, a shadow's upwards.
-        cast.shadowOffset = CGSize(width: 0, height: isFlipped ? -shadow.shadowOffset.height : shadow.shadowOffset.height)
+        for (cast, shadow) in zip(layers, casts(effectiveAppearance.isDark)) {
+            cast.shadowColor = shadow.shadowColor?.cgColor
+            cast.shadowRadius = shadow.shadowBlurRadius
+            // The layer's y grows downwards in a flipped view, a shadow's upwards.
+            cast.shadowOffset = CGSize(width: 0, height: isFlipped ? -shadow.shadowOffset.height : shadow.shadowOffset.height)
+        }
     }
 }

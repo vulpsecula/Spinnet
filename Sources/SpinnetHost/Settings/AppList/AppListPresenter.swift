@@ -160,11 +160,22 @@ final class AppListPanel: HostPanel {
     }
 
     static func makeShadow() -> HostWindowShadow {
-        let window = HostPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let window = AppListShadowPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = true
         window.animationBehavior = .none
-        return HostWindowShadow(window: window)
+        return HostWindowShadow(window: window, margin: 80, casts: shadows)
+    }
+
+    static func shadows(dark: Bool) -> [NSShadow] {
+        func cast(drop: CGFloat, blur: CGFloat, light: CGFloat, dark darkAlpha: CGFloat) -> NSShadow {
+            let shadow = NSShadow()
+            shadow.shadowColor = dark ? NSColor(white: 0, alpha: darkAlpha) : HostStyle.rgb(0x142450, alpha: light)
+            shadow.shadowOffset = NSSize(width: 0, height: -drop)
+            shadow.shadowBlurRadius = blur
+            return shadow
+        }
+        return [cast(drop: 14, blur: 20, light: 0.26, dark: 0.5), cast(drop: 2, blur: 3, light: 0.1, dark: 0.2)]
     }
 
     override var canBecomeKey: Bool { true }
@@ -183,6 +194,12 @@ final class AppListPanel: HostPanel {
     }
 }
 
+private final class AppListShadowPanel: HostPanel {
+    /// macOS keeps windows below the menu bar, which would part the shadow
+    /// from a list near the top of the screen.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
 private final class AppListSurface: HostView {
     private let glass = SettingsGlassView(cornerRadius: AppListPanel.cornerRadius)
     private let tint = HostView()
@@ -191,6 +208,10 @@ private final class AppListSurface: HostView {
     init(content: NSView) {
         self.content = content
         super.init()
+        // The glass casts a shadow of its own, which would end square at the window's edges.
+        layer?.cornerRadius = AppListPanel.cornerRadius
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
         tint.layer?.cornerRadius = AppListPanel.cornerRadius
         tint.layer?.cornerCurve = .continuous
         tint.layer?.borderWidth = HostStyle.Settings.hairline

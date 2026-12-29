@@ -114,7 +114,7 @@ final class HostToastPresenterTests: XCTestCase {
     }
 
     func testTheShadowFallsBelowTheChipAndNotUnderIt() throws {
-        let view = HostWindowShadowView()
+        let view = HostWindowShadow().view
         view.frame = NSRect(x: 0, y: 0, width: 200, height: 112)
         view.layoutSubtreeIfNeeded()
         let mask = try XCTUnwrap(view.layer?.mask as? CAShapeLayer)
