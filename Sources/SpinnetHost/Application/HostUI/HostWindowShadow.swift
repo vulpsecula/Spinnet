@@ -1,17 +1,18 @@
 import AppKit
 import SpinnetWindowing
 
-/// The chip fills its window, so a shadow drawn there is cut off at the edges,
-/// and the system's window shadow adds a dark line. The shadow has a window of
-/// its own behind it, which clicks pass through.
-final class HostToastShadow {
+/// For a borderless window its content fills, such as the toast or the App
+/// list: a shadow drawn in that window is cut off at the edges, and the
+/// system's window shadow adds a dark line. The shadow has a window of its own
+/// behind it, which clicks pass through.
+final class HostWindowShadow {
     static let margin: CGFloat = 40
 
-    let window: HostFeedbackPanel
-    let view = HostToastShadowView()
+    let window: NSPanel
+    let view = HostWindowShadowView()
 
-    init() {
-        window = HostFeedbackPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 112))
+    init(window: NSPanel = HostFeedbackPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 112))) {
+        self.window = window
         window.ignoresMouseEvents = true
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -20,19 +21,33 @@ final class HostToastShadow {
         window.contentView = view
     }
 
-    func show(behind chip: NSWindow, cornerRadius: CGFloat) {
-        view.cornerRadius = cornerRadius
-        window.appearance = chip.appearance
-        window.setFrame(chip.frame.insetBy(dx: -Self.margin, dy: -Self.margin), display: true)
-        window.order(.below, relativeTo: chip.windowNumber)
+    func show(behind caster: NSWindow, cornerRadius: CGFloat) {
+        fit(caster, cornerRadius: cornerRadius)
+        window.order(.below, relativeTo: caster.windowNumber)
     }
 
-    func hide() { window.orderOut(nil) }
+    /// Follows a window that belongs to another one, as its child.
+    func attach(to caster: NSWindow, cornerRadius: CGFloat) {
+        fit(caster, cornerRadius: cornerRadius)
+        window.level = caster.level
+        caster.addChildWindow(window, ordered: .below)
+    }
+
+    func hide() {
+        window.parent?.removeChildWindow(window)
+        window.orderOut(nil)
+    }
+
+    private func fit(_ caster: NSWindow, cornerRadius: CGFloat) {
+        view.cornerRadius = cornerRadius
+        window.appearance = caster.appearance
+        window.setFrame(caster.frame.insetBy(dx: -Self.margin, dy: -Self.margin), display: true)
+    }
 }
 
 /// Draws the shadow outside the chip only: the chip is translucent, and a
 /// shadow under it would darken it.
-final class HostToastShadowView: HostView {
+final class HostWindowShadowView: HostView {
     var cornerRadius: CGFloat = HostStyle.Radius.chip { didSet { needsLayout = true } }
     private let cast = CALayer()
     private let outside = CAShapeLayer()
@@ -51,7 +66,7 @@ final class HostToastShadowView: HostView {
 
     override func layout() {
         super.layout()
-        let chip = bounds.insetBy(dx: HostToastShadow.margin, dy: HostToastShadow.margin)
+        let chip = bounds.insetBy(dx: HostWindowShadow.margin, dy: HostWindowShadow.margin)
         guard chip.width > 0, chip.height > 0 else { return }
         let radius = min(cornerRadius, min(chip.width, chip.height) / 2)
         let outline = CGPath(roundedRect: chip, cornerWidth: radius, cornerHeight: radius, transform: nil)

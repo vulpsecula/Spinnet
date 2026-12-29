@@ -13,7 +13,8 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
     private let catalog: AppCatalog
     var chooseInFinder: () -> URL? = AppListPresenter.runOpenPanel
 
-    private var panel: AppListPanel?
+    private(set) var panel: AppListPanel?
+    private(set) var shadow: HostWindowShadow?
     private(set) var listView: AppListView?
     private weak var anchor: NSView?
     private var monitor: Any?
@@ -59,6 +60,9 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
         panel.setFrame(frame(size: view.intrinsicContentSize, under: anchor, in: parent), display: false)
         parent.addChildWindow(panel, ordered: .above)
         panel.makeKeyAndOrderFront(nil)
+        let shadow = AppListPanel.makeShadow()
+        shadow.attach(to: panel, cornerRadius: AppListPanel.cornerRadius)
+        self.shadow = shadow
         _ = panel.makeFirstResponder(view.search.field)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
             guard let self, let panel = self.panel, event.window !== panel else { return event }
@@ -80,6 +84,8 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
         panel.delegate = nil
+        shadow?.hide()
+        shadow = nil
         let parent = panel.parent
         let wasKey = panel.isKeyWindow
         parent?.removeChildWindow(panel)
@@ -134,7 +140,9 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
     }
 }
 
-private final class AppListPanel: HostPanel {
+final class AppListPanel: HostPanel {
+    static let cornerRadius = HostStyle.Settings.Radius.md
+
     var onFinder: () -> Void = {}
     var onClose: () -> Void = {}
 
@@ -142,13 +150,21 @@ private final class AppListPanel: HostPanel {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = false
         isReleasedWhenClosed = false
         hidesOnDeactivate = true
         level = .popUpMenu
         animationBehavior = .none
         setAccessibilityLabel(localized("Apps"))
         contentView = AppListSurface(content: content)
+    }
+
+    static func makeShadow() -> HostWindowShadow {
+        let window = HostPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = true
+        window.animationBehavior = .none
+        return HostWindowShadow(window: window)
     }
 
     override var canBecomeKey: Bool { true }
@@ -168,15 +184,16 @@ private final class AppListPanel: HostPanel {
 }
 
 private final class AppListSurface: HostView {
-    private let glass = SettingsGlassView(cornerRadius: HostStyle.Settings.Radius.md)
+    private let glass = SettingsGlassView(cornerRadius: AppListPanel.cornerRadius)
     private let tint = HostView()
     private let content: NSView
 
     init(content: NSView) {
         self.content = content
         super.init()
-        tint.layer?.cornerRadius = HostStyle.Settings.Radius.md
+        tint.layer?.cornerRadius = AppListPanel.cornerRadius
         tint.layer?.cornerCurve = .continuous
+        tint.layer?.borderWidth = HostStyle.Settings.hairline
         for view in [glass, tint, content] { addSubview(view) }
         setAccessibilityElement(false)
         refreshLayerColors()
@@ -184,7 +201,10 @@ private final class AppListSurface: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override func updateLayerColors() { tint.layer?.backgroundColor = OpenMenuPanel.tint.cgColor }
+    override func updateLayerColors() {
+        tint.layer?.backgroundColor = OpenMenuPanel.tint.cgColor
+        tint.layer?.borderColor = HostStyle.Chrome.line(0.12).cgColor
+    }
 
     override func layout() {
         super.layout()

@@ -53,7 +53,7 @@ final class HostToastPresenter {
 
     private let panel: HostFeedbackPanel
     private let chip = HostToastChip(text: "")
-    let shadow = HostToastShadow()
+    let shadow = HostWindowShadow()
     private let displayDuration: TimeInterval
     private let schedule: Schedule
     let placement: HostFeedbackPlacement

@@ -124,6 +124,32 @@ final class AppListTests: XCTestCase {
         }
     }
 
+    func testTheListCastsItsOwnShadowWithoutTheSystemsDarkLine() throws {
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let anchor = NSView(frame: NSRect(x: 100, y: 500, width: 128, height: 28))
+        window.contentView?.addSubview(anchor)
+        window.orderFrontRegardless()
+        let list = AppListPresenter(alignment: .trailing, catalog: catalog(running: [safari]),
+                                    content: { AppListContent() }, onChoose: { _ in })
+        list.present(under: anchor)
+        let panel = try XCTUnwrap(list.panel)
+        let shadow = try XCTUnwrap(list.shadow)
+        XCTAssertFalse(panel.hasShadow, "The system's shadow draws a dark line")
+        XCTAssertFalse(shadow.window.hasShadow)
+        XCTAssertTrue(shadow.window.isVisible)
+        XCTAssertTrue(shadow.window.parent === panel)
+        XCTAssertEqual(shadow.window.frame, panel.frame.insetBy(dx: -HostWindowShadow.margin, dy: -HostWindowShadow.margin))
+        XCTAssertTrue(shadow.window.requestedIgnoresMouseEvents, "Clicks beside the list reach what is there")
+        XCTAssertFalse(shadow.window.canBecomeKey)
+        XCTAssertEqual(shadow.view.cornerRadius, AppListPanel.cornerRadius)
+
+        list.close()
+        XCTAssertFalse(shadow.window.isVisible, "It goes away with the list")
+        XCTAssertNil(shadow.window.parent)
+    }
+
     func testAnAppParameterShowsTheAppAndSaysWhenItIsGone() {
         var written: [String] = []
         let view = AppParameterView(value: "/System/Applications/Calculator.app", label: "App") { written.append($0) }

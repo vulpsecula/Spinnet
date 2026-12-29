@@ -985,7 +985,7 @@ final class UISnapshotTests: XCTestCase {
         return list.flatMap { CGImage(windowListFromArrayScreenBounds: .null, windowArray: $0, imageOption: [.bestResolution]) }
     }
 
-    func testHostToastShadowOnScreen() throws {
+    func testHostWindowShadowOnScreen() throws {
         guard Self.capturesOnScreen else { throw XCTSkip("Needs SPINNET_UI_SNAPSHOT_ONSCREEN=1") }
         let beyond = CGRect(x: -6000, y: 0, width: 1440, height: 900)
         let placement = HostFeedbackPlacement(screens: { [FocusedWindowScreen(frame: beyond, visibleFrame: beyond)] },
@@ -999,15 +999,47 @@ final class UISnapshotTests: XCTestCase {
             }
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
             let captured = try XCTUnwrap(capture([presenter.window, presenter.shadow.window]))
-            let area = CGRect(x: 0, y: 0, width: captured.width + 80, height: captured.height + 80)
-            let context = try XCTUnwrap(CGContext(data: nil, width: Int(area.width), height: Int(area.height), bitsPerComponent: 8,
-                                                  bytesPerRow: 0, space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
-                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.setFillColor(gray: appearance == "dark" ? 0.35 : 0.94, alpha: 1)
-            context.fill(area)
-            context.draw(captured, in: CGRect(x: 40, y: 40, width: captured.width, height: captured.height))
-            try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
-                .write(to: directory.appendingPathComponent("host-toast-shadow-\(appearance).png"))
+            try writeOverGrey(captured, "host-toast-shadow-\(appearance)", dark: appearance == "dark")
+        }
+    }
+
+    private func writeOverGrey(_ captured: CGImage, _ name: String, dark: Bool) throws {
+        let area = CGRect(x: 0, y: 0, width: captured.width + 80, height: captured.height + 80)
+        let context = try XCTUnwrap(CGContext(data: nil, width: Int(area.width), height: Int(area.height), bitsPerComponent: 8,
+                                              bytesPerRow: 0, space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(gray: dark ? 0.35 : 0.94, alpha: 1)
+        context.fill(area)
+        context.draw(captured, in: CGRect(x: 40, y: 40, width: captured.width, height: captured.height))
+        try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
+            .write(to: directory.appendingPathComponent("\(name).png"))
+    }
+
+    /// The panel is ordered in without becoming key: drawn, it would take the
+    /// user's keyboard.
+    func testAppListShadowOnScreen() throws {
+        guard Self.capturesOnScreen else { throw XCTSkip("Needs SPINNET_UI_SNAPSHOT_ONSCREEN=1") }
+        let app = { (name: String) in ListedApp(at: URL(fileURLWithPath: "/System/Applications/\(name).app")) }
+        let catalog = AppCatalog(defaults: TestDefaults.open(), running: { ["Calendar", "Mail", "Notes"].map(app) },
+                                 installed: { ["Books", "Maps", "Music", "Photos"].map(app) },
+                                 runInBackground: { $0() }, deliver: { $0() })
+        catalog.refresh {}
+        try eachAppearance { appearance in
+            let list = AppListView(model: AppListModel(catalog: catalog) { AppListContent() }, listHeight: 208)
+            let panel = AppListPanel(content: list)
+            panel.hidesOnDeactivate = false
+            let shadow = AppListPanel.makeShadow()
+            shadow.window.hidesOnDeactivate = false
+            defer { shadow.hide(); panel.orderOut(nil) }
+            panel.setFrame(NSRect(origin: NSPoint(x: -6000, y: 0), size: list.intrinsicContentSize), display: false)
+            panel.orderFrontRegardless()
+            for system in [true, false] {
+                panel.hasShadow = system
+                if !system { shadow.attach(to: panel, cornerRadius: AppListPanel.cornerRadius) }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+                try writeOverGrey(try XCTUnwrap(capture(system ? [panel] : [panel, shadow.window])),
+                                  "app-list-\(system ? "system" : "own")-shadow-\(appearance)", dark: appearance == "dark")
+            }
         }
     }
 
