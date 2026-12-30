@@ -96,7 +96,8 @@ Spinnet ships empty by design. MIT-licensed Official Plugins live in **[SpinnetP
 | **Selection & Text** | **Copy Selected Text** · **Cut** · **Paste** · **Smart Jump** (open a link, path, or search from selection) · **Translator** · **Bob** |
 | **Screen & Windows** | **Screenshot** (area, window, full screen) · **Shottr** · **Window Position** (centre, maximise, half-screen tiles) · **Current App** (close window, quit App) |
 | **Open & Shortcuts** | **Open Application** · **Open URL** (fetches site icons over cookie-free HTTPS) · **Open File** · **Open Folder** · **Run Keyboard Shortcut** · **Run macOS Service** · **Run Shortcut** |
-| **Tools & System** | **Clipboard History** · **Keep Awake** · **Homebrew** (search, inspect, update, services, taps, doctor, cleanup) · **System Monitor** · **Spotify** |
+| **Current App Tools** | **Finder** (paths, folders, terminal, Quick Look) · **Go to Directory** (jump an Open or Save panel to a folder) · **Safari** · **Google Chrome** · **Music** · **Spotify** |
+| **Tools & System** | **Clipboard History** · **Keep Awake** · **Homebrew** (search, inspect, update, services, taps, doctor, cleanup) · **System Monitor** |
 
 ## How it fits together
 
