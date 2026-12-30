@@ -13,7 +13,7 @@ final class PointerFeedbackGuardTests: XCTestCase {
         "OpenMenuPanelView": "keeps clicks from what lies behind it", "SettingsOpenMenuPanelLayer": "closes the panel for a click outside it",
         "MenuSizeSliderView": "holds TrackingSlider", "ClipboardHistoryImageScrollView": "pans its picture",
         "ClipboardHistoryTable": "its rows answer", "PageCellView": "its collection view items install the feedback",
-        "PinnedWindowPictureView": "a pinned picture without controls", "WelcomeGuidePracticeSourceView": "text that a click selects",
+        "PinnedWindowPictureView": "a pinned picture without controls",
         "AppListRowView": "a list row highlighted by the pointer", "HostMenuRow": "a menu row highlighted by the pointer",
         "RadialMenuView": "the Menu highlights its own Slots", "PluginCardPressRecognizer": "the press look of a Plugin card",
         "SettingsDragHandleView": "a drag handle with the open hand", "PageNSCollectionView": "its cells answer",
