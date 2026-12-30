@@ -40,9 +40,8 @@ closes its authorization channel and stops the supervised process tree. Errors
 remain native output and failure results, with no automatic retry or rollback.
 
 Tasks need no background component and no Login Items approval: nothing of
-Spinnet runs as root. The Host removes the component that 1.0.0-beta.6.1 and
-earlier installed. A Task journal from those versions keeps its recorded
-result and is never launched again.
+Spinnet runs as root. A Task journal from 1.0.0-beta.6.1 and earlier keeps its
+recorded result and is never launched again.
 
 Doctor's native brew repairs remain typed. Suggestions requiring commands
 outside this profile remain manual guidance rather than arbitrary elevated
