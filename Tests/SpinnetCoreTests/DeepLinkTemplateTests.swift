@@ -68,6 +68,27 @@ final class DeepLinkTemplateTests: XCTestCase {
         }
     }
 
+    func testTemplateIdentifiersAndChoicesKeepTheirASCIIAlphabetsAndLengthLimits() throws {
+        func template(id: String = "scrolling-reverse", key: String = "delay_seconds",
+                      choice: String = "3") -> DeepLinkTemplate {
+            DeepLinkTemplate(id: id, url: "notes://note/{\(key)}", parameters: [
+                .init(key: key, kind: .choice, choices: [choice])
+            ])
+        }
+
+        let limit = String(repeating: "Az09_.-x", count: 8)
+        try template().validate()
+        try template(id: limit, key: limit, choice: limit).validate()
+        try template(choice: "~").validate()
+        for invalid in ["", limit + "a", "a/b", "a b", "é", "a\n"] {
+            XCTAssertThrowsError(try template(id: invalid).validate(), invalid)
+            XCTAssertThrowsError(try template(key: invalid).validate(), invalid)
+            XCTAssertThrowsError(try template(choice: invalid).validate(), invalid)
+        }
+        XCTAssertThrowsError(try template(id: "~").validate())
+        XCTAssertThrowsError(try template(key: "~").validate())
+    }
+
     func testTemplatesDecodeIntoTheExternalAppScope() throws {
         let manifest = try Self.manifest()
         let app = try XCTUnwrap(manifest.scope(for: .openAppLinks)?.externalApps.first)

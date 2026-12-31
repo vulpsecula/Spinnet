@@ -406,7 +406,7 @@ skips checksum validation. Only Release registers Configuration Files with Finde
 ### Standard checks
 
 Run the same checks as [GitHub Actions](.github/workflows/checks.yml) with
-[uv](https://docs.astral.sh/uv/) and Xcode 27.
+[uv](https://docs.astral.sh/uv/) and Xcode 27.3.
 
 ```sh
 ./script/check.py

@@ -20,11 +20,15 @@ final class PluginPagePanelTests: XCTestCase {
 
     private var model: PluginPageModel { harness.windows.pageModel(for: PageHarness.pluginID)! }
 
-    private func show(_ page: JSONValue) throws {
+    private func show(_ page: JSONValue, appKitInitialFocus: String? = nil) throws {
         try harness.open(page)
         window = PluginViewPanelWindow(pageModel: model)
         let model = self.model
         window.onUserClose = { model.close() }
+        if let appKitInitialFocus {
+            window.contentView?.layoutSubtreeIfNeeded()
+            panel.initialFirstResponder = try XCTUnwrap(model.focusTarget(appKitInitialFocus))
+        }
         window.show(near: NSPoint(x: 500, y: 700))
         settle()
     }
@@ -135,6 +139,28 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertNil(harness.sessions.session(for: PageHarness.pluginID), "Escape still closes a panel with no control focused")
     }
 
+    private func tabToButton(_ button: NSButton, backwards: Bool = false) throws {
+        try key(48, backwards ? "\u{19}" : "\t", modifiers: backwards ? .shift : [])
+        if !NSApp.isFullKeyboardAccessEnabled && !button.canBecomeKeyView {
+            // With keyboard navigation off, AppKit omits buttons from the Tab order.
+            XCTAssertTrue(button.acceptsFirstResponder)
+            XCTAssertTrue(panel.makeFirstResponder(button))
+        }
+        try pressSpace(on: button)
+    }
+
+    private func pressSpace(on button: NSButton) throws {
+        guard panel.firstResponder === button else {
+            return XCTFail("Expected \(button) before Space, got \(String(describing: panel.firstResponder))")
+        }
+        try key(49, " ")
+    }
+
+    private func pinButton() throws -> HostCircleButton {
+        let bar = try XCTUnwrap(descendants(HostTitleBar.self, in: panel.contentView!).first)
+        return try XCTUnwrap(bar.subviews.compactMap { $0 as? HostCircleButton }.first(where: \.acceptsFirstResponder))
+    }
+
     func testButtonFocusSurvivesARefreshAndPinRemainsKeyboardReachable() throws {
         let page: JSONValue = .object([
             "id": .string("coffee"), "title": .string("Coffee"),
@@ -147,23 +173,21 @@ final class PluginPagePanelTests: XCTestCase {
             ])])
         ])
         try show(page)
-        try key(48, "\t")
-        try key(49, " ")
+        try tabToButton(pinButton())
         XCTAssertTrue(model.isPinned, "Tab must enter the normal keyboard order, including Pin")
-        try key(48, "\u{19}", modifiers: .shift)
-        try key(49, " ")
+        let timed = try XCTUnwrap(descendants(PluginActionButton.self, in: panel.contentView!).first { $0.title == "For 5 seconds" })
+        try tabToButton(timed, backwards: true)
         guard case .pageActionChosen("coffee", "timed", _, _)? = harness.events.last?.event else {
             return XCTFail("Shift-Tab should reach the last page action")
         }
         try harness.answer(page)
         settle()
-        try key(49, " ")
+        try pressSpace(on: timed)
         guard case .pageActionChosen("coffee", "timed", _, _)? = harness.events.last?.event else {
             return XCTFail("A same-page answer must not steal the keyboard back to the first action")
         }
         try harness.answer(nil)
-        try key(48, "\t")
-        try key(49, " ")
+        try tabToButton(pinButton())
         XCTAssertFalse(model.isPinned, "Pin must remain reachable through the normal Tab order")
     }
 
@@ -179,15 +203,26 @@ final class PluginPagePanelTests: XCTestCase {
             ])
         ]))
         guard panel.firstResponder === panel else {
-            return XCTFail("A page without an initial focus target must not focus Pin")
+            return XCTFail("A page without an initial focus target must leave focus on the panel")
         }
         try key(49, " ")
         XCTAssertFalse(model.isPinned, "Space on opening must not toggle Pin")
         try key(36, "\r")
         XCTAssertTrue(harness.events.isEmpty, "Return on opening must not choose an action")
-        try key(48, "\t")
-        try key(49, " ")
+        try tabToButton(pinButton())
         XCTAssertTrue(model.isPinned, "Tab must still make Pin reachable")
+    }
+
+    func testAppKitCannotGiveAnUnrequestedChoiceFieldInitialFocus() throws {
+        try show(.object([
+            "id": .string("choose"), "title": .string("Choose duration"),
+            "content": .array([.object([
+                "kind": .string("choice_field"), "id": .string("mode"), "title": .string("Mode"),
+                "choices": .array([.string("manual"), .string("duration")]), "value": .string("manual")
+            ])])
+        ]), appKitInitialFocus: "mode")
+        XCTAssertTrue(panel.firstResponder === panel)
+        XCTAssertNil(model.focused, "Opening the window must not save AppKit's automatic selection as a user choice")
     }
 
     func testAChoiceFieldKeepsItsExplicitInitialFocus() throws {

@@ -36,12 +36,26 @@ extension XCTestCase {
 
     @MainActor
     func drag(_ slider: NSSlider, to x: CGFloat) throws {
+        waitForMouseRelease()
         let window = try XCTUnwrap(slider.window)
         window.makeKeyAndOrderFront(nil)
         window.contentView?.layoutSubtreeIfNeeded()
+        slider.scrollToVisible(slider.bounds)
         let knob = try XCTUnwrap(slider.cell as? NSSliderCell).knobRect(flipped: slider.isFlipped)
-        let points = [knob.midX, x].map { slider.convert(NSPoint(x: $0, y: knob.midY), to: nil) }
-        try deliverPress(points, in: window, send: window.sendEvent)
+        guard !knob.isEmpty else { return XCTFail("The native thumb has not been laid out") }
+        let drag = [knob.midX, x].map { NSPoint(x: $0, y: knob.midY) }
+        guard drag.allSatisfy({ slider.visibleRect.contains($0) }) else {
+            return XCTFail("The entire drag must be visible in the slider")
+        }
+        let points = drag.map { slider.convert($0, to: nil) }
+        // Let the native slider track its own drag even when the panel is inactive.
+        try deliverPress(points, in: window) { event in
+            if event.type == .leftMouseDown {
+                slider.mouseDown(with: event)
+            } else {
+                window.sendEvent(event)
+            }
+        }
     }
 
     @MainActor
@@ -90,7 +104,11 @@ extension NSWindow {
     /// test's window at any moment, so the window takes it back first.
     func press(key event: NSEvent) {
         if !isKeyWindow { makeKey() }
-        XCTAssertTrue(isKeyWindow, "Keys reach only the key window")
+        guard isKeyWindow else { return XCTFail("Keys reach only the key window") }
+        // A native pop-up menu waits for a real selection or dismissal.
+        if firstResponder is NSPopUpButton, [36, 49, 76].contains(event.keyCode) {
+            return XCTFail("Unexpected pop-up button focus before Return or Space")
+        }
         sendEvent(event)
     }
 }

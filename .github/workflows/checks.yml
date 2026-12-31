@@ -20,6 +20,8 @@ jobs:
       matrix:
         group: [tooling, debug, release]
     runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -28,4 +30,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      - name: Show the active toolchain
+        run: |
+          xcodebuild -version
+          swift --version
       - run: ./script/check.py ${{ matrix.group }}

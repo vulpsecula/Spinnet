@@ -315,10 +315,12 @@ final class SettingsShellBehaviorTests: XCTestCase {
 
     func testTurningOnFromTheCardPlaysOnceAndEndsAsOpenMenu() throws {
         let defaults = UserDefaults.standard
-        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
-        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain) }
+        let systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for reduceMotion in [false, true] {
-            defaults.set(reduceMotion, forKey: HostStyle.reduceMotionDefaultsKey)
+            let arguments = original.merging([HostStyle.reduceMotionDefaultsKey: reduceMotion]) { $1 }
+            defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
             let controller = try makeSettingsController()
             defer { controller.close() }
             let root = try XCTUnwrap(controller.window?.contentView)
@@ -335,7 +337,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
             let button = try XCTUnwrap(descendants(of: card).compactMap { $0 as? NSButton }.first)
             button.performClick(nil)
             root.layoutSubtreeIfNeeded()
-            XCTAssertEqual(card.isTurningOn, !reduceMotion)
+            XCTAssertEqual(card.isTurningOn, !systemReducesMotion && !reduceMotion)
             XCTAssertTrue(trigger.isEnabled, "Spinnet is on at once, not after the motion")
             let limit = Date().addingTimeInterval(6)
             while card.isTurningOn, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }

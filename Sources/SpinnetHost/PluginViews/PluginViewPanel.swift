@@ -30,8 +30,14 @@ final class PluginPanelFill: ObservableObject {
 
 final class PluginViewNSPanel: HostConfirmingPanel {
     var onCancel: (() -> Void)?
+    fileprivate var keepsInitialFocusOnPanel = false
 
     override var canBecomeKey: Bool { true }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        if keepsInitialFocusOnPanel, responder is NSView { return false }
+        return super.makeFirstResponder(responder)
+    }
 
     func setPageView(_ view: NSView) { setConfirmableContent(view) }
 
@@ -246,11 +252,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         apply(PluginPanelLayout.opening(contentSize: contentSize ?? panel.frame.size, pointer: pointer, screens: screens(),
                                         restoring: restoring, minimumSize: minimumSize,
                                         resizableMinimum: resizing == nil ? nil : minimumSize))
-        bringForward()
-        // A choice field can be reachable by Tab without being an initial
-        // focus target. Clear AppKit's automatic Pin selection whenever the
-        // page has no desired component focus; keep declared/restored focus.
-        if let pageModel, pageModel.focused == nil { _ = panel.makeFirstResponder(nil) }
+        bringForward(keepingFocusOnPanel: pageModel != nil && pageModel?.focused == nil)
     }
 
     func focus() {
@@ -262,9 +264,14 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     /// the panel is at the normal level, where ordering a window of an App
     /// that is not active leaves it behind the active App's windows, so it
     /// is ordered front regardless.
-    private func bringForward() {
+    private func bringForward(keepingFocusOnPanel: Bool = false) {
+        // AppKit can select a choice field while ordering the panel. Once it
+        // becomes first responder, the page remembers that selection as user input.
+        panel.keepsInitialFocusOnPanel = keepingFocusOnPanel
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
+        panel.keepsInitialFocusOnPanel = false
+        if keepingFocusOnPanel { _ = panel.makeFirstResponder(nil) }
         broughtForward = CACurrentMediaTime()
         sourceVisibilityChanged()
     }

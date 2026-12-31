@@ -52,6 +52,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
     func testSliderAdjustmentSnapsAndCreatesOneUndoEntry() throws {
         try withAppearanceModels { appearance, trigger in
             let panel = makePanel(appearance, trigger)
+            panel.frame.size.height = 320
             let window = mount(panel)
             defer { window.close() }
             let sliderView = try control(MenuSizeSliderView.self, in: panel)
