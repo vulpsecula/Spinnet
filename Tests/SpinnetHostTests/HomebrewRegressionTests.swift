@@ -10,7 +10,6 @@ final class HomebrewRegressionTests: XCTestCase {
 
     private var fixture: SavedDataRegressionFixture!
     private var directory: URL { fixture.directory }
-    private var defaultsSuite: String { fixture.defaultsSuite }
 
     override func setUpWithError() throws {
         fixture = try SavedDataRegressionFixture(baseline: Self.baseline)

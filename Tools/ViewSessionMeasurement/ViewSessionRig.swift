@@ -23,7 +23,6 @@ enum Clock {
 }
 
 struct EventRun {
-    let event: PluginViewEvent?
     let dispatched: UInt64
     let began: UInt64
     let ended: UInt64
@@ -33,7 +32,7 @@ struct Interaction {
     var lastInput: UInt64 = 0
     var answered: UInt64 = 0
     var failure: String?
-    var runs: [EventRun] = []
+    var runs: (count: Int, last: EventRun?) = (0, nil)
     var helperLaunches = 0
 }
 
@@ -90,8 +89,7 @@ final class ViewSessionRig {
                         let began = Clock.now()
                         DispatchQueue.main.async(execute: started)
                         let outcome = runner.invoke(action, using: registry, control: control, delivering: delivery)
-                        runLog.append(EventRun(event: delivery.event, dispatched: dispatched, began: began,
-                                               ended: Clock.now()))
+                        runLog.append(EventRun(dispatched: dispatched, began: began, ended: Clock.now()))
                         DispatchQueue.main.async { finish(outcome) }
                     }
                 },
@@ -142,7 +140,7 @@ final class ViewSessionRig {
         pluginQueue.async { [self] in
             let began = Clock.now()
             let outcome = runner.invoke(action, using: registry)
-            interaction.runs = [EventRun(event: nil, dispatched: interaction.lastInput, began: began, ended: Clock.now())]
+            interaction.runs = (1, EventRun(dispatched: interaction.lastInput, began: began, ended: Clock.now()))
             DispatchQueue.main.async { [self] in
                 defer { done.signal() }
                 guard case .succeeded(let value) = outcome.terminal else {
@@ -213,9 +211,6 @@ final class ViewSessionRig {
         return interaction
     }
 
-    func runs(since count: Int) -> [EventRun] { runLog.runs(since: count) }
-    var runCount: Int { runLog.count }
-
     func shutdown() {
         closeView()
         supervisor.shutdown()
@@ -270,11 +265,21 @@ private final class HelperProcesses {
 
 private final class RunLog {
     private let lock = NSLock()
-    private var entries: [EventRun] = []
+    private var total = 0
+    private var last: EventRun?
 
-    func append(_ run: EventRun) { lock.withLock { entries.append(run) } }
-    var count: Int { lock.withLock { entries.count } }
-    func runs(since count: Int) -> [EventRun] { lock.withLock { Array(entries[count...]) } }
+    func append(_ run: EventRun) {
+        lock.withLock {
+            total += 1
+            last = run
+        }
+    }
+
+    var count: Int { lock.withLock { total } }
+
+    func runs(since count: Int) -> (count: Int, last: EventRun?) {
+        lock.withLock { (total - count, total == count ? nil : last) }
+    }
 }
 
 private final class ObservingRenderer: PluginViewRenderer {

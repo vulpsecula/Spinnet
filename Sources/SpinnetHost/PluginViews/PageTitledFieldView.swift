@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 final class PageTitledFieldView: PageLayoutView {
     let title = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)

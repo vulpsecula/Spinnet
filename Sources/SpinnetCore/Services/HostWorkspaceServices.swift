@@ -22,8 +22,7 @@ public struct HostWorkspaceServices {
         self.frontmostAppIdentifier = frontmostAppIdentifier
     }
 
-    func execute(_ request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
-                 action: ActionConfiguration) throws -> JSONValue {
+    func execute(_ request: PluginRuntimeHostServiceRequest, owner: PluginID) throws -> JSONValue {
         switch request.service {
         case .openLocalPath where request.operation == "open.application":
             guard case .string(let application) = request.input,
@@ -53,7 +52,7 @@ public struct HostWorkspaceServices {
             guard request.input == .null else {
                 throw PluginHostServiceError.invalidInput("apps.frontmost takes no input")
             }
-            return try frontmostAppIdentifier(package.manifest.id)
+            return try frontmostAppIdentifier(owner)
         default: throw PluginHostServiceError.unavailable("This Host Service is not in the HostWorkspaceServices module")
         }
     }

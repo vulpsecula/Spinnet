@@ -52,7 +52,6 @@ struct LucideIcon: Hashable {
     static let circleEllipsis = LucideIcon("circle-ellipsis", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M17 12h.01", "M12 12h.01", "M7 12h.01")
     static let circleX = LucideIcon("circle-x", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "m15 9-6 6", "m9 9 6 6")
     static let clipboardList = LucideIcon("clipboard-list", "M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M12 11h4", "M12 16h4", "M8 11h.01", "M8 16h.01")
-    static let clock = LucideIcon("clock", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M12 6v6l4 2")
     static let code = LucideIcon("code", "m16 18 6-6-6-6", "m8 6-6 6 6 6")
     static let copy = LucideIcon("copy", "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z", "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")
     static let ellipsis = LucideIcon("ellipsis", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z")
@@ -98,7 +97,6 @@ struct LucideIcon: Hashable {
     static let triangleAlert = LucideIcon("triangle-alert", "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01")
     static let type = LucideIcon("type", "M12 4v16", "M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2", "M9 20h6")
     static let undo2 = LucideIcon("undo-2", "M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11")
-    static let wifi = LucideIcon("wifi", "M12 20h.01", "M2 8.82a15 15 0 0 1 20 0", "M5 12.859a10 10 0 0 1 14 0", "M8.5 16.429a5 5 0 0 1 7 0")
     static let x = LucideIcon("x", "M18 6 6 18", "m6 6 12 12")
 
     private static let grid: CGFloat = 24

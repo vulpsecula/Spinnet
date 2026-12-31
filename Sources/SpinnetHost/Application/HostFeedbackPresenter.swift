@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetWindowing
 import SpinnetCore
 
 final class HostFeedbackPresenter: HostActionFeedback {
@@ -30,7 +29,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
     func showProgress(for action: ActionConfiguration, cancel: @escaping () -> Void) {
         showedProgress = true
         chip.present(for: nil) { chip in
-            chip.isActionFeedback = true
             chip.text = actionTitle(action)
             chip.symbolName = nil
             chip.showsSpinner = true
@@ -43,7 +41,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
         case .succeeded:
             guard showedProgress else { return dismiss() }
             chip.present(for: Self.successDuration) { chip in
-                chip.isActionFeedback = true
                 chip.text = localized("\(outcome.title) finished")
                 chip.symbolName = "checkmark.circle.fill"
             }
@@ -51,7 +48,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
             guard failure.category != .cancelled else { return dismiss() }
             let route = repair == nil ? nil : ActionRepair(failure)
             chip.present(for: route == nil && retry == nil ? displayDuration : 2 * displayDuration) { chip in
-                chip.isActionFeedback = true
                 chip.text = localized("\(outcome.title) failed")
                 chip.reason = HostFailureWording.reason(for: failure)
                 chip.symbolName = "exclamationmark.triangle"
@@ -87,7 +83,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
 
     func showMessage(_ title: String, reason: String?) {
         chip.present(for: displayDuration) { chip in
-            chip.isActionFeedback = reason != nil
             chip.text = title
             chip.reason = reason
             chip.symbolName = reason == nil ? HostToastChip.symbol(for: title) : nil

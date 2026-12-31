@@ -3,8 +3,8 @@ import Carbon
 import SpinnetCore
 
 enum NativeAppScripts {
-    static let services = AppScriptServices(prepare: { id, launches, control, check in
-        try prepare(id, launches, control, check)
+    static let services = AppScriptServices(prepare: { id, launches, _, check in
+        try prepare(id, launches, check)
     }, frontApp: {
         NSWorkspace.shared.frontmostApplication.map { "\($0.processIdentifier)" }
     }, run: run, missingApp: { localized("Install \($0) to use \($0) Commands") })
@@ -52,7 +52,7 @@ enum NativeAppScripts {
         var wait: () -> Void = { Thread.sleep(forTimeInterval: 0.05) }
     }
 
-    static func prepare(_ bundleID: String, _ launches: Bool, _ control: ActionExecutionControl,
+    static func prepare(_ bundleID: String, _ launches: Bool,
                         _ check: () throws -> Void, native: Native = .init()) throws -> Bool {
         var changed = false
         guard let url = native.installed(bundleID) else { throw PluginHostServiceError.externalAppMissing(bundleID) }

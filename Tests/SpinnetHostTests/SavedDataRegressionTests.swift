@@ -18,7 +18,6 @@ final class SavedDataRegressionTests: XCTestCase {
         let package: PluginPackage
         let stored: HostConfiguration
         let registry: PluginRegistry
-        let grants: PluginCapabilityGrantStore
     }
 
     private static let currentApp = Baseline(
@@ -141,8 +140,7 @@ final class SavedDataRegressionTests: XCTestCase {
             try relaunchedStore.installAgreeing(from: package.rootURL)
             let reinstalled = try XCTUnwrap(relaunchedRegistry.package(for: id), name)
             XCTAssertEqual(grants.consent(for: id), PluginConsent(to: reinstalled.manifest), name)
-            try baseline.afterInstallingAgain(Reinstalled(package: reinstalled, stored: stored,
-                                                          registry: relaunchedRegistry, grants: grants))
+            try baseline.afterInstallingAgain(Reinstalled(package: reinstalled, stored: stored, registry: relaunchedRegistry))
         }
     }
 

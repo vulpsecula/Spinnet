@@ -3,7 +3,6 @@ import SpinnetCore
 import SpinnetTestSupport
 import SpinnetPluginTestKit
 import XCTest
-@testable import SpinnetHost
 
 final class KeepAwakeRegressionTests: XCTestCase {
     func testRemovingKeepAwakeStopsItsEffectAndInstallingItAgainAsksAgain() throws {

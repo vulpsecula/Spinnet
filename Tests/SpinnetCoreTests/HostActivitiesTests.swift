@@ -2,7 +2,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 import SpinnetReviewedTools
-import SpinnetTestSupport
 
 final class HostActivitiesTests: XCTestCase {
     func testEndedTaskRemainsVisibleUntilTheHostClearsIt() throws {

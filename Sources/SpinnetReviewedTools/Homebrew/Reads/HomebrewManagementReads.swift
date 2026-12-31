@@ -3,7 +3,6 @@ import Foundation
 
 public final class HomebrewManagementReads {
     private let remote: HomebrewManagementRemoteReads
-    private let previewTransport: HTTPSTransport?
     private let applications: () -> [HomebrewAdoptionApplication]
     private let doctorDirectoryWritable: (URL) -> Bool?
     private let lock = NSLock()
@@ -12,7 +11,6 @@ public final class HomebrewManagementReads {
     public convenience init() { self.init(targets: .shared) }
     public init(targets: HomebrewManagementTargets, applications: @escaping () -> [HomebrewAdoptionApplication] = HomebrewAdoptionApplication.discover,
                 transport: HTTPSTransport? = nil, doctorDirectoryWritable: ((URL) -> Bool?)? = nil) {
-        self.previewTransport = transport
         self.targets = targets; self.applications = applications; self.remote = HomebrewManagementRemoteReads(transport: transport)
         self.doctorDirectoryWritable = doctorDirectoryWritable ?? { url in
             var directory: ObjCBool = false
@@ -175,7 +173,6 @@ public final class HomebrewManagementReads {
                 }
             }
 
-            var networkBytes = 0, metadataRequests = 0
             for (kind, names) in selections {
                 let args = ["info", "--json=v2", "--" + kind, "--"] + names
                 let before = try run(args)
@@ -184,7 +181,8 @@ public final class HomebrewManagementReads {
                 try trusted(packages, kind: kind)
                 projected += packages.compactMap { HomebrewReadProfile.project($0, kind: kind, outdated: false, prefix: Self.prefix(of: executable)) }
                 let dry = try HomebrewDryRunReads.read(operation: operation, kind: kind, names: names, greedy: greedy && kind == "cask",
-                    executable: executable, deadline: deadline, cancellation: cancellation, execute: execute, networkBytes: &networkBytes, metadataRequests: &metadataRequests, transport: previewTransport, stillAuthorized: stillAuthorized)
+                    executable: executable, deadline: deadline, cancellation: cancellation, execute: execute,
+                    stillAuthorized: stillAuthorized)
                 let after = try run(args)
                 guard after.status == 0, try JSONSerialization.jsonObject(with: after.stdout) as? NSDictionary == raw as NSDictionary else { throw PluginHostServiceError.tool(.planChanged) }
                 try trusted(packages, kind: kind)
@@ -219,7 +217,7 @@ public final class HomebrewManagementReads {
                 }
             }
             result["applications"] = .array(snapshots.map { app in
-                let target = HomebrewManagementTarget(operation: "adoptionCandidate", kind: "cask", name: app.name, arguments: [], needsPrivileges: false,
+                let target = HomebrewManagementTarget(operation: "adoptionCandidate", kind: "cask", name: app.name,
                     summary: "Review adoption of " + app.name, metadata: .object(["bundle_id": .string(app.bundleID), "version": .string(app.version)]))
                 let key = targets.issue(target, owner: owner, domain: "adoptionCandidate", current: { [applications] in applications().contains(app) })
                 lock.withLock { if appSnapshots.count >= 256 { appSnapshots.removeAll() }; appSnapshots[key] = app }
@@ -248,16 +246,14 @@ public final class HomebrewManagementReads {
                 throw PluginHostServiceError.invalidInput("This cask does not match the installed App and version, is already managed, or needs an installer; choose a matching application-only cask")
             }
             guard String(version).hasPrefix("7.0.") else { throw PluginHostServiceError.unavailable("Actual adoption preview requires reviewed Homebrew 7.0.x") }
-            var networkBytes = 0, metadataRequests = 0
             let dry = try HomebrewDryRunReads.read(operation: "previewInstall", kind: "cask", names: [name], adopt: true,
                 executable: executable, deadline: deadline, cancellation: cancellation, execute: execute,
-                networkBytes: &networkBytes, metadataRequests: &metadataRequests, stillAuthorized: stillAuthorized)
+                stillAuthorized: stillAuthorized)
             result.merge(dry) { _, new in new }
             result["name"] = .string(name); result["kind"] = .string("cask")
             guard dry["succeeded"] == .bool(true) else { return .object(result) }
             _ = try targets.resolve(target: key, owner: owner)
             let target = HomebrewManagementTarget(operation: "install", kind: "cask", name: name,
-                arguments: ["install", "--cask", "--adopt", "--", name], needsPrivileges: false,
                 summary: "Adopt " + app.name + " as Homebrew cask " + name,
                 metadata: .object(["adopt": .bool(true), "bundle_id": .string(app.bundleID), "version": .string(app.version)]))
             result["target"] = .string(targets.issue(target, owner: owner, domain: "adoption", current: { [applications] in applications().contains(app) }))
@@ -302,12 +298,12 @@ public final class HomebrewManagementReads {
                 for command in commands {
                     let value: HomebrewManagementTarget?
                     if command == "brew cleanup" {
-                        value = .init(operation: "cleanup", kind: "formula", name: "", arguments: ["cleanup", "--prune=120"],
-                            needsPrivileges: false, summary: "Clean Homebrew's stale downloads and old package versions", metadata: .object(["days": .number(120)]))
+                        value = .init(operation: "cleanup", kind: "formula", name: "",
+                            summary: "Clean Homebrew's stale downloads and old package versions", metadata: .object(["days": .number(120)]))
                     } else if command.hasPrefix("brew link ") {
                         let name = String(command.dropFirst(10))
                         value = HomebrewReadInput.validToken(name) ? .init(operation: "link", kind: "formula", name: name,
-                            arguments: ["link", "--formula", "--", name], needsPrivileges: false, summary: "Link " + name,
+                            summary: "Link " + name,
                             metadata: .object(["doctor_repair": .bool(true)])) : nil
                     } else {
                         // Keep native sudo/chown suggestions copyable, but a
@@ -319,7 +315,7 @@ public final class HomebrewManagementReads {
                         if let existing = issuedRepairs.first(where: { $0.value.operation == value.operation && $0.value.kind == value.kind && $0.value.name == value.name && $0.value.metadata == value.metadata }) { key = existing.key }
                         else {
                             guard issuedRepairs.count < 128 else { result["truncated"] = .bool(true); continue }
-                            key = targets.issue(value, owner: owner, domain: "doctor", current: { value.metadata.value(atPointer: "/privileged_repair") != .bool(true) || HomebrewOwnershipRepair.isCurrent(value.metadata) })
+                            key = targets.issue(value, owner: owner, domain: "doctor")
                             issuedRepairs.append((key, value))
                         }
 
@@ -354,9 +350,8 @@ public final class HomebrewManagementReads {
                     return .object(["input": .object(input), "metadata": value.metadata, "repair_summary": .string(value.summary)])
                 }
                 let title = "Run " + String(frozen.count) + " Host-reviewed Doctor repairs: " + frozen.map { $0.value.summary }.joined(separator: "; ")
-                let batch = HomebrewManagementTarget(operation: "doctorBatch", kind: "formula", name: "", arguments: [],
-                    needsPrivileges: frozen.contains { $0.value.needsPrivileges }, summary: title,
-                    metadata: .object(["doctor_steps": .array(steps)]))
+                let batch = HomebrewManagementTarget(operation: "doctorBatch", kind: "formula", name: "",
+                    summary: title, metadata: .object(["doctor_steps": .array(steps)]))
                 let key = targets.issue(batch, owner: owner, domain: "doctor", current: { [targets] in frozen.allSatisfy { targets.isCurrent(target: $0.key, owner: owner) } })
                 result["fix_all"] = .object(["target": .string(key), "title": .string(title), "count": .number(Double(frozen.count)),
                     "repairs": .array(frozen.map { .object(["title": .string($0.value.summary)]) })])

@@ -105,7 +105,7 @@ final class MenuLayers {
             for index in slots where index != view.slotDragPlaceholderIndex {
                 paths[index] = track(view.isSlotMoving(at: index, after: now)) { self.view.keyPath(at: index) }
             }
-            showGlass(paths, now: now)
+            showGlass(paths)
             for index in slots { showSlot(index, path: paths[index]) }
             showGap()
             showIncomingRing(paths)
@@ -147,7 +147,7 @@ final class MenuLayers {
         MenuTrack(end: view.at(.infinity, value), values: moves ? motion.moments.map { view.at($0, value) } : [])
     }
 
-    private func showGlass(_ paths: [Int: MenuTrack<CGPath>], now: TimeInterval) {
+    private func showGlass(_ paths: [Int: MenuTrack<CGPath>]) {
         showGlassCut(paths)
         glassShadows.isHidden = !view.hubIsGlass
         guard view.hubIsGlass else { return }

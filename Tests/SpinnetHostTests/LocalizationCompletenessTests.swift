@@ -275,7 +275,7 @@ final class LocalizationCompletenessTests: XCTestCase {
         for failure in failures {
             XCTAssertEqual(localizedFailure(failure), failure.localizedDescription)
         }
-        try HostLocalization.withLanguage(.simplifiedChinese) {
+        HostLocalization.withLanguage(.simplifiedChinese) {
             for failure in failures {
                 let shown = localizedFailure(failure)
                 XCTAssertFalse(LocalizedSurfaces.containsUntranslatedEnglish(LocalizedSurfaces.removing(names, from: shown)),
@@ -292,10 +292,10 @@ final class LocalizationCompletenessTests: XCTestCase {
         for key in refusals { XCTAssertNotNil(catalog[key] ?? nil, "\"\(key)\" has no zh-Hans translation") }
     }
 
-    func testARateLimitSaysWhenItResetsInTheInterfaceLanguage() throws {
+    func testARateLimitSaysWhenItResetsInTheInterfaceLanguage() {
         let reset = Date(timeIntervalSince1970: 1_700_000_000)
         for language in [InterfaceLanguage.english, .simplifiedChinese] {
-            try HostLocalization.withLanguage(language) {
+            HostLocalization.withLanguage(language) {
                 let time = reset.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
                     .locale(Locale(identifier: language.rawValue)))
                 for failure in [PluginUpdateError.rateLimited(resetsAt: reset) as Error,
@@ -577,7 +577,6 @@ struct SwiftStringLiterals {
         let raw: String
         let line: Int
         let outside: String
-        let interpolations: [String]
 
         var catalogKeys: [String] {
             var pieces = [""]
@@ -642,7 +641,6 @@ struct SwiftStringLiterals {
         func readString(from offset: Int) throws -> Int {
             var cursor = offset + 1
             var outside = ""
-            var interpolations: [String] = []
             while true {
                 guard cursor < characters.count, characters[cursor] != "\n" else {
                     throw ScanError.unterminatedLiteral(line: line(at: offset))
@@ -658,7 +656,6 @@ struct SwiftStringLiterals {
                             if characters[inner] == ")" { depth -= 1 }
                             inner += 1
                         }
-                        interpolations.append(String(characters[(cursor + 2)..<(inner - 1)]))
                         outside.append("\u{0}")
                         cursor = inner
                         continue
@@ -669,7 +666,7 @@ struct SwiftStringLiterals {
                 }
                 if character == "\"" {
                     all.append((offset, Literal(raw: String(characters[(offset + 1)..<cursor]), line: line(at: offset),
-                                                outside: outside, interpolations: interpolations)))
+                                                outside: outside)))
                     return cursor + 1
                 }
                 outside.append(character)

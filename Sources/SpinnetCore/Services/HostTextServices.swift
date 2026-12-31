@@ -13,8 +13,7 @@ public struct HostTextServices {
         self.languageDetector = languageDetector
     }
 
-    func execute(_ request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
-                 action: ActionConfiguration) throws -> JSONValue {
+    func execute(_ request: PluginRuntimeHostServiceRequest) throws -> JSONValue {
         switch request.service {
         case .insertText:
             guard case .string(let text) = request.input,

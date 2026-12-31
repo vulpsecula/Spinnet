@@ -344,12 +344,3 @@ final class AboutSettingsHairline: HostView {
         divider.frame = bounds.insetBy(dx: -extra, dy: 0)
     }
 }
-
-@MainActor
-func placeAboutPill(_ button: PanelPillButton, at origin: NSPoint, titleRoundsUp: Bool) {
-    button.frame = NSRect(origin: origin, size: button.intrinsicContentSize)
-    guard titleRoundsUp, button.pixelScale == 1,
-          let content = button.subviews.first as? SettingsPillContent else { return }
-    button.layoutSubtreeIfNeeded()
-    placeSettingsLabel(content.label, inside: content.bounds.offsetBy(dx: 0, dy: 1))
-}

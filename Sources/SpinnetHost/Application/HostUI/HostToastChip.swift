@@ -17,7 +17,6 @@ final class HostToastChip: HostView {
     var showsSpinner = false {
         didSet { spinner.isHidden = !showsSpinner; spinner.isAnimating = showsSpinner; invalidateSize() }
     }
-    var isActionFeedback = false { didSet { invalidateSize() } }
     /// Off where the chip fills a window of its own: a layer's shadow ends at
     /// the window's edges, so there `HostWindowShadow` casts it.
     var castsShadow = true { didSet { refreshLayerColors() } }

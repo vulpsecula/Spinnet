@@ -15,7 +15,7 @@ final class NativeAppScriptPreparationTests: XCTestCase {
                 order.append(prompt ? "prompt" : "check")
                 return prompt ? noErr : -1744
             }, launch: { _ in order.append("launch"); running = true })
-        XCTAssertTrue(try NativeAppScripts.prepare(bundleID, true, .init(), {}, native: native))
+        XCTAssertTrue(try NativeAppScripts.prepare(bundleID, true, {}, native: native))
         XCTAssertEqual(order, ["launch", "check", "prompt"])
     }
 
@@ -28,7 +28,7 @@ final class NativeAppScriptPreparationTests: XCTestCase {
                 permissions.append(prompt)
                 return status
             }, launch: { _ in XCTFail("A stopped target must not be launched") })
-        XCTAssertFalse(try NativeAppScripts.prepare(bundleID, false, .init(), {}, native: native))
+        XCTAssertFalse(try NativeAppScripts.prepare(bundleID, false, {}, native: native))
         XCTAssertThrowsError(try NativeAppScripts.checkedTarget(bundleID, native: native)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .appScriptAvailability(.notRunning))
         }
@@ -53,7 +53,7 @@ final class NativeAppScriptPreparationTests: XCTestCase {
                 XCTFail("Cancelled launch must not check consent")
                 return noErr
             }, launch: { _ in control.stop(.cancelled) })
-        XCTAssertThrowsError(try NativeAppScripts.prepare(bundleID, true, control, control.checkCancellation, native: native)) {
+        XCTAssertThrowsError(try NativeAppScripts.prepare(bundleID, true, control.checkCancellation, native: native)) {
             XCTAssertEqual($0 as? PluginRuntimeError, .cancelled)
         }
     }

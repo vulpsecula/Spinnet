@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetWindowing
 import SpinnetCore
 import Combine
 

@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     private let model: ClipboardHistorySettingsModel

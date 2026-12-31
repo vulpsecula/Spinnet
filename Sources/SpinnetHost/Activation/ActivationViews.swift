@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 import SpinnetWindowing
 
 extension ActivationModel {
@@ -8,14 +7,10 @@ extension ActivationModel {
 
 final class ActivationReminderWindowController: NSWindowController {
     private let activation: ActivationModel
-    private let enterCode: () -> Void
-    private let openURL: (URL) -> Bool
 
     init(activation: ActivationModel, enterCode: @escaping () -> Void,
          openURL: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
         self.activation = activation
-        self.enterCode = enterCode
-        self.openURL = openURL
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 180),
                                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "Spinnet" // Not localized: the app name

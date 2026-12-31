@@ -8,16 +8,8 @@ enum ManifestVariant {
         manifest["engines"] = .object(["spinnet": .string(HostCompatibility.current.rawValue)])
     }
 
-    static func manifest(of package: URL, _ change: (inout [String: JSONValue]) -> Void) throws -> PluginManifest {
-        guard case .object(var manifest) = try JSONDecoder().decode(JSONValue.self,
-            from: Data(contentsOf: package.appendingPathComponent("manifest.json"))) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        change(&manifest)
-        return try PluginManifestLoader.decode(JSONEncoder().encode(JSONValue.object(manifest)))
-    }
-
-    static func write(_ package: URL, _ change: (inout [String: JSONValue]) -> Void) throws -> URL {
+    static func write(_ package: URL, scripts: [String: String] = [:],
+                      _ change: (inout [String: JSONValue]) -> Void) throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             .appendingPathComponent(package.lastPathComponent, isDirectory: true)
         try FileManager.default.createDirectory(at: root.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -28,6 +20,9 @@ enum ManifestVariant {
         }
         change(&manifest)
         try JSONEncoder().encode(JSONValue.object(manifest)).write(to: root.appendingPathComponent("manifest.json"))
+        for (name, source) in scripts {
+            try Data(source.utf8).write(to: root.appendingPathComponent(name))
+        }
         return root
     }
 }

@@ -102,8 +102,8 @@ final class NamespacesCommandRunnerTests: XCTestCase {
             $0["host_command"] = .string("window.togglePin")
             $0["input"] = nil
         })
-        succeeded(try runCommand { $0["host_command"] = .string("host.toast"); $0["input"] = .object(["text": .string("Done")]) })
-        succeeded(try runCommand { $0["host_command"] = .string("host.showPluginSettings"); $0["input"] = nil })
+        succeeded(try runCommand(command: { $0["host_command"] = .string("host.toast"); $0["input"] = .object(["text": .string("Done")]) }))
+        succeeded(try runCommand(command: { $0["host_command"] = .string("host.showPluginSettings"); $0["input"] = nil }))
 
         XCTAssertEqual(services.requests.map(\.service), [.toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame, .toggleFocusedWindowPin])
         XCTAssertEqual(services.requests.map(\.operation), ["window.toggleFullScreen", "window.restore", "window.togglePin"])

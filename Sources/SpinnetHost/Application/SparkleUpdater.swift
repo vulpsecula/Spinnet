@@ -1,6 +1,5 @@
 import AppKit
 import Sparkle
-import SpinnetCore
 
 final class SparkleUpdater: NSObject, SpinnetUpdater {
     var onEvent: (SpinnetUpdaterEvent) -> Void = { _ in }

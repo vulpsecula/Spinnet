@@ -69,11 +69,6 @@ enum AX {
 
     static func role(_ element: AXUIElement) -> String? { string(element, kAXRoleAttribute) }
 
-    static func processIdentifier(_ element: AXUIElement) -> pid_t? {
-        var pid: pid_t = 0
-        return AXUIElementGetPid(element, &pid) == .success ? pid : nil
-    }
-
     static func windows(_ app: AXUIElement) -> [AXUIElement] { elements(app, kAXWindowsAttribute) }
 
     static func title(_ element: AXUIElement) -> String? { string(element, kAXTitleAttribute) }
@@ -193,13 +188,6 @@ enum SyntheticInput {
         /// The HID event tap: whichever App is frontmost gets them, so the
         /// caller checks first that it is the probe's own.
         case hid
-
-        var name: String {
-            switch self {
-            case .process: return "pid"
-            case .hid: return "HID"
-            }
-        }
     }
 
     @discardableResult

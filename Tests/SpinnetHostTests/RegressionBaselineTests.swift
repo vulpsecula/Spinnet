@@ -83,7 +83,6 @@ final class RegressionBaselineTests: XCTestCase {
         let baseline = try XCTUnwrap(HostConfigurationStore(
             fileURL: Self.baseline.appendingPathComponent("configuration.json")
         ).load())
-        let defaults = TestDefaults.open(defaultsSuite)
 
         let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
 
@@ -330,18 +329,6 @@ final class RegressionBaselineTests: XCTestCase {
             try files.saveConsents(grantStore.allConsents)
         }
         return registry
-    }
-
-    /// `stored` with each Shottr Action rebuilt from its registered Command,
-    /// written out here rather than taken from the migration under test.
-    private func shottrActionsMovedOntoTemplates(_ stored: HostConfiguration,
-                                                 registry: PluginRegistry) throws -> HostConfiguration {
-        try HostConfiguration(actions: stored.actions.map { action in
-            guard action.pluginID == PluginID("com.spinnet.shottr") else { return action }
-            let command = try XCTUnwrap(registry.command(for: action.pluginID, commandID: action.commandID))
-            XCTAssertEqual(command.hostServiceID, HostServiceCatalogue.deepLinkOperation)
-            return try ActionConfiguration(id: action.id, pluginID: action.pluginID, command: command, input: action.input)
-        }, menu: stored.menu)
     }
 
     private func historicalManifests(in registry: PluginRegistry) -> [PluginManifest] {

@@ -61,7 +61,7 @@ final class HostClickFocusTests: XCTestCase {
         field.frame = NSRect(x: 20, y: 20, width: 200, height: 24)
         for view in [toggle, button, field] { content.addSubview(view) }
         window.makeKeyAndOrderFront(nil)
-        window.makeFirstResponder(nil)
+        XCTAssertTrue(window.makeFirstResponder(nil))
         content.layoutSubtreeIfNeeded()
 
         try press([NSPoint(x: toggle.frame.maxX - 20, y: toggle.frame.midY)], in: window)

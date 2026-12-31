@@ -88,7 +88,6 @@ final class HostToastPresenter {
     func present(for duration: TimeInterval?, _ configure: (HostToastChip) -> Void) {
         chip.reason = nil
         chip.showsSpinner = false
-        chip.isActionFeedback = false
         chip.setAction(nil)
         configure(chip)
         chip.layoutSubtreeIfNeeded()

@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 final class AppearanceSettingsPanelView: HostView {
     private let appearanceModel: MenuAppearanceModel

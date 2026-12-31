@@ -100,8 +100,8 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         tagPicker.minimumMenuWidth = HostStyle.Settings.popUpMenuMinimumWidth
         tagPicker.menuItems = { [weak self] in self?.tagMenuItems() ?? [] }
         marketplacePicker.menuItems = { [weak self] in self?.marketplaceFilterItems() ?? [] }
-        repositoryPicker.menuItems = { [weak self] in
-            guard let self, let repositories = inputs.repositories else { return [] }
+        repositoryPicker.menuItems = { [weak self, repositories = inputs.repositories] in
+            guard self != nil, let repositories else { return [] }
             return MarketplaceRepositoryItemsView.items(repositories: repositories) { repositories.asksForRepository = true }
         }
         sortPicker.menuItems = { [weak self] in self?.marketplaceSortItems() ?? [] }

@@ -1,7 +1,6 @@
 import AppKit
 import QuartzCore
 import XCTest
-import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -56,7 +55,7 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         defer { window.close() }
         for button in [pill, compact] {
             root.addSubview(button)
-            XCTAssertFalse(button.subviews.contains { $0 is SettingsPillContent }, "\(type(of: button))")
+            XCTAssertTrue(button.generalDescendants(of: HostLabel.self).isEmpty, "\(type(of: button))")
         }
         XCTAssertEqual(pill.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
         XCTAssertEqual(compact.intrinsicContentSize.height, HostStyle.Settings.Control.xs)
@@ -214,7 +213,7 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
             let window = mount(slider, size: NSSize(width: 288, height: 20))
             defer { window.close() }
             func x(_ fraction: CGFloat) -> CGFloat { 10 + 268 * fraction }
-            func settle() {
+            @MainActor func settle() {
                 let limit = Date().addingTimeInterval(5)
                 while slider.isGliding, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
             }

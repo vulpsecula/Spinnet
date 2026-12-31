@@ -263,7 +263,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             let fill = try XCTUnwrap((chrome.sublayers?.first as? CAGradientLayer)?.colors?.first)
             var hover: CGColor?
             card.effectiveAppearance.performAsCurrentDrawingAppearance { hover = HostStyle.Chrome.well(0.07).cgColor }
-            return fill as! CGColor == hover
+            return (fill as! CGColor) == hover
         }
         let showingMore = cards.filter { descendant(PluginLibraryMoreButton.self, in: $0)?.content.alphaValue == 1 }
         XCTAssertEqual(deepened.map(\.preset.name), under, "The deeper fill, \(when)", line: line)

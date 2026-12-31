@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetWindowing
 import SpinnetCore
 
 private final class ReviewedServicesPanel: HostConfirmingPanel {

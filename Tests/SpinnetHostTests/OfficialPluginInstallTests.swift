@@ -251,7 +251,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(official.state(for: screenshot), .failed("SpinnetPlugins has no release of Screenshot that Spinnet can install. "
             + "next was refused: The release tag does not name a SemVer version."))
 
-        try HostLocalization.withLanguage(.simplifiedChinese) { official.retry(screenshot) }
+        HostLocalization.withLanguage(.simplifiedChinese) { official.retry(screenshot) }
         XCTAssertEqual(official.state(for: screenshot), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的截图版本。"
             + "next 被拒：发布标签未指明 SemVer 版本。"))
     }

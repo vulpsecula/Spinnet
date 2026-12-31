@@ -254,7 +254,7 @@ final class PluginViewModel: ObservableObject {
         environment.copy(text)
     }
 
-    func sectionChanged(_ id: String) {
+    func sectionChanged() {
         sectionRevision += 1
     }
 
@@ -383,9 +383,9 @@ final class PluginViewWindows: PluginViewRenderer {
         self.frontmostApplication = frontmostApplication
         self.report = report
         self.pins = pins
-        environment.sections.onChange = { [weak self] session, id in
+        environment.sections.onChange = { [weak self] session, _ in
             guard let entry = self?.entries[session.pluginID], entry.session === session else { return }
-            entry.model?.sectionChanged(id)
+            entry.model?.sectionChanged()
         }
         environment.sources?.onChange = { [weak self] pluginID in
             self?.entries[pluginID]?.page?.sourcesChanged()

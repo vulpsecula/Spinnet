@@ -198,7 +198,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
             flowLayout.itemSize = NSSize(width: width, height: rowHeight)
             flowLayout.sectionInset = NSEdgeInsetsZero
         }
-        collectionView.rowHeight = rowHeight
         if resizedOnly {
             flowLayout.invalidateLayout()
         } else {
@@ -314,7 +313,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
     var component = ""
     weak var model: PluginPageModel?
     var style = PluginPageCollection.Style.grid
-    var rowHeight: CGFloat = 0
     /// Lays the window's positions out in its sections. A separate object:
     /// a collection view that is its own delegate forwards to itself
     /// forever.
@@ -867,7 +865,6 @@ final class PageListCell: PageCell {
     let placeholder = PageListPlaceholderView()
     private var toggleWidth: NSLayoutConstraint!
     private var shown: (item: PluginPageItem?, selected: Bool, focused: Bool) = (nil, false, false)
-    private(set) var joins: (above: Bool, below: Bool) = (false, false)
 
     override func loadView() {
         super.loadView()
@@ -949,7 +946,6 @@ final class PageListCell: PageCell {
     }
 
     func joinSelection(above: Bool, below: Bool) {
-        joins = (above, below)
         var corners: CACornerMask = []
         // The cell's layer is not flipped: min Y is the bottom edge.
         if !above { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }

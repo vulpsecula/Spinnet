@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 enum WelcomeGuideLesson {
     struct Act: Equatable {

@@ -28,7 +28,7 @@ let package = Package(
         // and public recorded TestKit; only the Host and fixed workers link it.
         .target(name: "SpinnetReviewedTools", dependencies: ["SpinnetCore"]),
         .executableTarget(name: "SpinnetToolTaskRunner", dependencies: ["SpinnetReviewedTools", "SpinnetCore"], linkerSettings: [.linkedFramework("IOKit")]),
-        .executableTarget(name: "SpinnetHomebrewAskpass", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetWindowing"]),
+        .executableTarget(name: "SpinnetHomebrewAskpass", dependencies: ["SpinnetReviewedTools", "SpinnetWindowing"]),
         .executableTarget(name: "SpinnetTaskLogFixture", dependencies: ["SpinnetReviewedTools"], path: "Tests/Fixtures/Executables/SpinnetTaskLogFixture"),
         .executableTarget(
             name: "SpinnetHost",

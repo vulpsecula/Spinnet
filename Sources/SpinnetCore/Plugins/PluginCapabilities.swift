@@ -565,9 +565,9 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             return try clipboard.execute(request, for: package, action: action)
         case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame, .toggleFocusedWindowPin,
              .goToFolderInFilePanel:
-            return try windows.execute(request, for: package, action: action)
+            return try windows.execute(request, owner: package.manifest.id)
         case .openLocalPath, .openURL, .identifyFrontmostApp:
-            return try workspace.execute(request, for: package, action: action)
+            return try workspace.execute(request, owner: package.manifest.id)
         case .captureScreen:
             return try screenCapture.execute(request, for: package, action: action)
         case .httpsRequest:
@@ -587,7 +587,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             try externalApps.openDeepLink(request.input, scope: package.manifest.scope(for: .openAppLinks))
             return .null
         case .insertText, .detectLanguage:
-            return try text.execute(request, for: package, action: action)
+            return try text.execute(request)
         case .getStorageValue, .setStorageValue, .removeStorageValue, .listStorageKeys, .clearStorage:
             guard let pluginStorage else {
                 throw PluginHostServiceError.unavailable("Plugin Storage")

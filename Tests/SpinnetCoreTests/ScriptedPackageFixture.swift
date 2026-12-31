@@ -4,7 +4,6 @@ import SpinnetCore
 enum ScriptedPackageFixture {
     static let pluginID = PluginID("com.spinnet.fixture")
 
-    static let transformTextCommandID = CommandID("fixture.transform_text")
     static let transformDataCommandID = CommandID("fixture.transform_data")
 
     private static let manifest = """

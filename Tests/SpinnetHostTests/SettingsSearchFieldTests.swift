@@ -17,7 +17,7 @@ import XCTest
             window.contentView = row
             defer { window.close() }
             row.layoutSubtreeIfNeeded()
-            window.makeFirstResponder(nil)
+            XCTAssertTrue(window.makeFirstResponder(nil))
             let empty = try ink(of: row)
             XCTAssertGreaterThan(empty, 50)
 
@@ -38,7 +38,7 @@ import XCTest
             XCTAssertTrue(try label(of: row).isHidden)
             row.field.stringValue = ""
             XCTAssertEqual(try ink(of: row), empty, accuracy: empty * 0.02, "Cleared")
-            window.makeFirstResponder(nil)
+            XCTAssertTrue(window.makeFirstResponder(nil))
             XCTAssertEqual(try ink(of: row), empty, accuracy: empty * 0.02, "Without the focus")
             XCTAssertEqual(row.field.accessibilityPlaceholderValue(), "Search icons")
         }

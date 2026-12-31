@@ -132,12 +132,6 @@ private final class EditorTwinCanvas: HostView {
     }
 }
 
-extension NSView {
-    fileprivate func descendant<View: NSView>(of type: View.Type) -> View? {
-        (self as? View) ?? subviews.lazy.compactMap { $0.descendant(of: type) }.first
-    }
-}
-
 extension XCTestCase {
     @MainActor
     func makeEditorModeTestModel() throws -> SettingsWindowModel {

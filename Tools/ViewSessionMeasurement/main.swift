@@ -1,5 +1,4 @@
 import Foundation
-import SpinnetCore
 
 func runSessions(_ options: MeasurementOptions) throws {
     guard let helperURL = options.helperURL ?? defaultHelperURL(),

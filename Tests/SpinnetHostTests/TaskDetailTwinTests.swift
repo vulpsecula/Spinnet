@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SpinnetTestSupport
 import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost

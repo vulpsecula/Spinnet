@@ -18,8 +18,8 @@ final class PluginPageImageAndActivityTests: XCTestCase {
             try harness.open(json)
             let current = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
             guard case .image(let image)? = current.page.component("artwork") else { return XCTFail("Missing image") }
-            try compareImage(image, model: current, state: .loaded(picture), name: fit)
-            if fit == "fit" { try compareImage(image, model: current, state: .failed("Image unavailable"), name: "failed") }
+            try compareImage(image, state: .loaded(picture), name: fit)
+            if fit == "fit" { try compareImage(image, state: .failed("Image unavailable"), name: "failed") }
         }
     }
 
@@ -104,7 +104,7 @@ final class PluginPageImageAndActivityTests: XCTestCase {
         XCTAssertEqual(model.activityList.rows.map(\.id), ["second"])
     }
 
-    private func compareImage(_ image: PluginPageImage, model: PluginPageModel, state: PageImageState, name: String) throws {
+    private func compareImage(_ image: PluginPageImage, state: PageImageState, name: String) throws {
         try checkAppearance("page-image/\(name)") {
             let native = PageImageComponentView()
             native.update(image, state: state, retry: {})

@@ -40,7 +40,6 @@ final class EditorModeMenuTests: XCTestCase {
         // a Retina backing needs the scale applied or every probe lands at half
         // the intended point.
         let menu = try XCTUnwrap(findRadialMenu(in: contentView), "No Editor Mode Menu in the window")
-        let menuFrame = menu.convert(menu.bounds, to: contentView)
         let scale = CGFloat(image.pixelsWide) / contentView.bounds.width
         func sample(x: CGFloat, y: CGFloat) throws -> NSColor {
             try XCTUnwrap(image.colorAt(x: Int(x * scale), y: Int(y * scale)),

@@ -191,7 +191,7 @@ private final class ActivationCodeForm: HostView {
         for button in buttons {
             let size = button.intrinsicContentSize
             x += spacing
-            placeAboutPill(button, at: NSPoint(x: x, y: buttonTop), titleRoundsUp: buyButton != nil)
+            button.frame = NSRect(origin: NSPoint(x: x, y: buttonTop), size: size)
             x += size.width
         }
     }

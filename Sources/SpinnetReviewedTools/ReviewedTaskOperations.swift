@@ -5,11 +5,10 @@ public final class ReviewedTaskOperationPerformer {
     private struct Waiting {
         let serial: UUID
         let plan: HomebrewTaskPlan
-        let action: ActionConfiguration
         let generation: Int
         let completion: (HostOperationResult) -> Void
         let progress: (String) -> Void
-        let cancel: () -> Void
+        var cancel: () -> Void = {}
     }
     private let tasks: HostReviewedToolTasks
     private let confirmations: HostConfirming
@@ -92,16 +91,18 @@ public final class ReviewedTaskOperationPerformer {
                          completion: @escaping (HostOperationResult) -> Void) {
         let serial = UUID()
         progress("Waiting for your confirmation…")
-        waiting[action.pluginID] = Waiting(serial: serial, plan: plan, action: action, generation: generation, completion: completion, progress: progress, cancel: {})
+        let owner = action.pluginID
+        waiting[owner] = Waiting(serial: serial, plan: plan, generation: generation, completion: completion, progress: progress)
         let cancel = confirmations.confirm(plan.confirmation, for: action) { [weak self] answer in
-            self?.answered(action.pluginID, serial: serial, answer: answer, authorize: authorize)
+            self?.answered(owner, serial: serial, answer: answer, authorize: authorize)
         }
-        if let held = waiting[action.pluginID], held.serial == serial {
-            waiting[action.pluginID] = Waiting(serial: serial, plan: plan, action: action, generation: generation, completion: completion, progress: progress, cancel: cancel)
+        // A synchronous answer can retire this confirmation before confirm returns.
+        if waiting[owner]?.serial == serial {
+            waiting[owner]?.cancel = cancel
         } else { cancel() }
         schedule(HostConfirmation.expiry) { [weak self] in
-            guard let self, let held = self.waiting[action.pluginID], held.serial == serial else { return }
-            self.waiting[action.pluginID] = nil; held.cancel(); self.tasks.decline(held.plan); held.completion(.init(.expired))
+            guard let self, let held = self.waiting[owner], held.serial == serial else { return }
+            self.waiting[owner] = nil; held.cancel(); self.tasks.decline(held.plan); held.completion(.init(.expired))
         }
     }
     private func answered(_ owner: PluginID, serial: UUID, answer: HostConfirmationAnswer, authorize: @escaping () throws -> Void) {

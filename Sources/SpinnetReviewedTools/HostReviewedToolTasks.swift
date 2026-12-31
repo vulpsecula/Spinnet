@@ -105,8 +105,7 @@ public final class HostReviewedToolTasks {
         var preparation = ReviewedTaskPreparationDiagnostics(progress: progress)
         do {
             let executable = try self.executable()
-            let evaluation = try evaluate(input, owner: owner, scope: scope, executable: executable,
-                                          cancellation: cancellation) { preparation.advance($0) }
+            let evaluation = try evaluate(input, owner: owner, scope: scope, cancellation: cancellation) { preparation.advance($0) }
             // What is true but not worth or not safe to offer. A start needs no
             // such check: it accepts only what was offered.
             if evaluation.package.value(atPointer: "/no_op") == .bool(true), input.operation == "autoremove" {
@@ -161,7 +160,7 @@ public final class HostReviewedToolTasks {
         do {
             try authorize()
             guard try executable() == plan.executable else { throw PluginHostServiceError.tool(.missing) }
-            guard try evaluate(plan.input, owner: plan.owner, scope: plan.scope, executable: plan.executable,
+            guard try evaluate(plan.input, owner: plan.owner, scope: plan.scope,
                                cancellation: cancellation) == plan.evaluation else { throw PluginHostServiceError.tool(.planChanged) }
             try authorize()
             guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The Task preparation was cancelled") }
@@ -425,7 +424,7 @@ public final class HostReviewedToolTasks {
         // authority over a numeric process group or an unrelated process.
         lease.stopVerifiedMembers(signal: signal)
     }
-    private func evaluate(_ input: HomebrewTaskInput, owner: PluginID, scope: PluginCapabilityScope?, executable: URL,
+    private func evaluate(_ input: HomebrewTaskInput, owner: PluginID, scope: PluginCapabilityScope?,
                           cancellation: HostFetchedSections.Cancellation,
                           stage: (String) -> Void = { _ in }) throws -> HomebrewTaskEvaluation {
         stage("reading selected package metadata")

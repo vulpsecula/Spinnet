@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 import SpinnetWindowing
 @testable import SpinnetReviewedTools
 import XCTest

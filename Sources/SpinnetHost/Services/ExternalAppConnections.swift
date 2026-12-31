@@ -158,7 +158,6 @@ final class ExternalAppConnectionsModel: ObservableObject {
         var id: String { check.declaration.bundleID }
     }
     @Published private(set) var rows: [Row]
-    let pluginID: PluginID
     private var grantObserver: UUID?
     private let registry: PluginRegistry
     private let grants: PluginCapabilityGrantStore
@@ -169,7 +168,6 @@ final class ExternalAppConnectionsModel: ObservableObject {
     private var connecting = false
 
     init(pluginID: PluginID, registry: PluginRegistry, grants: PluginCapabilityGrantStore, service: HostExternalAppConnections) {
-        self.pluginID = pluginID
         self.registry = registry; self.grants = grants; self.service = service
         authorityIsCurrent = service.authorityLifetime(for: pluginID)
         rows = registry.externalAppConnectionChecks(for: pluginID).map { Row(check: $0, status: .busy) }

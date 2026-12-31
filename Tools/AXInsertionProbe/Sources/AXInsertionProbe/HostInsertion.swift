@@ -2,6 +2,13 @@ import AppKit
 import ApplicationServices
 import SpinnetCore
 
+#if HOST_CURRENT
+// The standalone probe reports the Host's English messages without its resource bundle.
+func localized(_ key: String.LocalizationValue) -> String {
+    String(localized: key, locale: Locale(identifier: "en"))
+}
+#endif
+
 struct InsertionText: Equatable {
     static let emoji = "😀🎉"
     let marker: String
@@ -49,8 +56,6 @@ final class HostInsertion {
         let tracker = InsertionTargetTracker()
         return (tracker, TargetedTextInserter(tracker: tracker, inserter: HostTextInserter()))
     }
-
-    var accessibilityGranted: Bool { AXIsProcessTrusted() }
 
     func attempt(_ text: InsertionText, into processIdentifier: pid_t, settle: TimeInterval = 0.35,
                  onMainThread: Bool = false) -> Attempt {
@@ -139,8 +144,6 @@ final class HostInsertion {
     }
 #else
     private let provider = AppKitPluginHostServiceProvider()
-
-    var accessibilityGranted: Bool { provider.isGranted(.accessibility) }
 
     /// One Host call, then the read-back after `settle`. `onMainThread`
     /// makes the call on the main thread, where the Host makes it while

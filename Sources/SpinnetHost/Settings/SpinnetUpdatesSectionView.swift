@@ -115,8 +115,8 @@ private final class SpinnetUpdateStatusView: HostView {
             checked.frame = NSRect(x: 0, y: summary.frame.maxY + 1, width: summaryWidth,
                                    height: checked.size(forWidth: summaryWidth).height)
         }
-        let origin = NSPoint(x: summary.frame.maxX + spacing,
-                             y: pixelRounded((bounds.height - button.intrinsicContentSize.height) / 2))
-        placeAboutPill(button, at: origin, titleRoundsUp: true)
+        let size = button.intrinsicContentSize
+        let origin = NSPoint(x: summary.frame.maxX + spacing, y: pixelRounded((bounds.height - size.height) / 2))
+        button.frame = NSRect(origin: origin, size: size)
     }
 }

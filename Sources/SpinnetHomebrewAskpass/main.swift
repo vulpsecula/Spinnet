@@ -1,6 +1,5 @@
 import AppKit
 import Darwin
-import SpinnetCore
 import SpinnetReviewedTools
 
 // sudo invokes this signed executable. Its sole stdout value is the password;

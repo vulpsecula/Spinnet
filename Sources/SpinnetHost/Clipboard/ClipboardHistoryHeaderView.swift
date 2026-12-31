@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     private typealias Controls = ClipboardHistoryControls

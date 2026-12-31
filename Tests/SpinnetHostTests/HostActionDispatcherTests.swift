@@ -99,7 +99,7 @@ final class HostActionDispatcherTests: XCTestCase {
 
         XCTAssertTrue(started)
         XCTAssertNotNil(result)
-        XCTAssertEqual(harness.script.calls.map(\.delivery), [.actionStart, delivery])
+        XCTAssertEqual(harness.script.calls, [.actionStart, delivery])
         XCTAssertGreaterThan(control.deadline, deadlineBeforeQueueing)
         XCTAssertEqual(harness.presenters.count, 1, "View Events have session-owned progress, not another Action panel")
     }
@@ -201,15 +201,14 @@ private final class DispatcherFeedback: HostActionFeedback {
 }
 
 private final class DispatcherScript: ScriptedActionExecutor {
-    struct Call { let action: ActionConfiguration; let delivery: ViewEventDelivery }
     var answer = JSONValue.null
     var failure: PluginRuntimeError?
-    var calls: [Call] = []
+    var calls: [ViewEventDelivery] = []
 
     func execute(_ action: ActionConfiguration, in package: PluginPackage, using hostServiceBroker: PluginHostServiceBroker?,
                  control: ActionExecutionControl, delivering delivery: ViewEventDelivery) throws -> JSONValue {
         try control.check()
-        calls.append(Call(action: action, delivery: delivery))
+        calls.append(delivery)
         if let failure { throw failure }
         return answer
     }

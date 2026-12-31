@@ -5,8 +5,6 @@ public struct HomebrewManagementTarget {
     public let operation: String
     public let kind: String
     public let name: String
-    public let arguments: [String]
-    public let needsPrivileges: Bool
     public let summary: String
     public let metadata: JSONValue
 }

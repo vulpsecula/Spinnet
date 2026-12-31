@@ -22,8 +22,7 @@ public struct HostWindowServices {
         self.filePanelNavigator = filePanelNavigator
     }
 
-    func execute(_ request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
-                 action: ActionConfiguration) throws -> JSONValue {
+    func execute(_ request: PluginRuntimeHostServiceRequest, owner: PluginID) throws -> JSONValue {
         switch request.service {
         case .readFocusedWindow:
             guard request.input == .null else {
@@ -54,7 +53,7 @@ public struct HostWindowServices {
             guard request.input == .null else {
                 throw PluginHostServiceError.invalidInput("toggle_focused_window_pin expects null")
             }
-            try focusedWindowPinToggler(package.manifest.id)
+            try focusedWindowPinToggler(owner)
             return .null
         case .goToFolderInFilePanel:
             let input = try OpenPathInput(request.input)

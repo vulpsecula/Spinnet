@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 enum SettingsPage: String, CaseIterable, Hashable {
     case general

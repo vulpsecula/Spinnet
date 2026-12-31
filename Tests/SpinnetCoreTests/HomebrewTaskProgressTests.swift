@@ -2,7 +2,6 @@ import Foundation
 import Network
 import XCTest
 import SpinnetTestSupport
-import SpinnetCore
 @testable import SpinnetReviewedTools
 
 final class HomebrewTaskProgressTests: XCTestCase {

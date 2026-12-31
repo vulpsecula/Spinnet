@@ -4,7 +4,7 @@ import Foundation
 enum HomebrewDryRunReads {
     static func read(operation: String, kind: String, names: [String], greedy: Bool = false, adopt: Bool = false,
                      executable: URL, deadline: Date, cancellation: HostFetchedSections.Cancellation,
-                     execute: HomebrewReadProfile.CancellableExecutor, networkBytes: inout Int, metadataRequests: inout Int, transport: HTTPSTransport? = nil, stillAuthorized: () throws -> Void) throws -> [String: JSONValue] {
+                     execute: HomebrewReadProfile.CancellableExecutor, stillAuthorized: () throws -> Void) throws -> [String: JSONValue] {
         try stillAuthorized()
         let args = [operation == "previewInstall" ? "install" : "upgrade", "--dry-run", "--" + kind]
             + (greedy ? ["--greedy"] : []) + (adopt ? ["--adopt"] : []) + ["--"] + names

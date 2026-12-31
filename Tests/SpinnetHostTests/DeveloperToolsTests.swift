@@ -1,7 +1,6 @@
 #if DEBUG
 import AppKit
 import XCTest
-import SpinnetCore
 @testable import SpinnetHost
 
 final class DeveloperToolsTests: XCTestCase {
@@ -62,13 +61,6 @@ final class DeveloperToolsTests: XCTestCase {
         XCTAssertTrue(lifecycleShown)
         tools.relaunch()
         XCTAssertTrue(relaunched)
-    }
-
-    private func wait(until condition: @escaping () -> Bool) {
-        let done = expectation(description: "condition")
-        func poll() { condition() ? done.fulfill() : DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: poll) }
-        poll()
-        wait(for: [done], timeout: 2)
     }
 
     func testRelaunchDoesNothingOutsideAnAppBundle() {

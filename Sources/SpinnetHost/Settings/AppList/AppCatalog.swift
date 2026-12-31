@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 struct ListedApp: Hashable, Identifiable {
     var name: String

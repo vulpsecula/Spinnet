@@ -7,14 +7,6 @@ final class ExternalAppSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/external-apps.schema.json")
 
-    private func definitions() throws -> [String: JSONValue] {
-        let schema = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: Self.schemaURL))
-        guard case .object(let document) = schema, case .object(let definitions)? = document["$defs"] else {
-            throw ConfigurationError.malformedValue("The schema has no $defs")
-        }
-        return definitions
-    }
-
     func testConnectionFixtureHasThePublishedShapeAndDecodesItsPrerequisite() throws {
         let api = TestRepository.root.appendingPathComponent("PluginAPI")
         let data = try Data(contentsOf: api.appendingPathComponent("fixtures/external-app-connections/valid.json"))

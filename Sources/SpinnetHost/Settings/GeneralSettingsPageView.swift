@@ -323,8 +323,6 @@ final class GeneralSettingsSymbolLabel: HostView {
     private let image = GeneralSettingsDecorationImage()
     private let label: HostLabel
     private let font: NSFont?
-    private let color: NSColor
-    private let spacing: CGFloat
     private var symbol: String?
     private var message: String?
     private var imageWidth: NSLayoutConstraint!
@@ -333,8 +331,6 @@ final class GeneralSettingsSymbolLabel: HostView {
 
     init(font: NSFont?, color: NSColor, spacing: CGFloat) {
         self.font = font
-        self.color = color
-        self.spacing = spacing
         label = HostLabel(style: HostTextStyle(size: 12), color: color)
         super.init()
         image.contentTintColor = color

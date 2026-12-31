@@ -9,26 +9,25 @@ public enum HomebrewInstalledUninstall {
         public let version: String
         public let tap: String
         public let artifacts: [[String: Any]]
-        public let fingerprint: String
     }
     public static func requiresPrivileges(_ artifacts: [[String: Any]]) -> Bool {
-        artifacts.contains { artifact in
-            let directives = artifact["uninstall"] as? [[String: Any]] ?? (artifact["uninstall"] as? [String: Any]).map { [$0] } ?? []
-            return directives.contains { directive in
-                !Set(directive.keys).isDisjoint(with: ["launchctl", "pkgutil", "kext", "delete", "rmdir"])
-                    || ["early_script", "script"].contains { (directive[$0] as? [String: Any])?["sudo"] as? Bool == true }
-            }
-        }
+        requiresPrivileges(for: "uninstall", in: artifacts)
     }
+
     public static func requiresZapPrivileges(_ artifacts: [[String: Any]]) -> Bool {
+        requiresPrivileges(for: "zap", in: artifacts)
+    }
+
+    private static func requiresPrivileges(for operation: String, in artifacts: [[String: Any]]) -> Bool {
         artifacts.contains { artifact in
-            let directives = artifact["zap"] as? [[String: Any]] ?? (artifact["zap"] as? [String: Any]).map { [$0] } ?? []
+            let directives = artifact[operation] as? [[String: Any]] ?? (artifact[operation] as? [String: Any]).map { [$0] } ?? []
             return directives.contains { directive in
-                !Set(directive.keys).isDisjoint(with: ["launchctl", "pkgutil", "kext", "delete", "rmdir"])
+                ["launchctl", "pkgutil", "kext", "delete", "rmdir"].contains { directive[$0] != nil }
                     || ["early_script", "script"].contains { (directive[$0] as? [String: Any])?["sudo"] as? Bool == true }
             }
         }
     }
+
     public static func read(name: String, prefix: String) throws -> Record {
         try read(name: name, prefix: prefix, matchingVersion: nil)
     }
@@ -87,17 +86,16 @@ public enum HomebrewInstalledUninstall {
         }
         guard let latest = timestamps.max() else { throw PluginHostServiceError.tool(.planChanged) }
         let timestamp = versionRoot.appendingPathComponent(latest)
-        var fingerprint = tabBytes
         let definition = timestamp.appendingPathComponent("Casks/" + token + ".json")
         var artifacts = tab["uninstall_artifacts"] as? [[String: Any]]
         if FileManager.default.fileExists(atPath: definition.path) {
-            let definitionBytes = try bytes(definition); fingerprint.append(definitionBytes)
+            let definitionBytes = try bytes(definition)
             guard let record = try JSONSerialization.jsonObject(with: definitionBytes) as? [String: Any] else { throw PluginHostServiceError.tool(.planChanged) }
             if let recordToken = record["token"] as? String, recordToken != token { throw PluginHostServiceError.tool(.planChanged) }
             if let full = record["full_token"] as? String, full != token && full != tap + "/" + token { throw PluginHostServiceError.tool(.planChanged) }
             if let recorded = record["artifacts"] as? [[String: Any]], !recorded.isEmpty { artifacts = recorded }
         }
         guard let artifacts, !artifacts.isEmpty, artifacts.count <= 64 else { throw PluginHostServiceError.unavailable("No exact installed uninstall artifacts are recorded") }
-        return Record(version: version, tap: tap, artifacts: artifacts, fingerprint: HomebrewSystemAuthorization.digest(fingerprint))
+        return Record(version: version, tap: tap, artifacts: artifacts)
     }
 }

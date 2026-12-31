@@ -1,37 +1,26 @@
 // swift-tools-version: 5.9
 
+import Foundation
 import PackageDescription
 
-// The AX insertion probe for #69. It ships in no product and is not a target
-// of the Spinnet package.
-//
-// This directory does not build on its own. script/ax_insertion_matrix.sh
-// copies it into .build/verification/ax-insertion/ and adds this checkout's
-// Sources/SpinnetCore/ tree and Sources/AXInsertionProbe/HostCurrent/
-// (Sources/SpinnetHost/Services/{HostTextInserter,InsertionTargets,HostAccessibility}.swift).
-// This current mode is the default and compiles the probe with HOST_CURRENT.
-//
-// With explicit --host a2 it adds, from Host A2 (commit af1a450) and checked
-// byte for byte against that commit:
-//
-//   Sources/SpinnetCore/                      the whole SpinnetCore module
-//   Sources/AXInsertionProbe/HostA2/*.swift   PluginHostServices.swift and the
-//                                             two files it needs to compile
-//
-// so the probe calls the Host's own
-// `AppKitPluginHostServiceProvider.insertText(_:intoApplication:)` unchanged.
-//
+// script/ax_insertion_matrix.sh stages one Host per package. The frozen
+// Host A2 uses its own SpinnetCore and predates SpinnetWindowing.
+let current = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Sources/AXInsertionProbe/HostCurrent")
+let usesCurrentHost = FileManager.default.fileExists(atPath: current.path)
+var hostModules: [Target] = [.target(name: "SpinnetCore")]
+if usesCurrentHost { hostModules.append(.target(name: "SpinnetWindowing")) }
+
 let package = Package(
     name: "AXInsertionProbe",
     platforms: [
         .macOS(.v13)
     ],
-    targets: [
-        .target(name: "SpinnetCore"),
+    targets: hostModules + [
         .executableTarget(
             name: "AXInsertionProbe",
-            dependencies: ["SpinnetCore"],
-            // HOST_SWIFT_SETTINGS
+            dependencies: hostModules.map { .target(name: $0.name) },
+            swiftSettings: usesCurrentHost ? [.define("HOST_CURRENT")] : [],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("ApplicationServices"),

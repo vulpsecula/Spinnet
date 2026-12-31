@@ -5,12 +5,10 @@ import XCTest
 
 final class SavedDataRegressionFixture {
     let directory: URL
-    let defaultsSuite: String
 
     init(baseline: URL) throws {
         let name = "\(baseline.lastPathComponent)Baseline-\(UUID())"
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        defaultsSuite = name
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         do {
             for name in ["configuration.json", "capability-grants.json", "PluginSettings.json"] {
@@ -24,7 +22,6 @@ final class SavedDataRegressionFixture {
     }
 
     func cleanup() throws {
-        UserDefaults().removePersistentDomain(forName: defaultsSuite)
         try FileManager.default.removeItem(at: directory)
     }
 

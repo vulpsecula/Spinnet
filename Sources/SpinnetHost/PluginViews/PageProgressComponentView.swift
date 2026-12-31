@@ -12,7 +12,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
     let colouredBar = PageColouredBarComponentView()
     let stepper = StageStepper()
     private var animating = false
-    private var state: PluginPageProgress.State = .running
     var accessibilityCustomContent: [AXCustomContent]!
     private let nativeBarHeight: CGFloat = 20
     private static let symbolSide: CGFloat = 16
@@ -39,7 +38,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(_ progress: PluginPageProgress, model: PluginPageModel) {
-        state = progress.state
         title.text = progress.title ?? ""
         title.isHidden = progress.title == nil
         cancel.isHidden = progress.cancel == nil || !(progress.offersCancel || progress.state == .cancelling)

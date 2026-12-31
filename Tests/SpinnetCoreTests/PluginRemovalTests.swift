@@ -3,12 +3,9 @@ import XCTest
 @testable import SpinnetCore
 
 final class PluginRemovalTests: XCTestCase {
-    private var storeDirectory: URL?
-
     private func makeStore() throws -> (URL, PluginRegistry, PluginCapabilityGrantStore, PluginInstallationStore) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        storeDirectory = directory
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
         let registry = PluginRegistry()
         let grants = PluginCapabilityGrantStore()

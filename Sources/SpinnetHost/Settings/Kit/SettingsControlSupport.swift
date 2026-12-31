@@ -1,40 +1,6 @@
 import AppKit
 import QuartzCore
 
-@MainActor
-final class SettingsPillContent: NSView {
-    let label: HostLabel
-    let shape = SettingsCapsuleLayer()
-    private let padding: CGFloat
-    private let height: CGFloat
-
-    init(title: String, fontSize: CGFloat, padding: CGFloat, height: CGFloat) {
-        self.padding = padding
-        self.height = height
-        label = HostLabel(title, style: HostTextStyle(size: fontSize, weight: .semibold))
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.allowsGroupOpacity = false
-        layer?.addSublayer(shape)
-        setAccessibilityElement(false)
-        label.accessibilityKind = .hidden
-        label.lineLimit = 1
-        addSubview(label)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: label.intrinsicContentSize.width + 2 * padding, height: height)
-    }
-
-    override func layout() {
-        super.layout()
-        withoutLayerActions { shape.resize(to: bounds) }
-        placeSettingsLabel(label, inside: bounds.insetBy(dx: padding, dy: 0))
-    }
-}
-
 // NSButton uses its cell for tracking and for keyboard and accessibility
 // activation. Supply the artwork in the view while keeping those semantics.
 final class SettingsActionCell: HostFeedbackCell {

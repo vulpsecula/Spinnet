@@ -49,8 +49,8 @@ final class AdaptivePagePanelTests: XCTestCase {
         settle()
         XCTAssertEqual(samples, 1)
         XCTAssertEqual(model.sourceText("cpu-value")?.text, "12%")
-        let first = try XCTUnwrap(model.focusTarget("cpu-note") as? NSView)
-        let second = try XCTUnwrap(model.focusTarget("memory-note") as? NSView)
+        let first = try XCTUnwrap(model.focusTarget("cpu-note"))
+        let second = try XCTUnwrap(model.focusTarget("memory-note"))
         let native = try XCTUnwrap(first.window)
         func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: native.contentView) }
         func capture(_ label: String) throws -> URL {

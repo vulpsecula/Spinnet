@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 enum PluginSheetTypography {
     case subheadline, subheadlineEmphasis, caption

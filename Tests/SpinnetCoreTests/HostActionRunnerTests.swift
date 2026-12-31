@@ -191,7 +191,3 @@ private final class RecordingScriptedActionExecutor: ScriptedActionExecutor {
         return try result.get()
     }
 }
-
-private enum TestError: Error {
-    case failed
-}

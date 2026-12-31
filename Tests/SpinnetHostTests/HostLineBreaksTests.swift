@@ -106,7 +106,7 @@ final class HostLineBreaksTests: XCTestCase {
             let drawn = lines(text, width: room)
             XCTAssertEqual(starts.count, drawn.count)
             XCTAssertEqual(starts.last.map { (text as NSString).substring(from: $0) }, drawn.last)
-            window.makeFirstResponder(nil)
+            XCTAssertTrue(window.makeFirstResponder(nil))
             label.removeFromSuperview()
         }
     }

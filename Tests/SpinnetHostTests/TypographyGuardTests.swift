@@ -1,5 +1,4 @@
 import XCTest
-@testable import SpinnetHost
 
 /// The system font spaces its letters for each size by itself. Titles that
 /// added the design tool's value on top were set twice as tight (typography

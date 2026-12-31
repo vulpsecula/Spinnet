@@ -1,4 +1,3 @@
-import SpinnetCore
 import Foundation
 
 /// Doctor runs without write authority. Recheck only its reviewed directory
@@ -51,15 +50,23 @@ enum HomebrewDoctorContext {
         var result = finding
         result["text"] = "Some Homebrew directories are not writable by the current user.\n\n" + denied.map { "  " + $0 }.joined(separator: "\n")
         result["affects"] = denied
-        // Only the existing reviewed ownership vocabulary may become a
-        // repair. Never keep a sandbox-generated command over writable paths.
-        let canReview = denied.count <= 16 && denied.allSatisfy {
-            !$0.contains(where: \.isWhitespace) && HomebrewOwnershipRepair.reviewedRepairDirectory($0, prefix: prefix.path)
+        // Rebuild copyable advice only for directories the Host verified as unwritable.
+        let canSuggest = denied.count <= 16 && denied.allSatisfy { path in
+            !path.contains(where: \.isWhitespace) && ownershipDirectories.contains { path == prefix.path + "/" + $0 }
         }
-        let commands = canReview ? ["sudo chown -R " + NSUserName() + " " + denied.joined(separator: " ")] : []
+        let commands = canSuggest ? ["sudo chown -R " + NSUserName() + " " + denied.joined(separator: " ")] : []
         result["remediation"] = ["text": "The Host confirmed these directories are not writable. Review their ownership and permissions. Any supported ownership repair still requires Host confirmation and macOS authorization.", "commands": commands] as [String: Any]
         return .verified(result)
     }
+
+    private static let ownershipDirectories = [
+        "bin", "etc", "include", "lib", "opt", "sbin", "share", "var", "Cellar", "Caskroom", "Frameworks",
+        "etc/bash_completion.d", "lib/cps", "lib/pkgconfig", "share/aclocal", "share/doc", "share/info",
+        "share/locale", "share/man", "share/man/man1", "share/man/man2", "share/man/man3", "share/man/man4",
+        "share/man/man5", "share/man/man6", "share/man/man7", "share/man/man8", "share/cps", "share/zsh",
+        "share/zsh/site-functions", "share/fish", "share/fish/vendor_completions.d", "share/fish/vendor_functions.d",
+        "share/pwsh", "share/pwsh/completions", "var/log"
+    ]
 
     private static func allowed(_ path: String, prefix: URL) -> Bool {
         guard path.utf8.count <= 2048, !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),

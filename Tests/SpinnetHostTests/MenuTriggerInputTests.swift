@@ -1,7 +1,6 @@
 import SpinnetTestSupport
 import AppKit
 import Carbon
-import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 

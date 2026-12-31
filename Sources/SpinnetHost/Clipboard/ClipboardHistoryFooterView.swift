@@ -1,5 +1,4 @@
 import AppKit
-import SpinnetCore
 
 final class ClipboardHistoryFooterView: HostView {
     private typealias Controls = ClipboardHistoryControls

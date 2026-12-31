@@ -187,7 +187,8 @@ extension RefusedPluginLaunchTests {
         XCTAssertEqual(refused.libraryName, "Bob", "The old declaration still names it")
 
         let defaults = TestDefaults.open(TestDefaults.suite("SpinnetHostTests.Refused"))
-        let settings = try SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))),
+        let configuration = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
+        let settings = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
                                            metadata: .current, defaults: defaults)
         let published = PublishedPlugin(id: package.manifest.id, releaseTitle: "Bob", version: package.manifest.version)
         XCTAssertEqual(settings.pluginRepositories.state(for: published), .available)

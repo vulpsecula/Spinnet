@@ -2,7 +2,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 @testable import SpinnetReviewedTools
-import SpinnetPluginTestKit
 
 final class ReviewedToolTaskTests: XCTestCase {
     func testOpaqueMetadataPreparationFailureNamesTheStageAndReleasesTheLane() throws {

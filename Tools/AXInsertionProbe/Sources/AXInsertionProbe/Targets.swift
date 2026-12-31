@@ -603,7 +603,7 @@ final class ProbeRun {
             } else {
                 insert(&row, into: pid, preQuery: true, gate: windowGate(pid, window), verify: verify)
             }
-            row.cleanup = closeSafariTab(window: window, title: title, app: appElement, pid: pid)
+            row.cleanup = closeSafariTab(window: window, title: title, app: appElement)
         }
         if !dryRun, let quit = Apps.quitIfStartedByProbe(bundleID, wasRunning: wasRunning) {
             addNote("Safari: \(quit)")
@@ -644,7 +644,7 @@ final class ProbeRun {
     /// through Close Tab after checking once more that the probe's tab is
     /// the one in front. The window is never closed as a whole, since it may
     /// hold the user's tabs.
-    private func closeSafariTab(window: AXUIElement, title: String, app: AXUIElement, pid: pid_t) -> String {
+    private func closeSafariTab(window: AXUIElement, title: String, app: AXUIElement) -> String {
         let closed = { self.isGone(window, in: app) || AX.title(window)?.contains(title) != true }
         let tabGroup = AX.first(below: window, maxNodes: 800, skipping: ["AXWebArea"]) { AX.role($0) == kAXTabGroupRole }
         let tabs = tabGroup.map { AX.elements($0, kAXChildrenAttribute) } ?? []

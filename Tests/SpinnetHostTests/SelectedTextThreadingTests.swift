@@ -9,14 +9,7 @@ final class SelectedTextThreadingTests: XCTestCase {
         text.string = "a selected message here"
         text.setSelectedRange(NSRange(location: 2, length: 16))
         let fixture = SelectionAccessibilityFixture(text: text)
-        let client = AppKitSelectedTextAXClient(accessibility: fixture.native)
-        let done = expectation(description: "worker reads selected text")
-        DispatchQueue.global().async {
-            do { XCTAssertEqual(try SelectedTextLookup().read(using: client), "selected message") }
-            catch { XCTFail("Selected text failed: \(error)") }
-            done.fulfill()
-        }
-        wait(for: [done], timeout: 3)
+        wait(for: [readSelectionOnWorker(fixture)], timeout: 3)
         XCTAssertGreaterThan(fixture.callbacks, 0)
         XCTAssertEqual(fixture.offMainCallbacks, 0, "Local AX text callbacks must run on main")
         XCTAssertEqual(fixture.arrayRequests, [1, 1], "Traversal remains bounded by the native child count")
@@ -29,14 +22,7 @@ final class SelectedTextThreadingTests: XCTestCase {
         text.setSelectedRange(NSRange(location: 2, length: 16))
         let fixture = SelectionAccessibilityFixture(text: text)
         fixture.directFocus = true
-        let client = AppKitSelectedTextAXClient(accessibility: fixture.native)
-        let done = expectation(description: "global result routed by its owner")
-        DispatchQueue.global().async {
-            do { XCTAssertEqual(try SelectedTextLookup().read(using: client), "selected message") }
-            catch { XCTFail("Global focus selected text failed: \(error)") }
-            done.fulfill()
-        }
-        wait(for: [done], timeout: 3)
+        wait(for: [readSelectionOnWorker(fixture)], timeout: 3)
         XCTAssertEqual(fixture.fieldCallbacks, 1)
         XCTAssertEqual(fixture.offMainCallbacks, 0)
         XCTAssertTrue(fixture.arrayRequests.isEmpty)
@@ -47,23 +33,33 @@ final class SelectedTextThreadingTests: XCTestCase {
         fixture.owner = 1101
         let entered = expectation(description: "external AX read entered")
         let heartbeat = expectation(description: "main responds during blocked AX")
-        let done = expectation(description: "external selection completes")
         let release = DispatchSemaphore(value: 0)
         fixture.beforeSelection = {
             fixture.beforeSelection = nil
             entered.fulfill()
             XCTAssertEqual(release.wait(timeout: .now() + 3), .success)
         }
-        let client = AppKitSelectedTextAXClient(accessibility: fixture.native)
-        DispatchQueue.global().async {
-            do { XCTAssertEqual(try SelectedTextLookup().read(using: client), "selected message") }
-            catch { XCTFail("External selected text failed: \(error)") }
-            done.fulfill()
-        }
+        let done = readSelectionOnWorker(fixture)
         wait(for: [entered], timeout: 3)
         DispatchQueue.main.async { heartbeat.fulfill(); release.signal() }
         wait(for: [heartbeat, done], timeout: 3)
         XCTAssertGreaterThan(fixture.callbacks, 0)
+    }
+
+    private func readSelectionOnWorker(_ fixture: SelectionAccessibilityFixture,
+                                       file: StaticString = #filePath, line: UInt = #line) -> XCTestExpectation {
+        let client = AppKitSelectedTextAXClient(accessibility: fixture.native)
+        let done = expectation(description: "Worker reads selected text")
+        DispatchQueue.global().async {
+            do {
+                let text = try SelectedTextLookup().read(using: client)
+                XCTAssertEqual(text, "selected message", file: file, line: line)
+            } catch {
+                XCTFail("Selected text failed: \(error)", file: file, line: line)
+            }
+            done.fulfill()
+        }
+        return done
     }
 
     func testUnknownDescendantOwnershipFailsWithoutInvokingItsNativeCallbacks() {

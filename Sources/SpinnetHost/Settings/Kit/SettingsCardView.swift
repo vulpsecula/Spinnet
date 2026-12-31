@@ -3,10 +3,7 @@ import AppKit
 final class SettingsCardView: HostView {
     let contentView: NSView = HostView()
 
-    private let cornerRadius: CGFloat
-
     init(cornerRadius: CGFloat = HostStyle.Settings.Radius.md) {
-        self.cornerRadius = cornerRadius
         super.init()
         setAccessibilityElement(false)
         layer?.cornerRadius = cornerRadius
