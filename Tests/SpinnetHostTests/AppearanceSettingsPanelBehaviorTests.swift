@@ -171,9 +171,9 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
         }
     }
 
-    func testRepeatedArrowKeysSnapToLargeInOneUndoStep() throws {
+    func testNativeSliderArrowStepsCanBeUndoneIndividually() throws {
         try withAppearanceModels { appearance, trigger in
-            appearance.menuSize = "135"
+            appearance.menuSize = "110"
             let panel = makePanel(appearance, trigger)
             let window = mount(panel)
             defer { window.close() }
@@ -181,25 +181,22 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             let slider = try control(MenuSizeSliderView.self, in: panel).nativeSlider
             slider.scrollToVisible(slider.bounds)
             XCTAssertTrue(window.makeFirstResponder(slider))
-            @MainActor func rightArrow(_ type: NSEvent.EventType, repeated: Bool = false) throws -> NSEvent {
+            @MainActor func rightArrow(_ type: NSEvent.EventType) throws -> NSEvent {
                 try XCTUnwrap(NSEvent.keyEvent(
                     with: type, location: .zero, modifierFlags: [.numericPad, .function], timestamp: 0,
                     windowNumber: window.windowNumber, context: nil, characters: "\u{F703}",
-                    charactersIgnoringModifiers: "\u{F703}", isARepeat: repeated, keyCode: 124))
+                    charactersIgnoringModifiers: "\u{F703}", isARepeat: false, keyCode: 124))
             }
 
-            slider.keyDown(with: try rightArrow(.keyDown))
-            let first = slider.doubleValue
-            slider.keyDown(with: try rightArrow(.keyDown, repeated: true))
-            XCTAssertGreaterThan(first, 135)
-            XCTAssertGreaterThan(slider.doubleValue, first)
-            XCTAssertEqual(appearance.menuSize, "135")
-            slider.keyUp(with: try rightArrow(.keyUp))
-            XCTAssertEqual(appearance.menuSize, "Large")
-            appearance.undo()
-            XCTAssertEqual(appearance.menuSize, "135")
-            appearance.undo()
-            XCTAssertEqual(appearance.menuSize, "Medium")
+            for value in ["115", "120"] {
+                slider.keyDown(with: try rightArrow(.keyDown))
+                slider.keyUp(with: try rightArrow(.keyUp))
+                XCTAssertEqual(appearance.menuSize, value)
+            }
+            for value in ["115", "110", "Medium"] {
+                appearance.undo()
+                XCTAssertEqual(appearance.menuSize, value)
+            }
             XCTAssertFalse(appearance.canUndo)
         }
     }
