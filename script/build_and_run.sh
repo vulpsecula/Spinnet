@@ -3,19 +3,18 @@ set -euo pipefail
 
 usage() {
     printf 'usage: %s [--official] [--test] [--install-plugins DIR] [--import-configuration FILE] [run|--debug|--logs|--telemetry|--verify|--lifecycle-check]\n' "$0"
-    printf '       %s --package\n' "$0"
+    printf '       %s [--official] [--test] --package\n' "$0"
     printf '       %s [--official] --test --erase\n' "$0"
     printf '       %s [--official] [--test] --export-configuration FILE\n' "$0"
-    printf '\n--install-plugins installs or updates every .spinnetplugin package in DIR,\n'
-    printf 'or in DIR/Plugins for a SpinnetPlugins checkout, into your saved data through\n'
-    printf 'the install-and-update path the Library uses, before the app opens.\n'
-    printf '%s\n' '--import-configuration replaces your saved Menu, Plugins and settings with a .spinnetconfig file, or a folder one was unpacked into.'
-    printf '%s\n' '--export-configuration writes them to FILE from the app built last, without building or quitting it.'
-    printf '%s\n' '--verify reports the installed Plugin versions saved on disk once the app has stayed up.'
+    printf '\n--test, --install-plugins, --import-configuration, --export-configuration and --lifecycle-check require Debug.\n'
+    printf '%s\n' '--install-plugins installs or updates all .spinnetplugin packages in DIR or DIR/Plugins and accepts their requested access.'
+    printf '%s\n' '--import-configuration replaces your Menu, Plugins and settings without Undo. It accepts the access recorded in a .spinnetconfig file or unpacked folder.'
+    printf '%s\n' '--export-configuration writes the saved configuration to FILE without building or quitting the matching Debug app.'
+    printf '%s\n' '--verify opens the app in the background and checks it stays up for five seconds. Debug also reports installed Plugin versions from disk.'
     printf '%s\n' '--official (or SPINNET_OFFICIAL_BUILD=1) builds an Official Build, with its Trial and Activation.'
-    printf '%s\n' '--test builds Spinnet Test, a separate app that starts empty every time and never reads or writes your saved data.'
+    printf '%s\n' '--test builds Spinnet Test. Each launcher start clears its own saved data before imports and installations.'
     printf '%s\n' '--test --erase quits it and erases everything it saved. System Permissions stay, so you grant them once.'
-    printf '%s\n' 'SPINNET_BUILD_CONFIGURATION=release builds the release configuration; SPINNET_DIST_DIR moves dist/.'
+    printf '%s\n' 'SPINNET_BUILD_CONFIGURATION=release builds Release. SPINNET_DIST_DIR overrides dist/.'
     printf '%s\n' 'Release DMGs are made by script/package_release.sh.'
 }
 reject_arguments() {
@@ -92,7 +91,10 @@ case "$MODE" in
     --export-configuration)
         [[ -n "$EXPORT_FILE" ]] || reject_arguments
         ;;
-    run|--package|--lifecycle-check|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify)
+    --lifecycle-check)
+        [[ $# -eq 1 && "$BUILD_CONFIGURATION" == debug ]] || reject_arguments
+        ;;
+    run|--package|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify)
         [[ $# -le 1 ]] || reject_arguments
         ;;
     *) reject_arguments ;;
@@ -174,6 +176,11 @@ fi
 if [[ "$MODE" == --export-configuration ]]; then
     if [[ ! -x "$APP_BINARY" ]]; then
         echo "error: no $DISPLAY_NAME in $DIST_DIR; build it first" >&2
+        exit 1
+    fi
+    # Debug and Release share the output path. Release would open a second Host.
+    if [[ "$(plutil -extract CFBundleIdentifier raw -o - "$INFO_PLIST")" != "$BUNDLE_ID" ]]; then
+        echo "error: build the matching Debug app in $DIST_DIR before exporting a configuration" >&2
         exit 1
     fi
     "$APP_BINARY" --export-configuration "$EXPORT_FILE"
@@ -471,7 +478,7 @@ if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
 fi
 
 open_app() {
-    /usr/bin/open -n "$APP_BUNDLE"
+    /usr/bin/open -n "$@" "$APP_BUNDLE"
 }
 
 case "$MODE" in
@@ -495,7 +502,7 @@ case "$MODE" in
         /usr/bin/log stream --info --style compact --predicate "subsystem == \"com.vulpsecula.Spinnet\""
         ;;
     --verify|verify)
-        open_app
+        open_app -g
         for second in 1 2 3 4 5; do
             sleep 1
             if ! pgrep -f "$APP_BINARY" >/dev/null; then
@@ -504,9 +511,11 @@ case "$MODE" in
             fi
         done
         echo "Running $APP_BUNDLE"
-        echo "Installed Plugins, as saved on disk:"
-        if ! "$APP_BINARY" --report-installed-plugins; then
-            echo "warning: the running Host refuses an installed Plugin; see Settings → Menu" >&2
+        if [[ "$BUILD_CONFIGURATION" == debug ]]; then
+            echo "Installed Plugins, as saved on disk:"
+            if ! "$APP_BINARY" --report-installed-plugins; then
+                echo "warning: the running Host refuses an installed Plugin; see Settings → Menu" >&2
+            fi
         fi
         ;;
     *)

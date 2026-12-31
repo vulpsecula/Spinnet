@@ -171,9 +171,16 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    func testEveryGlossaryDefinitionHasASimplifiedChineseTranslation() throws {
+        let glossary = try LocalizedSurfaces.glossary()
+        XCTAssertFalse(glossary.definitions.isEmpty, "No **Term**: definitions found in GLOSSARY.md")
+        let missing = glossary.definitions.subtracting(glossary.translations.keys)
+        XCTAssertTrue(missing.isEmpty, "Add Simplified Chinese rows in GLOSSARY.md for \(missing.sorted())")
+    }
+
     func testCatalogTranslationsUseTheGlossarysChineseTerms() throws {
         try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
-        let terms = try LocalizedSurfaces.glossaryTerms()
+        let terms = try LocalizedSurfaces.glossary().translations
         XCTAssertGreaterThan(terms.count, 40)
         let catalog = try LocalizedSurfaces.catalog()
         for (key, translation) in catalog {
@@ -556,17 +563,24 @@ enum LocalizedSurfaces {
         return arguments.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
-    static func glossaryTerms() throws -> [String: String] {
+    static func glossary() throws -> (definitions: Set<String>, translations: [String: String]) {
         let text = try String(contentsOf: TestRepository.root.appendingPathComponent("GLOSSARY.md"), encoding: .utf8)
-        guard let start = text.range(of: "## Simplified Chinese") else { return [:] }
+        let start = try XCTUnwrap(text.range(of: "## Simplified Chinese"), "Missing Simplified Chinese table in GLOSSARY.md")
+        let definitions = text[..<start.lowerBound].split(separator: "\n").compactMap { line -> String? in
+            guard line.hasPrefix("**"), let end = line.dropFirst(2).range(of: "**:") else { return nil }
+            return String(line[..<end.lowerBound].dropFirst(2))
+        }
         var terms: [String: String] = [:]
         for line in text[start.upperBound...].split(separator: "\n") {
             if line.hasPrefix("## ") { break }
             let cells = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
             guard line.hasPrefix("|"), cells.count >= 2, !cells[0].hasPrefix("-"), cells[0] != "Term" else { continue }
-            terms[cells[0].replacingOccurrences(of: "**", with: "")] = cells[1]
+            let term = cells[0].replacingOccurrences(of: "**", with: "")
+            XCTAssertNil(terms[term], "Duplicate Simplified Chinese row for \(term) in GLOSSARY.md")
+            XCTAssertFalse(cells[1].isEmpty, "Empty Simplified Chinese translation for \(term) in GLOSSARY.md")
+            terms[term] = cells[1]
         }
-        return terms
+        return (Set(definitions), terms)
     }
 
     static func names(_ term: String, in text: String) -> Bool {

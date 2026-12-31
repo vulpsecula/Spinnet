@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +76,8 @@ elif name == "ditto":
     shutil.copytree(args[0], args[1], dirs_exist_ok=True)
 elif name == "pgrep" and "-x" in args and os.environ.get("LAUNCHER_TEST_RUNNING"):
     print("4242")
+elif name == "pgrep" and "-f" in args and os.environ.get("LAUNCHER_TEST_EXITED"):
+    sys.exit(1)
 elif name == "SpinnetHost" and "--report-installed-plugins" in args:
     print("com.example.fixture 1.2.3 Fixture")
 '''
@@ -121,9 +124,10 @@ class LauncherTests(unittest.TestCase):
 
     def launch(self, *args, **overrides):
         self.log.unlink(missing_ok=True)
-        env = dict(os.environ, PATH=str(self.stubs) + os.pathsep + os.defpath,
-                   LAUNCHER_TEST_LOG=str(self.log), LAUNCHER_TEST_BUILD=str(self.root / "built"),
-                   SPINNET_CODESIGN_IDENTITY="", SPINNET_ALLOW_ADHOC_SIGNING="0")
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith(("SPINNET_", "LAUNCHER_TEST_"))}
+        env.update(PATH=str(self.stubs) + os.pathsep + os.defpath,
+                   LAUNCHER_TEST_LOG=str(self.log), LAUNCHER_TEST_BUILD=str(self.root / "built"))
         env.update(overrides)
         result = subprocess.run(["/bin/bash", str(self.script), *args], env=env,
                                 cwd=self.temp.name, text=True, capture_output=True)
@@ -247,12 +251,47 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("Installed Plugins, as saved on disk:\ncom.example.fixture 1.2.3 Fixture", result.stdout)
 
     def test_verify_reports_installed_plugin_versions_without_installing(self):
-        result, commands = self.launch("--verify", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+        outside = self.root / "other build"
+        with patch.dict(os.environ, SPINNET_DIST_DIR=str(outside), SPINNET_BUILD_CONFIGURATION="release"):
+            result, commands = self.launch("--verify", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertFalse(outside.exists(), "An isolated test must ignore the caller's output directory")
+        self.assertIn("-g", next(call["args"] for call in commands if call["tool"] == "open"))
         host_calls = [call["args"] for call in commands if call["tool"] == "SpinnetHost"]
         self.assertNotIn("--install-plugins", [args[0] for args in host_calls if args])
-        self.assertIn(["--report-installed-plugins"], host_calls)
+        self.assertEqual(host_calls.count(["--report-installed-plugins"]), 1)
         self.assertIn("Installed Plugins, as saved on disk:\ncom.example.fixture 1.2.3 Fixture", result.stdout)
+
+    def test_release_verify_checks_one_running_app_without_calling_debug_commands(self):
+        for args in [("--verify",), ("--official", "verify")]:
+            with self.subTest(args=args):
+                result, commands = self.launch(*args, SPINNET_BUILD_CONFIGURATION="release",
+                                               SPINNET_UPDATE_PUBLIC_KEY="A" * 43 + "=")
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                opens = [call["args"] for call in commands if call["tool"] == "open"]
+                self.assertEqual(len(opens), 1)
+                host_calls = [call["args"] for call in commands if call["tool"] == "SpinnetHost"]
+                self.assertNotIn(["--report-installed-plugins"], host_calls)
+                self.assertIn("-g", opens[0])
+                self.assertIn("Running " + str(self.root / "dist/SpinnetHost.app"), result.stdout)
+                self.assertNotIn("Installed Plugins, as saved on disk:", result.stdout)
+
+    def test_verify_fails_if_the_host_exits_in_either_configuration(self):
+        for configuration in ["debug", "release"]:
+            with self.subTest(configuration=configuration):
+                result, commands = self.launch("--verify", SPINNET_BUILD_CONFIGURATION=configuration,
+                                               LAUNCHER_TEST_EXITED="1")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("SpinnetHost exited", result.stderr)
+                host_calls = [call["args"] for call in commands if call["tool"] == "SpinnetHost"]
+                self.assertNotIn(["--report-installed-plugins"], host_calls)
+
+    def test_release_rejects_the_debug_lifecycle_check_before_touching_the_app(self):
+        result, commands = self.launch("--lifecycle-check", SPINNET_BUILD_CONFIGURATION="release",
+                                       LAUNCHER_TEST_STOP_AT_BUILD="1")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(commands, [])
+        self.assertEqual(self.sentinel.read_text(), "existing app")
 
     def test_signs_with_the_release_certificate_when_it_is_installed(self):
         for release, expected in [("", "FIXTURE_ID"), ("1", "RELEASE_ID")]:
@@ -399,15 +438,26 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(commands, [])
 
     def test_exporting_runs_the_app_built_last_and_nothing_else(self):
-        result, commands = self.launch("--test", "--export-configuration", "out.spinnetconfig")
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(commands, [])
-        self.launch("--test", "--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
-        result, commands = self.launch("--test", "--export-configuration", "out.spinnetconfig")
+        for args in [(), ("--test",)]:
+            with self.subTest(args=args):
+                result, commands = self.launch(*args, "--export-configuration", "out.spinnetconfig")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(commands, [])
+                built, _ = self.launch(*args, "--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID")
+                self.assertEqual(built.returncode, 0, built.stderr)
+                result, commands = self.launch(*args, "--export-configuration", "out.spinnetconfig")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([call["tool"] for call in commands], ["SpinnetHost"])
+                self.assertEqual(commands[0]["args"][0], "--export-configuration")
+                self.assertTrue(os.path.isabs(commands[0]["args"][1]))
+
+    def test_export_never_launches_a_release_left_in_the_development_bundle_path(self):
+        result, _ = self.launch("--package", SPINNET_BUILD_CONFIGURATION="release")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([call["tool"] for call in commands], ["SpinnetHost"])
-        self.assertEqual(commands[0]["args"][0], "--export-configuration")
-        self.assertTrue(os.path.isabs(commands[0]["args"][1]))
+        result, commands = self.launch("--export-configuration", "out.spinnetconfig")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Debug", result.stderr)
+        self.assertEqual(commands, [])
 
     def test_only_a_release_opens_configuration_files(self):
         for configuration, opens in [("debug", False), ("release", True)]:
