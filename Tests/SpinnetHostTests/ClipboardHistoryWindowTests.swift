@@ -1,5 +1,6 @@
 import SpinnetTestSupport
 import AppKit
+import Carbon
 import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
@@ -200,6 +201,40 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertEqual(deleted, [[selected]])
     }
 
+    func testCommandPPinsTheSelectedItemWithoutPinningTheWindowOrLosingTheLoadedPage() throws {
+        let count = ClipboardHistoryBudgets.maximumCopiesPerPage + 2
+        let (controller, store) = try makeWindow(texts: (0..<count).map { "Note \($0)" })
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let table = try XCTUnwrap(window.firstResponder as? NSTableView)
+        let model = controller.model
+        model.loadMore()
+        pump { model.copies.count == count && table.numberOfRows == count }
+        let oldest = try XCTUnwrap(model.copies.last)
+        table.selectRowIndexes(IndexSet(integer: count - 1), byExtendingSelection: false)
+        table.scrollRowToVisible(count - 1)
+        var lostList = false
+        let watch = model.$snapshot.sink { if $0 == nil { lostList = true } }
+        defer { watch.cancel() }
+
+        try key(kVK_ANSI_P, "p", modifiers: .command, in: window)
+        pump { model.copies.first?.isPinned == true && table.selectedRow == 0 }
+        XCTAssertEqual(model.copies.first?.id, oldest.id)
+        XCTAssertEqual(try store.queryForWindow().pinnedCopyIDs, [oldest.id])
+        XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: 0)))
+        XCTAssertEqual(table.selectedRow, 0)
+        XCTAssertEqual(window.level, .normal)
+        XCTAssertFalse(model.isPinned)
+        XCTAssertTrue(window.firstResponder === table)
+
+        try key(kVK_ANSI_P, "p", modifiers: .command, in: window)
+        pump { model.copies.last == oldest && table.selectedRow == count - 1 }
+        XCTAssertEqual(model.copies.last, oldest)
+        XCTAssertEqual(table.selectedRow, count - 1)
+        XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: count - 1)))
+        XCTAssertFalse(lostList)
+    }
+
     func testPinPersistsAcrossControllersAndUnpinKeepsTheCurrentSize() throws {
         let suite = TestDefaults.suite("Spinnet.history-pin")
         let defaults = TestDefaults.open(suite)
@@ -353,12 +388,18 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         for (index, text) in texts.enumerated() {
             try store.observe(changeCount: index + 1, content: .init(text: text, type: .text), sourceName: "Notes", sourceBundleID: "notes")
         }
+        let suite = TestDefaults.suite("Spinnet.item-pin")
+        let defaults = TestDefaults.open(suite)
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let settings = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        settings.onWillChange = { XCTFail("Pinning an item must not reset the clipboard baseline") }
         let controller = ClipboardHistoryWindow(
             pluginID: PluginID("com.example.history"), pins: pins,
-            query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
+            query: { offset in try store.queryForWindow(offset: offset) },
             restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
             turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-            clearHistory: { $0(nil) }, deleteCopies: deleteCopies, notify: { _ in }, paster: paster
+            clearHistory: { $0(nil) }, deleteCopies: deleteCopies,
+            setPinned: settings.setPinned, notify: { _ in }, paster: paster
         )
         if present {
             controller.present()

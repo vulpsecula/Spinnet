@@ -80,6 +80,22 @@ final class ClipboardHistoryBrowsingTests: XCTestCase {
                        [copies[1].id, copies[3].id, copies[0].id, copies[2].id])
     }
 
+    func testEverySortKeepsPinnedMatchesFirstAndFiltersStillApply() {
+        var copies = [copy("keep", .url, app: "Safari"), copy("other", .text, app: "Notes"),
+                      copy("ordinary", .url, app: "Safari"), copy("keep too", .text, app: "Notes")]
+        copies[0].isPinned = true
+        copies[1].isPinned = true
+        for sort in ClipboardHistoryBrowsing.Sort.allCases {
+            var browsing = ClipboardHistoryBrowsing(sort: sort)
+            let expected = sort == .newest ? [0, 1, 2, 3] : [1, 0, 3, 2]
+            XCTAssertEqual(browsing.apply(to: copies).map(\.id), expected.map { copies[$0].id }, sort.title)
+            browsing.text = "keep"
+            XCTAssertEqual(browsing.apply(to: copies).map(\.id), [copies[0].id, copies[3].id])
+            browsing.application = "Notes"
+            XCTAssertEqual(browsing.apply(to: copies).map(\.id), [copies[3].id])
+        }
+    }
+
     func testAgeLabelsStopAtMinutes() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         XCTAssertEqual(ClipboardHistoryAge.label(for: now.addingTimeInterval(-42), now: now), "Just now")

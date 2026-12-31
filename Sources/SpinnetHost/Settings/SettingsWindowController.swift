@@ -94,6 +94,10 @@ final class SettingsWindowController: NSWindowController {
         model.clipboardHistory.delete(copyIDs: copyIDs, completion: completion)
     }
 
+    func setClipboardHistoryPinned(_ pinned: Bool, copyIDs: Set<UUID>, completion: @escaping (String?) -> Void) {
+        model.clipboardHistory.setPinned(pinned, copyIDs: copyIDs, completion: completion)
+    }
+
     func saveClipboardHistoryText(_ text: String, editing copyID: UUID, asNew: Bool, completion: @escaping (String?) -> Void) {
         model.clipboardHistory.saveText(text, editing: copyID, asNew: asNew, completion: completion)
     }

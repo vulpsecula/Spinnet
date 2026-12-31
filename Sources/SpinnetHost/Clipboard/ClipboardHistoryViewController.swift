@@ -2,6 +2,8 @@ import AppKit
 import SpinnetCore
 
 final class ClipboardHistoryViewController: HostViewController {
+    typealias SetPinned = (Bool, Set<UUID>, @escaping (String?) -> Void) -> Void
+
     struct Actions {
         let turnOnCollection: () -> Void
         let openPluginSettings: (() -> Void)?
@@ -15,6 +17,7 @@ final class ClipboardHistoryViewController: HostViewController {
         var shownChanged: () -> Void = {}
         var loadPreview: ((UUID) async -> NSImage?)?
         var deleteCopies: (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) }
+        var setPinned: SetPinned = { _, _, complete in complete(nil) }
         var close: () -> Void = {}
     }
 
@@ -68,6 +71,7 @@ final class ClipboardHistoryViewController: HostViewController {
         list.onStep = actions.step
         list.onPaste = { [weak self] in self?.pasteSelection() }
         list.onToggle = { [weak self] in self?.toggleSelection() ?? false }
+        list.onPin = { [weak self] ids in self?.togglePin(ids) }
         list.onDelete = { [weak self] in
             guard let self, !self.selection.isEmpty else { return false }
             self.delete(self.selection)
@@ -90,6 +94,7 @@ final class ClipboardHistoryViewController: HostViewController {
         content.titleBar.pin = .init(isPinned: pinned, label: PluginViewModel.pinLabel(pinned),
                                     help: pinned ? localized("Unpin") : localized("Keep this view open"))
         let snapshot = model.snapshot
+        let changedPins = (lastSnapshot?.pinnedCopyIDs ?? []).symmetricDifference(snapshot?.pinnedCopyIDs ?? [])
         if lastSnapshot != snapshot {
             lastSnapshot = snapshot
             applications = snapshot.map { _ in ClipboardHistoryBrowsing.applications(in: model.copies) }
@@ -121,7 +126,11 @@ final class ClipboardHistoryViewController: HostViewController {
             let collects = snapshot.state == .collecting
             if !snapshot.entries.isEmpty {
                 body = .list
-                if !collects { banner = localized("Collection is off. Entries stay here until they expire.") }
+                if !collects {
+                    banner = snapshot.pinnedCopyIDs.isEmpty
+                        ? localized("Collection is off. Entries stay here until they expire.")
+                        : localized("Collection is off. Pinned items won’t expire.")
+                }
             } else if collects {
                 body = .message(localized("Nothing copied yet. What you copy shows here."))
             } else {
@@ -134,6 +143,9 @@ final class ClipboardHistoryViewController: HostViewController {
         if case .list = body {
             list.update(copies: shown, selection: selection, loadingMore: model.isLoadingMore,
                         mayLoadMore: model.canLoadMore && !model.isLoadingMore && !browsing.needsEveryPage)
+            if !changedPins.isEmpty, let moved = shown.first(where: { selection.contains($0.id) && changedPins.contains($0.id) }) {
+                list.scrollToCopy(moved.id)
+            }
         } else {
             if content.window?.firstResponder === list.table { needsListFocus = true }
             list.update(copies: [], selection: [], loadingMore: false, mayLoadMore: false)
@@ -210,7 +222,13 @@ final class ClipboardHistoryViewController: HostViewController {
         run { actions.deleteCopies(ids, $0) }
     }
 
-    private func run(_ operation: (@escaping (String?) -> Void) -> Void) {
+    private func togglePin(_ ids: Set<UUID>) {
+        guard !ids.isEmpty, let snapshot = model.snapshot else { return }
+        let pinned = !ids.isSubset(of: snapshot.pinnedCopyIDs)
+        run(keepPages: true) { actions.setPinned(pinned, ids, $0) }
+    }
+
+    private func run(keepPages: Bool = false, _ operation: (@escaping (String?) -> Void) -> Void) {
         guard !busy else { return }
         busy = true
         managementError = nil
@@ -219,7 +237,12 @@ final class ClipboardHistoryViewController: HostViewController {
             guard let self else { return }
             self.busy = false
             self.managementError = error
-            self.model.refresh()
+            if keepPages {
+                self.applyModelState()
+                if self.model.snapshot != nil { self.model.historyDidChange() }
+            } else {
+                self.model.refresh()
+            }
         }
     }
 
@@ -239,6 +262,16 @@ final class ClipboardHistoryViewController: HostViewController {
             menu.addItem(HostMenuItem(localized("Copy to Clipboard"), icon: .copy) { [weak self] in self?.actions.restore(id, false) })
             menu.addItem(.separator())
         }
+        let pinned = ids.isSubset(of: model.snapshot?.pinnedCopyIDs ?? [])
+        let pinTitle = ids.count == 1
+            ? (pinned ? localized("Unpin Item") : localized("Pin Item"))
+            : (pinned ? localized("Unpin Items") : localized("Pin Items"))
+        let pin = HostMenuItem(pinTitle, icon: pinned ? .pin.solid : .pin, keyEquivalent: "p") {
+            [weak self] in self?.togglePin(ids)
+        }
+        pin.isEnabled = !busy
+        menu.addItem(pin)
+        menu.addItem(.separator())
         let delete = HostMenuItem(ids.count == 1 ? localized("Delete") : localized("Delete \(ids.count) Entries"), icon: .trash2) {
             [weak self] in self?.delete(ids)
         }

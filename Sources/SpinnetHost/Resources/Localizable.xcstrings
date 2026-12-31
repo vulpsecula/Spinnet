@@ -353,6 +353,16 @@
     "Stopping the Homebrew Tasks. Spinnet quits as soon as they have stopped.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止 Homebrew 任务。它们停止后，Spinnet 会立即退出。"}}}},
     "Spinnet quits as soon as its Homebrew Tasks finish. You can still stop them.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 任务完成后，Spinnet 会立即退出。你仍可以停止它们。"}}}},
     "Collection is off. Entries stay here until they expire.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集已关闭。条目会保留在这里，直到过期。"}}}},
+    "Collection is off. Pinned items won’t expire.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集已关闭。置顶条目不会过期。"}}}},
+    "Clear all entries, including pinned items": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "清空所有条目，包括置顶条目"}}}},
+    "Clipboard History is unavailable.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剪贴板历史不可用。"}}}},
+    "Couldn’t update pinned items. Try again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法更新置顶条目，请重试。"}}}},
+    "Pin Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "置顶条目"}}}},
+    "Unpin Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "取消置顶"}}}},
+    "Pin Items": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "置顶所选条目"}}}},
+    "Unpin Items": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "取消置顶所选条目"}}}},
+    "Pin Item (⌘P). Pinned items stay at the top and don’t expire.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "置顶条目（⌘P）。置顶条目会留在列表顶部，不会过期。"}}}},
+    "Unpin Item (⌘P). Items past the retention period expire immediately.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "取消置顶（⌘P）。已超过保留时长的条目会立即过期。"}}}},
     "Nothing copied yet. What you copy shows here.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "还没有拷贝任何内容。你拷贝的内容会显示在这里。"}}}},
     "Collection is off, so nothing you copy shows here.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集已关闭，所以你拷贝的内容不会显示在这里。"}}}},
     "Turn On Clipboard History": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开剪贴板历史"}}}},
@@ -2763,12 +2773,12 @@
         }
       }
     },
-    "Double-click or Return to paste, ⌘⌫ to delete": {
+    "Double-click or Return to paste, ⌘P to pin or unpin, ⌘⌫ to delete": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连按或按 Return 粘贴，按 ⌘⌫ 删除"
+            "value": "连按或按 Return 粘贴，按 ⌘P 置顶或取消置顶，按 ⌘⌫ 删除"
           }
         }
       }
@@ -3633,12 +3643,12 @@
         }
       }
     },
-    "Keep entries for": {
+    "Keep unpinned items for": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "条目保留时长"
+            "value": "未置顶条目保留时长"
           }
         }
       }
@@ -8460,6 +8470,8 @@
     "Stopped with an error": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "因错误停止"}}}},
     "Undo failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "撤销失败"}}}},
     "Cleared 1 entry": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清除 1 个条目"}}}},
+    "1 item expired after unpinning": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "取消置顶后，1 个条目已过期"}}}},
+    "%lld items expired after unpinning": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "取消置顶后，%lld 个条目已过期"}}}},
     "Cleared %lld entries": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清除 %lld 个条目"}}}},
     "%@ becomes unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将变为不可用"}}}},
     "%@ become unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将变为不可用"}}}},
@@ -8567,7 +8579,7 @@
     "1 entry": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个条目"}}}},
     "Collect": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集"}}}},
     "Collect what you copy?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集你拷贝的内容？"}}}},
-    "Text, images and files you copy stay on this Mac for %@. Plugins see them only when you let them.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你拷贝的文本、图像和文件会在此 Mac 上保留 %@。插件仅在你允许时才能查看。"}}}},
+    "Text, images and files you copy stay on this Mac for %@. Pinned items don’t expire. Plugins can only read copies during that period and with your permission.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你拷贝的文本、图像和文件会在此 Mac 上保留 %@。置顶条目不会过期。插件须经你允许，且只能在保留期限内读取这些内容。"}}}},
     "1 App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个 App"}}}},
     "%lld Apps": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个 App"}}}},
     "Never collected from": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从不收集"}}}},

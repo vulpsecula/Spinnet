@@ -6,14 +6,14 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     private let rows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
     private(set) lazy var collect = GeneralSettingsToggle(label: localized("Collect what you copy")) { [weak self] in self?.setCollecting($0) }
     private(set) lazy var retention = SettingsCapsulePopUpButton(
-        label: localized("Keep entries for"), titles: ClipboardRetention.allCases.map { localized(key: $0.rawValue) },
+        label: localized("Keep unpinned items for"), titles: ClipboardRetention.allCases.map { localized(key: $0.rawValue) },
         selectedIndex: 0) { [weak self] index in self?.model.retention = ClipboardRetention.allCases[index] }
     let picker: NeverCollectPicker
     private(set) lazy var clear = PrivacyFooterLink(localized("Clear History"), destructive: true) { [weak self] in self?.model.clear() }
     private lazy var collectRow = SettingsControlRow(title: localized("Collect what you copy"), controls: [collect])
     private lazy var footer = PrivacyFooterStrip([clear])
     private(set) lazy var retentionRow = SettingsControlRow(
-        title: localized("Keep entries for"),
+        title: localized("Keep unpinned items for"),
         controls: [retention], controlWidth: SettingsControlRow.controlColumn)
     private let retentionDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
     private let neverCollectDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
@@ -34,6 +34,8 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         rows.append(retentionRow)
         rows.append(neverCollectDivider)
         rows.append(neverCollectRow)
+        clear.toolTip = localized("Clear all entries, including pinned items")
+        clear.setAccessibilityHelp(clear.toolTip)
         rows.append(footer)
         observe(model)
         applyModelState()
@@ -80,7 +82,7 @@ final class ClipboardCollectionSheetViewController: HostViewController {
     override func loadView() {
         let title = localized("Collect what you copy?")
         let period = localized(key: model.retention.rawValue)
-        let message = HostLabel(localized("Text, images and files you copy stay on this Mac for \(period). Plugins see them only when you let them."),
+        let message = HostLabel(localized("Text, images and files you copy stay on this Mac for \(period). Pinned items don’t expire. Plugins can only read copies during that period and with your permission."),
                                 style: HostStyle.Settings.Font.bodyRegular, color: HostStyle.Chrome.label)
         let rows = PrivacyVerticalLayout()
         rows.append(row)

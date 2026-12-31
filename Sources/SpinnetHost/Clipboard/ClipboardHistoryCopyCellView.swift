@@ -16,42 +16,57 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     private var previewTask: Task<Void, Never>?
     private var hovering = false
     private var selected = false
+    private var canOpen = false
     private var loadPreview: ((UUID) async -> NSImage?)?
     private var previewDidLoad: (() -> Void)?
     private lazy var openButton = ClipboardHistoryButton(small: true) {}
+    private let pinButton = ClipboardHistoryButton(small: true, image: ClipboardHistoryCopyCellView.pinImage) {}
 
     override var isFlipped: Bool { true }
 
     override var backgroundStyle: NSView.BackgroundStyle {
-        didSet { openButton.cell?.backgroundStyle = .normal }
+        didSet {
+            openButton.cell?.backgroundStyle = .normal
+            pinButton.cell?.backgroundStyle = .normal
+        }
     }
 
     init() {
         super.init(frame: .zero)
-        for view in [kindIcon, tile, title, overview, openButton] { addSubview(view) }
+        pinButton.isBordered = false
+        pinButton.preferredSize = NSSize(width: Self.pinSide, height: Self.pinSide)
+        for view in [kindIcon, tile, title, overview, openButton, pinButton] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     deinit { previewTask?.cancel() }
 
-    func configure(copy: ClipboardHistoryCopy, selected: Bool, minute: Date, open: (() -> Void)?,
+    func configure(copy: ClipboardHistoryCopy, selected: Bool, minute: Date, open: (() -> Void)?, pin: @escaping () -> Void,
                    loadPreview: ((UUID) async -> NSImage?)?, previewDidLoad: @escaping () -> Void) {
         self.selected = selected
-        tile.open = open
+        canOpen = open != nil
         openButton.onPress = open ?? {}
-        openButton.isHidden = open == nil || !(selected || hovering)
-        guard let entry = ClipboardHistoryCopyPresentation(copy: copy).primary else { return }
+        pinButton.onPress = pin
+        let presentation = ClipboardHistoryCopyPresentation(copy: copy)
+        guard let entry = presentation.primary else { return }
         let image = entry.contentType == .image
         tile.open = image ? open : nil
         updateAge(minute, copiedAt: entry.copiedAt)
+        defer { updateButtons() }
         guard copy != self.copy else { return }
         previewTask?.cancel()
         previewTask = nil
         self.copy = copy
+        pinButton.image = copy.isPinned ? Self.pinnedImage : Self.pinImage
+        pinButton.contentTintColor = copy.isPinned ? .labelColor : .secondaryLabelColor
+        pinButton.accessibleName = copy.isPinned ? localized("Unpin Item") : localized("Pin Item")
+        pinButton.accessibleHelp = copy.isPinned
+            ? localized("Unpin Item (⌘P). Items past the retention period expire immediately.")
+            : localized("Pin Item (⌘P). Pinned items stay at the top and don’t expire.")
+        pinButton.toolTip = pinButton.accessibleHelp
         self.loadPreview = image ? loadPreview : nil
         self.previewDidLoad = previewDidLoad
-        let presentation = ClipboardHistoryCopyPresentation(copy: copy)
         let date = entry.copiedAt.formatted(date: .abbreviated, time: .shortened)
         toolTip = date
         tile.setAccessibilityHelp(date)
@@ -94,7 +109,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
 
     func updateSelection(_ selected: Bool) {
         self.selected = selected
-        updateButton()
+        updateButtons()
     }
 
     func updateAge(_ minute: Date) {
@@ -114,7 +129,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
             previewTask?.cancel()
             previewTask = nil
             hovering = false
-            updateButton()
+            updateButtons()
         } else {
             startPreviewIfNeeded()
         }
@@ -137,12 +152,12 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
 
     override func mouseEntered(with event: NSEvent) {
         hovering = true
-        updateButton()
+        updateButtons()
     }
 
     override func mouseExited(with event: NSEvent) {
         hovering = false
-        updateButton()
+        updateButtons()
     }
 
     override func layout() {
@@ -156,11 +171,14 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         tile.frame = NSRect(x: leading + 36, y: (bounds.height - tileSize.height) / 2, width: tileSize.width, height: tileSize.height)
         tile.alphaValue = showsPreview ? 1 : 0
         let buttonSize = openButton.intrinsicContentSize
+        Controls.place(pinButton, x: bounds.width - Self.pinSide, centerY: bounds.midY)
+        let openEdge = pinButton.frame.minX - Self.pinGap
         let textX = leading + 36 + (showsPreview ? tileSize.width + 12 : 0)
-        let textWidth = max(0, bounds.width - textX - (ClipboardHistoryDetail.opens(copy) ? buttonSize.width + Self.buttonGap : 0))
+        let textWidth = max(0, openEdge - textX - (canOpen ? buttonSize.width + Self.buttonGap : 0))
         let text = Self.rowText(ClipboardHistoryCopyPresentation(copy: copy), entry: entry)
         let titleHeight = Self.height(text.title, style: text.style, width: textWidth, limit: text.lines)
-        let top = max(y, (bounds.height - titleHeight - 4 - Self.captionHeight) / 2)
+        let lines = showsPreview ? imageCaptionLines(width: textWidth) : [captions]
+        let top = max(y, (bounds.height - titleHeight - CGFloat(lines.count) * (4 + Self.captionHeight)) / 2)
         title.frame = NSRect(x: textX, y: text.overview == nil ? top : y, width: textWidth, height: titleHeight)
         var captionY = title.frame.maxY + 4
         if let files = text.overview {
@@ -168,25 +186,45 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
             overview.frame = NSRect(x: textX, y: captionY, width: textWidth, height: height)
             captionY += height + 4
         }
-        var x = textX
-        for caption in captions {
-            let width = max(0, min(caption.intrinsicContentSize.width, textX + textWidth - x))
-            caption.frame = NSRect(x: x, y: captionY, width: width, height: Self.captionHeight)
-            x += width + 12
+        for line in lines {
+            var x = textX
+            for caption in line {
+                let width = max(0, min(caption.intrinsicContentSize.width, textX + textWidth - x))
+                caption.frame = NSRect(x: x, y: captionY, width: width, height: Self.captionHeight)
+                x += width + Self.captionGap
+            }
+            captionY += Self.captionHeight + 4
         }
         if let application {
             if let applicationTooltipTag { application.removeToolTip(applicationTooltipTag) }
             applicationTooltipTag = application.addToolTip(application.bounds, owner: self, userData: nil)
         }
-        openButton.frame = NSRect(x: bounds.width - buttonSize.width, y: (bounds.height - buttonSize.height) / 2, width: buttonSize.width, height: buttonSize.height)
+        Controls.place(openButton, x: openEdge - buttonSize.width, centerY: bounds.midY, size: buttonSize)
     }
 
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
         applicationTooltip ?? ""
     }
 
-    private func updateButton() {
-        openButton.isHidden = !(hovering || selected) || !((copy.map(ClipboardHistoryDetail.opens)) ?? false)
+    private func imageCaptionLines(width: CGFloat) -> [[HostLabel]] {
+        var lines: [[HostLabel]] = [[]]
+        var x: CGFloat = 0
+        for caption in captions {
+            let size = caption.intrinsicContentSize.width
+            let pair = caption === application ? Self.captionGap + age.intrinsicContentSize.width : 0
+            if x > 0, x + size + pair > width {
+                lines.append([])
+                x = 0
+            }
+            lines[lines.count - 1].append(caption)
+            x += size + Self.captionGap
+        }
+        return lines
+    }
+
+    private func updateButtons() {
+        openButton.isHidden = !canOpen || !(hovering || selected)
+        pinButton.isHidden = !(hovering || selected || copy?.isPinned == true)
     }
 
     private func caption(_ text: String) -> HostLabel { Controls.label(text, style: Controls.caption) }
@@ -210,7 +248,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         let buttonWidth: CGFloat = ClipboardHistoryDetail.opens(copy)
             ? openButtonWidth(entry.contentType == .image ? localized("View") : localized("Edit")) + buttonGap
             : 0
-        let textWidth = max(1, width - glyphLeading - 36 - previewWidth - buttonWidth)
+        let textWidth = max(1, width - glyphLeading - 36 - previewWidth - buttonWidth - pinSide - pinGap)
         let text = rowText(presentation, entry: entry)
         let title = height(text.title, style: text.style, width: textWidth, limit: text.lines)
         let overview = text.overview.map { 4 + height($0, style: Controls.callout, width: textWidth, limit: 4) } ?? 0
@@ -221,6 +259,11 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     static let imageRowHeight: CGFloat = 160
     static let glyphLeading: CGFloat = (28 - 20) / 2
     static let buttonGap = HostStyle.Settings.Space.s3
+    private static let pinSide: CGFloat = 28
+    private static let pinGap = HostStyle.Settings.Space.s1
+    private static let pinImage = LucideIcon.pin.image(size: 16)
+    private static let pinnedImage = LucideIcon.pin.solid.image(size: 16)
+    private static let captionGap = HostStyle.Settings.Space.s3
 
     /// The table asks every row's height on each reload and resize: measure
     /// View and Edit once rather than building a button per row.

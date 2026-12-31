@@ -188,8 +188,16 @@ struct ClipboardHistoryBrowsing: Equatable {
         let query = text.trimmingCharacters(in: .whitespaces)
         let shown = query.isEmpty && kind == .all && application == nil
             ? copies : copies.filter { matches($0, query: query) }
+        // Window pages already put pins first. Other sorts work within each group.
+        if sort != .newest, shown.first?.isPinned == true, let split = shown.firstIndex(where: { !$0.isPinned }) {
+            return sorted(Array(shown[..<split])) + sorted(Array(shown[split...]))
+        }
+        return sorted(shown)
+    }
+
+    private func sorted(_ shown: [ClipboardHistoryCopy]) -> [ClipboardHistoryCopy] {
         switch sort {
-        case .newest: return shown
+        case .newest: return Array(shown)
         case .oldest: return shown.reversed()
         case .application:
             return shown.map { (copy: $0, name: Self.application(of: $0)) }

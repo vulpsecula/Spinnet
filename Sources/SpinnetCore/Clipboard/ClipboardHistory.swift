@@ -79,6 +79,8 @@ public struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     public var fileReference: ClipboardFileReferenceMetadata? = nil
     public var imagePreview: ClipboardImagePreview? = nil
     public var richTextPreview: ClipboardRichTextPreview? = nil
+
+    fileprivate var groupID: UUID { copyID ?? id }
 }
 
 public struct ClipboardImagePreview: Codable, Equatable {
@@ -118,16 +120,24 @@ public struct ClipboardHistoryRestoredItem: Equatable {
 public struct ClipboardHistoryCopy: Identifiable, Equatable {
     public let id: UUID
     public var representations: [ClipboardHistoryEntry]
+    public var isPinned = false
 }
 
 public struct ClipboardHistorySnapshot: Codable, Equatable {
+    // Only the Host sees which copies the user has pinned.
+    private enum CodingKeys: CodingKey { case state, entries, nextOffset, expiresAt, continuingCopyID }
+    public internal(set) var pinnedCopyIDs: Set<UUID> = []
+
     public var copies: [ClipboardHistoryCopy] {
         var result: [ClipboardHistoryCopy] = []
         var indices: [UUID: Int] = [:]
         for entry in entries {
-            let id = entry.copyID ?? entry.id
+            let id = entry.groupID
             if let index = indices[id] { result[index].representations.append(entry) }
-            else { indices[id] = result.count; result.append(.init(id: id, representations: [entry])) }
+            else {
+                indices[id] = result.count
+                result.append(.init(id: id, representations: [entry], isPinned: pinnedCopyIDs.contains(id)))
+            }
         }
         return result
     }
@@ -139,7 +149,8 @@ public struct ClipboardHistorySnapshot: Codable, Equatable {
     public var continuingCopyID: UUID? = nil
 
     public func appending(_ next: ClipboardHistorySnapshot) -> ClipboardHistorySnapshot {
-        ClipboardHistorySnapshot(state: next.state, entries: entries + next.entries, nextOffset: next.nextOffset,
+        ClipboardHistorySnapshot(pinnedCopyIDs: pinnedCopyIDs.union(next.pinnedCopyIDs),
+                                 state: next.state, entries: entries + next.entries, nextOffset: next.nextOffset,
                                  expiresAt: [expiresAt, next.expiresAt].compactMap { $0 }.min(),
                                  continuingCopyID: next.continuingCopyID)
     }
@@ -178,6 +189,7 @@ public enum ClipboardHistoryControl {
     case restoreCleared
     case discardCleared
     case delete(copyIDs: Set<UUID>)
+    case setPinned(Bool, copyIDs: Set<UUID>, allowUndo: Bool = false)
     case turnOff(deleteEntries: Bool)
     case excludeApplications([String])
     case replaceText(copyID: UUID, text: String)
@@ -214,12 +226,12 @@ public final class ClipboardHistoryStore {
     /// Completion runs on the persistence queue with the resulting durable state.
     public func submitControl(_ control: ClipboardHistoryControl,
                               completion: @escaping (ClipboardHistorySettings, Error?) -> Void) {
-        lifecycleLock.lock()
-        switch control {
-        case .restoreCleared, .discardCleared: break
-        default: collectionGeneration = UUID()
-        }
-        transactions.async { [self] in
+        _ = enqueueControl(control, completion: completion)
+    }
+
+    private func enqueueControl(_ control: ClipboardHistoryControl,
+                                completion: @escaping (ClipboardHistorySettings, Error?) -> Void) -> DispatchWorkItem {
+        let work = DispatchWorkItem { [self] in
             var failure: Error?
             do {
                 switch control {
@@ -229,6 +241,8 @@ public final class ClipboardHistoryStore {
                 case .restoreCleared: try performRestoreCleared()
                 case .discardCleared: try performDiscardCleared()
                 case .delete(let copyIDs): try performDelete(copyIDs)
+                case .setPinned(let pinned, let copyIDs, let allowUndo):
+                    try performSetPinned(pinned, copyIDs: copyIDs, allowUndo: allowUndo)
                 case .turnOff(let deleteEntries): try performTurnOff(deleteEntries: deleteEntries)
                 case .excludeApplications(let bundleIDs): try performExclusions(bundleIDs)
                 case .replaceText(let copyID, let text): try performReplaceText(copyID: copyID, text: text)
@@ -239,16 +253,23 @@ public final class ClipboardHistoryStore {
             completion(ClipboardHistorySettings(enabled: value.enabled, paused: value.paused,
                 retentionDays: value.retentionDays, excludedApplications: excludedApplications), failure)
         }
-        lifecycleLock.unlock()
+        // No observation may acquire a new session between invalidation and enqueue.
+        lifecycleLock.lock(); defer { lifecycleLock.unlock() }
+        switch control {
+        case .restoreCleared, .discardCleared, .setPinned: break
+        default: collectionGeneration = UUID()
+        }
+        transactions.async(execute: work)
+        return work
     }
 
     /// Never call this on the main thread: it waits on the persistence queue
     /// for as long as encoding the archive takes. UI uses `submitControl`.
     public func applyControl(_ control: ClipboardHistoryControl) throws {
-        let finished = DispatchSemaphore(value: 0)
         var failure: Error?
-        submitControl(control) { _, error in failure = error; finished.signal() }
-        finished.wait()
+        // Waiting on the actual work lets Dispatch carry the caller's priority.
+        let work = enqueueControl(control) { _, error in failure = error }
+        work.wait()
         if let failure { throw failure }
     }
 
@@ -322,6 +343,7 @@ public final class ClipboardHistoryStore {
         var retentionDays = ClipboardHistoryBudgets.defaultRetentionDays
         var entries: [ClipboardHistoryEntry] = []
         var clearedEntries: [ClipboardHistoryEntry]? = nil
+        var pinnedCopyIDs: Set<UUID>? = nil
         var references: [String: FileReference]? = nil
         var copyFingerprints: [String: String]? = nil
         var excludedApplications: [String]? = nil
@@ -403,7 +425,8 @@ public final class ClipboardHistoryStore {
     private var cleanupPending = true
     private var cleanDirectory: DirectoryVersion?
     private var cleanPayloadDirectory: DirectoryVersion?
-    private var oldestCopiedAt: Date?
+    private var oldestUnpinnedCopy: Date?
+    private var windowOrder: [Int]?
 
     public init(fileURL: URL, now: @escaping () -> Date = Date.init,
                 writeFile: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }) throws {
@@ -445,7 +468,7 @@ public final class ClipboardHistoryStore {
             .sorted { next.entries[$0].copiedAt < next.entries[$1].copiedAt }
         for index in unnamed {
             let entry = next.entries[index]
-            let image = "\((entry.copyID ?? entry.id).uuidString)#\(entry.itemIndex ?? 0)"
+            let image = "\(entry.groupID.uuidString)#\(entry.itemIndex ?? 0)"
             let number = numbers[image] ?? { last += 1; return last }()
             numbers[image] = number
             next.entries[index].text = "\(ClipboardContent.unnamedImageText) \(number)"
@@ -530,8 +553,13 @@ public final class ClipboardHistoryStore {
     }
 
     public var copyCount: Int {
-        lifecycleLock.lock(); defer { lifecycleLock.unlock() }
-        return Set(archive.entries.map { $0.copyID ?? $0.id }).count
+        let entries = lifecycleLock.withLock { archive.entries }
+        return Set(entries.lazy.map(\.groupID)).count
+    }
+
+    public var clearedCopyCount: Int {
+        let entries = lifecycleLock.withLock { archive.clearedEntries ?? [] }
+        return Set(entries.lazy.map(\.groupID)).count
     }
 
     private static func settingsSnapshot(_ archive: Archive) -> ClipboardHistorySettings {
@@ -695,12 +723,12 @@ public final class ClipboardHistoryStore {
         lock.lock(); defer { lock.unlock() }
         try expire()
         let content = try editedContent(text)
-        guard let position = archive.entries.firstIndex(where: { ($0.copyID ?? $0.id) == copyID }) else {
+        guard let position = archive.entries.firstIndex(where: { $0.groupID == copyID }) else {
             throw PluginHostServiceError.unavailable("Clipboard entry is unavailable")
         }
         let original = archive.entries[position]
         var next = archive
-        next.entries.removeAll { ($0.copyID ?? $0.id) == copyID }
+        next.entries.removeAll { $0.groupID == copyID }
         let entry = try plainTextEntry(content, copyID: copyID, sourceName: original.sourceApplicationName,
                                        sourceBundleID: original.sourceBundleIdentifier, copiedAt: original.copiedAt)
         next.entries.insert(entry, at: position)
@@ -712,7 +740,7 @@ public final class ClipboardHistoryStore {
         lock.lock(); defer { lock.unlock() }
         try expire()
         let content = try editedContent(text)
-        guard let original = archive.entries.first(where: { ($0.copyID ?? $0.id) == copyID }) else {
+        guard let original = archive.entries.first(where: { $0.groupID == copyID }) else {
             throw PluginHostServiceError.unavailable("Clipboard entry is unavailable")
         }
         let copiedAt = now()
@@ -772,12 +800,13 @@ public final class ClipboardHistoryStore {
 
     private func performReadContent(entryID: UUID, dataTypes: [String], offset: Int, length: Int) throws -> ClipboardHistoryContentChunk {
         lock.lock(); defer { lock.unlock() }
-        try expire()
+        let cutoff = try expire()
         guard offset >= 0, length > 0, length <= ClipboardHistoryBudgets.maximumContentChunkBytes else {
             throw PluginHostServiceError.invalidInput("Chunk length must be 1…196608 bytes and offset nonnegative")
         }
         guard let index = archive.entries.indices.first(where: {
-            archive.entries[$0].id == entryID && dataTypes.contains(archive.entries[$0].contentType.rawValue)
+            archive.entries[$0].id == entryID && archive.entries[$0].copiedAt > cutoff
+                && dataTypes.contains(archive.entries[$0].contentType.rawValue)
         }) else {
             throw PluginHostServiceError.unavailable("Clipboard entry is unavailable")
         }
@@ -812,7 +841,7 @@ public final class ClipboardHistoryStore {
         lock.lock(); defer { lock.unlock() }
         try expire()
         var items: [Int: ClipboardHistoryRestoredItem] = [:]
-        for entry in archive.entries where (entry.copyID ?? entry.id) == copyID && dataTypes.contains(entry.contentType.rawValue) {
+        for entry in archive.entries where entry.groupID == copyID && dataTypes.contains(entry.contentType.rawValue) {
             var item = items[entry.itemIndex ?? 0] ?? ClipboardHistoryRestoredItem(representations: [])
             if entry.contentType == .fileReference {
                 guard let reference = archive.references?[entry.id.uuidString], reference.unavailableReason == nil else { continue }
@@ -841,16 +870,27 @@ public final class ClipboardHistoryStore {
 
     public func query(dataTypes: [String] = ClipboardContent.ContentType.allNames, offset: Int = 0) throws -> ClipboardHistorySnapshot {
         try requirePreparedHistory()
-        return try transactions.sync { try performQuery(dataTypes: dataTypes, offset: offset) }
+        return try transactions.sync { try performQuery(dataTypes: dataTypes, offset: offset, forWindow: false) }
     }
 
-    private func performQuery(dataTypes: [String], offset: Int) throws -> ClipboardHistorySnapshot {
+    public func queryForWindow(offset: Int = 0) throws -> ClipboardHistorySnapshot {
+        try requirePreparedHistory()
+        return try transactions.sync {
+            try performQuery(dataTypes: ClipboardContent.ContentType.allNames, offset: offset, forWindow: true)
+        }
+    }
+
+    private func performQuery(dataTypes: [String], offset: Int, forWindow: Bool) throws -> ClipboardHistorySnapshot {
         lock.lock(); defer { lock.unlock() }
-        try expire()
+        let cutoff = try expire()
         let start = max(0, offset)
         let types = dataTypes == ClipboardContent.ContentType.allNames
             ? nil : Set(dataTypes.compactMap(ClipboardContent.ContentType.init(rawValue:)))
-        var skip = types == nil ? 0 : start
+        let order = forWindow ? windowOrder : nil
+        // A personal pin never extends a Plugin's access, even at a known offset.
+        let hideExpired = !forWindow && archive.pinnedCopyIDs != nil
+        let filtered = types != nil || hideExpired
+        var skip = filtered ? start : 0
         let encoder = JSONEncoder()
         var entries: [ClipboardHistoryEntry] = []
         var bytes = 0
@@ -859,11 +899,13 @@ public final class ClipboardHistoryStore {
         var groupStart = 0
         var nextOffset: Int?
         var continuingCopyID: UUID?
-        for index in archive.entries.indices.dropFirst(types == nil ? start : 0) {
+        for position in archive.entries.indices.dropFirst(filtered ? 0 : start) {
+            let index = order?[position] ?? position
+            if hideExpired, archive.entries[index].copiedAt <= cutoff { continue }
             if let types, !types.contains(archive.entries[index].contentType) { continue }
             if skip > 0 { skip -= 1; continue }
             var entry = archive.entries[index]
-            let copyID = entry.copyID ?? entry.id
+            let copyID = entry.groupID
             if copyID != currentCopyID {
                 guard copyCount < ClipboardHistoryBudgets.maximumCopiesPerPage else {
                     nextOffset = start + entries.count
@@ -915,9 +957,13 @@ public final class ClipboardHistoryStore {
             entries.append(entry)
             bytes += size
         }
-        return ClipboardHistorySnapshot(state: !archive.enabled ? .off : archive.paused ? .paused : .collecting,
+        let pins = forWindow ? archive.pinnedCopyIDs?.intersection(entries.lazy.map(\.groupID)) ?? [] : []
+        let oldest = pins.isEmpty ? entries.lazy.map(\.copiedAt).min()
+            : entries.lazy.filter { !pins.contains($0.groupID) }.map(\.copiedAt).min()
+        return ClipboardHistorySnapshot(pinnedCopyIDs: pins,
+            state: !archive.enabled ? .off : archive.paused ? .paused : .collecting,
             entries: entries, nextOffset: nextOffset,
-            expiresAt: entries.lazy.map(\.copiedAt).min()?.addingTimeInterval(Double(archive.retentionDays) * 86_400),
+            expiresAt: oldest?.addingTimeInterval(Double(archive.retentionDays) * 86_400),
             continuingCopyID: continuingCopyID)
     }
 
@@ -943,10 +989,19 @@ public final class ClipboardHistoryStore {
         guard let cleared = archive.clearedEntries else { return }
         var next = archive
         let fingerprints = next.copyFingerprints ?? [:]
-        let current = Set(next.entries.compactMap { $0.copyID.flatMap { fingerprints[$0.uuidString] } })
+        var current: [String: UUID] = [:]
+        for entry in next.entries {
+            if let copyID = entry.copyID, let fingerprint = fingerprints[copyID.uuidString] {
+                current[fingerprint] = copyID
+            }
+        }
         next.entries += cleared.filter { entry in
-            guard let fingerprint = entry.copyID.flatMap({ fingerprints[$0.uuidString] }) else { return true }
-            return !current.contains(fingerprint)
+            guard let fingerprint = entry.copyID.flatMap({ fingerprints[$0.uuidString] }),
+                  let replacement = current[fingerprint] else { return true }
+            if archive.pinnedCopyIDs?.contains(entry.groupID) == true {
+                next.pinnedCopyIDs?.insert(replacement)
+            }
+            return false
         }
         next.clearedEntries = nil
         try persist(next)
@@ -963,9 +1018,40 @@ public final class ClipboardHistoryStore {
     private func performDelete(_ copyIDs: Set<UUID>) throws {
         lock.lock(); defer { lock.unlock() }
         var next = archive
-        next.entries.removeAll { copyIDs.contains($0.copyID ?? $0.id) }
+        next.entries.removeAll { copyIDs.contains($0.groupID) }
         guard next.entries.count != archive.entries.count else { return }
         try persist(next)
+    }
+
+    private func performSetPinned(_ pinned: Bool, copyIDs: Set<UUID>, allowUndo: Bool) throws {
+        lock.lock(); defer { lock.unlock() }
+        let cutoff = try expire()
+        guard copyIDs.isSubset(of: archive.entries.lazy.map(\.groupID)) else {
+            throw PluginHostServiceError.unavailable("Clipboard entry is unavailable")
+        }
+        let previous = archive.pinnedCopyIDs ?? []
+        var pins = pinned ? previous.union(copyIDs) : previous.subtracting(copyIDs)
+        guard pins != previous else { return }
+        var next = archive
+        if !pinned {
+            // An overdue item cannot return to the ordinary list. Keep its original
+            // pin with the cleared copy until Undo restores or discards the group.
+            var expired: [ClipboardHistoryEntry] = []
+            next.entries.removeAll { entry in
+                guard entry.copiedAt <= cutoff, copyIDs.contains(entry.groupID) else { return false }
+                if allowUndo {
+                    expired.append(entry)
+                    pins.insert(entry.groupID)
+                }
+                return true
+            }
+            if !expired.isEmpty { next.clearedEntries = expired }
+        }
+        next.pinnedCopyIDs = pins.isEmpty ? nil : pins
+        // Pin metadata never changes a representation's encoded size or storage order.
+        let retainedSizes = next.entries.count == archive.entries.count ? encodedSizesFromEnd : [:]
+        try persist(next)
+        encodedSizesFromEnd = retainedSizes
     }
 
     private var retentionCutoff: Date { now().addingTimeInterval(-Double(archive.retentionDays) * 86_400) }
@@ -986,15 +1072,16 @@ public final class ClipboardHistoryStore {
 
     private enum Access { case opening, observation, read }
 
-    private func expire(on access: Access = .read) throws {
+    @discardableResult
+    private func expire(on access: Access = .read) throws -> Date {
         let cutoff = retentionCutoff
-        guard access == .opening || cleanupPending || oldestCopiedAt.map({ $0 <= cutoff }) == true else {
+        guard access == .opening || cleanupPending || oldestUnpinnedCopy.map({ $0 <= cutoff }) == true else {
             // Idle pasteboard observations must not poll the filesystem.
             if access == .read, DirectoryVersion(directory) != cleanDirectory
                 || DirectoryVersion(payloadDirectory) != cleanPayloadDirectory {
                 try removeUnreferencedPayloads()
             }
-            return
+            return cutoff
         }
         // Older grouped archives could timestamp each representation separately.
         // Use the earliest member: never extend retention, even for a query whose
@@ -1009,7 +1096,10 @@ public final class ClipboardHistoryStore {
         var changed = false
         next.entries = archive.entries.compactMap { entry in
             let copiedAt = entry.copyID.flatMap { copyTimes[$0] } ?? entry.copiedAt
-            guard copiedAt > cutoff else { changed = true; return nil }
+            guard copiedAt > cutoff || archive.pinnedCopyIDs?.contains(entry.groupID) == true else {
+                changed = true
+                return nil
+            }
             var entry = entry
             if entry.copiedAt != copiedAt {
                 entry.copiedAt = copiedAt
@@ -1023,6 +1113,7 @@ public final class ClipboardHistoryStore {
             // Retry filesystem cleanup even when an earlier index already committed.
             try removeUnreferencedPayloads()
         }
+        return cutoff
     }
 
     @discardableResult
@@ -1033,6 +1124,10 @@ public final class ClipboardHistoryStore {
         var next = next
         if next.entries.isEmpty { next.markdownClassificationVersion = 1; next.plainPreviewVersion = 1; next.imageNumberingVersion = 1 }
         let kept = next.entries + (next.clearedEntries ?? [])
+        if let pins = next.pinnedCopyIDs {
+            let keptPins = pins.intersection(kept.lazy.map(\.groupID))
+            next.pinnedCopyIDs = keptPins.isEmpty ? nil : keptPins
+        }
         if let references = next.references, !references.isEmpty {
             let retainedIDs = Set(kept.lazy.map { $0.id.uuidString })
             next.references = references.filter { retainedIDs.contains($0.key) }
@@ -1087,9 +1182,31 @@ public final class ClipboardHistoryStore {
                 try FileManager.default.removeItem(at: payloadDirectory.appendingPathComponent(name))
             }
         }
-        oldestCopiedAt = archive.entries.lazy.map(\.copiedAt).min()
+        updateWindowOrderAndExpiry()
         cleanDirectory = directoryVersion
         cleanPayloadDirectory = payloadVersion
         cleanupPending = false
+    }
+
+    private func updateWindowOrderAndExpiry() {
+        guard let pins = archive.pinnedCopyIDs else {
+            windowOrder = nil
+            oldestUnpinnedCopy = archive.entries.lazy.map(\.copiedAt).min()
+            return
+        }
+        // Partition once per archive change, before paging. The archive stays newest first.
+        var pinned: [Int] = []
+        var unpinned: [Int] = []
+        var oldest: Date?
+        for (index, entry) in archive.entries.enumerated() {
+            if pins.contains(entry.groupID) {
+                pinned.append(index)
+            } else {
+                unpinned.append(index)
+                oldest = min(oldest ?? entry.copiedAt, entry.copiedAt)
+            }
+        }
+        windowOrder = pinned + unpinned
+        oldestUnpinnedCopy = oldest
     }
 }

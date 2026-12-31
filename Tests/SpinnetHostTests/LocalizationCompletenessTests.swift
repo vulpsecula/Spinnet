@@ -490,6 +490,7 @@ enum LocalizedSurfaces {
         "Command": ["Command"],
         "Hosts": ["Host"],
         "Collection is off. Entries stay here until they expire.": ["Collection"],
+        "Collection is off. Pinned items won’t expire.": ["Collection"],
         "Collection is off, so nothing you copy shows here.": ["Collection"],
         "Left-click a Menu Slot to focus it. Use the in-slot Edit button to configure an occupied Slot, double-click an occupied Slot, or right-click for details and actions. Press Return, Space, or Command-E to edit the focused Slot. Actions do not execute in Editor Mode.": ["Command"]
     ]

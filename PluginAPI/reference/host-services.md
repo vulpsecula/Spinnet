@@ -142,6 +142,12 @@ them to the current screens on the next explicit opening, and forgets them
 when the Plugin is removed. Restart opens no window. Closing the window
 closes its details whether pinned or not.
 
+Pin Item applies to a whole copy in the Host window. It keeps the copy at
+the top of matching results and prevents automatic deletion until unpinned.
+Clear History includes pinned copies. Pins do not change the order or
+retention period of Plugin reads. Neither read service reveals pin state
+or gives access to a copy past that period.
+
 ### clipboardHistory.read
 
 `clipboardHistory.read` accepts `null` for the newest page or

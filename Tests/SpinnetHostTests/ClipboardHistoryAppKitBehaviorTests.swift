@@ -46,6 +46,27 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         Fixture.wait { height() == ClipboardHistoryCopyCellView.imageRowHeight }
     }
 
+    func testPinAndViewLeaveRoomForImageMetadataAtMinimumWidth() throws {
+        var snapshot = try Fixture.snapshot(kinds: [.image])
+        snapshot.pinnedCopyIDs = [Fixture.id(0)]
+        let harness = makeHistory(query: { _ in snapshot })
+        defer { harness.window.close() }
+        let table = try harness.window.table()
+        let row = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true))
+        let view = try XCTUnwrap(button("View", in: row))
+        let pin = try XCTUnwrap(row.subviews.compactMap { $0 as? ClipboardHistoryButton }.first { $0.image != nil })
+        XCTAssertLessThanOrEqual(view.frame.maxX, pin.frame.minX)
+        XCTAssertTrue(row.bounds.contains(pin.frame))
+        let labels = row.subviews.compactMap { $0 as? HostLabel }.filter { !$0.isHidden }
+        XCTAssertTrue(labels.contains { $0.text == "Notes" })
+        XCTAssertTrue(labels.contains { $0.text == "Just now" })
+        for label in labels {
+            XCTAssertGreaterThanOrEqual(label.frame.width, label.intrinsicContentSize.width, label.text)
+            XCTAssertLessThanOrEqual(label.frame.maxX, view.frame.minX)
+            XCTAssertTrue(row.bounds.contains(label.frame), label.text)
+        }
+    }
+
     func testContextMenuUsesClickedRowOrCurrentSelection() throws {
         let snapshot = try Fixture.snapshot(kinds: [.text, .binary, .link])
         let ids = snapshot.copies.map(\.id)
@@ -53,23 +74,82 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         defer { harness.window.close() }
         let table = try harness.window.table()
         let single = try menu(at: 0, table: table, window: harness.window.window)
-        XCTAssertEqual(single.items.map(menuTitle), ["Edit", "—", "Paste", "Copy to Clipboard", "—", "Delete"])
+        XCTAssertEqual(single.items.map(menuTitle), ["Edit", "—", "Paste", "Copy to Clipboard", "—", "Pin Item", "—", "Delete"])
         assertFollowsTheIconRule(single)
         send(try XCTUnwrap(single.items.first))
         XCTAssertEqual(harness.calls.opened, [ids[0]])
 
         table.selectRowIndexes(IndexSet([0, 2]), byExtendingSelection: false)
         let multiple = try menu(at: 2, table: table, window: harness.window.window)
-        XCTAssertEqual(multiple.items.map(menuTitle), ["Delete 2 Entries"])
+        XCTAssertEqual(multiple.items.map(menuTitle), ["Pin Items", "—", "Delete 2 Entries"])
         let outside = try menu(at: 1, table: table, window: harness.window.window)
-        XCTAssertEqual(outside.items.map(menuTitle), ["Paste", "Copy to Clipboard", "—", "Delete"])
+        XCTAssertEqual(outside.items.map(menuTitle), ["Paste", "Copy to Clipboard", "—", "Pin Item", "—", "Delete"])
         send(outside.items[1])
         XCTAssertEqual(harness.calls.restored.map(\.id), [ids[1]])
         XCTAssertEqual(harness.calls.restored.map(\.paste), [false])
         XCTAssertEqual(table.selectedRowIndexes, IndexSet([0, 2]))
 
-        send(multiple.items[0])
+        send(try XCTUnwrap(multiple.items.last))
         XCTAssertEqual(harness.calls.deleted, [Set([ids[0], ids[2]])])
+    }
+
+    func testPinMenuUsesTheClickedItemAndOnlyUnpinsWhenTheWholeSelectionIsPinned() throws {
+        var snapshot = try Fixture.snapshot(kinds: [.image, .files, .binary])
+        snapshot.pinnedCopyIDs = [Fixture.id(0), Fixture.id(1)]
+        let harness = makeHistory(query: { _ in snapshot })
+        defer { harness.window.close() }
+        let table = try harness.window.table()
+        let window = harness.window.window
+        table.selectRowIndexes(IndexSet([0, 1]), byExtendingSelection: false)
+        let unpin = try XCTUnwrap(menu(at: 1, table: table, window: window).item(withTitle: "Unpin Items"))
+        XCTAssertEqual(unpin.keyEquivalent, "p")
+        send(unpin)
+        XCTAssertEqual(harness.calls.pins.last?.ids, snapshot.pinnedCopyIDs)
+        XCTAssertEqual(harness.calls.pins.last?.pinned, false)
+
+        send(try XCTUnwrap(menu(at: 2, table: table, window: window).item(withTitle: "Pin Item")))
+        XCTAssertEqual(harness.calls.pins.last?.ids, [Fixture.id(2)])
+        XCTAssertEqual(harness.calls.pins.last?.pinned, true)
+        table.selectRowIndexes(IndexSet([1, 2]), byExtendingSelection: false)
+        send(try XCTUnwrap(menu(at: 2, table: table, window: window).item(withTitle: "Pin Items")))
+        XCTAssertEqual(harness.calls.pins.last?.ids, [Fixture.id(1), Fixture.id(2)])
+        XCTAssertEqual(harness.calls.pins.last?.pinned, true)
+        XCTAssertTrue(harness.calls.deleted.isEmpty && harness.calls.restored.isEmpty)
+    }
+
+    func testPinnedImageKeepsItsPinWhileAnUnselectedRowShowsItOnlyOnHover() throws {
+        var snapshot = try Fixture.snapshot(kinds: [.image, .binary, .text])
+        snapshot.pinnedCopyIDs = [Fixture.id(0)]
+        let harness = makeHistory(query: { _ in snapshot })
+        defer { harness.window.close() }
+        let table = try harness.window.table()
+        table.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+        func cell(_ index: Int) throws -> ClipboardHistoryCopyCellView {
+            try XCTUnwrap(table.view(atColumn: 0, row: index, makeIfNecessary: true) as? ClipboardHistoryCopyCellView)
+        }
+        func pin(in cell: NSView) throws -> ClipboardHistoryButton {
+            try XCTUnwrap(cell.subviews.compactMap { $0 as? ClipboardHistoryButton }.first { $0.image != nil })
+        }
+        let pinned = try pin(in: cell(0))
+        XCTAssertEqual(pinned.accessibilityLabel(), "Unpin Item")
+        XCTAssertFalse(pinned.isHidden)
+        XCTAssertTrue(pinned.accessibilityPerformPress())
+        XCTAssertEqual(harness.calls.pins.last?.ids, [Fixture.id(0)])
+        XCTAssertEqual(harness.calls.pins.last?.pinned, false)
+
+        let row = try cell(1)
+        let unpinned = try pin(in: row)
+        XCTAssertTrue(unpinned.isHidden)
+        let event = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: harness.window.window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+        row.mouseEntered(with: event)
+        XCTAssertFalse(unpinned.isHidden)
+        XCTAssertEqual(unpinned.accessibilityLabel(), "Pin Item")
+        unpinned.performClick(nil)
+        XCTAssertEqual(harness.calls.pins.last?.ids, [Fixture.id(1)])
+        XCTAssertEqual(harness.calls.pins.last?.pinned, true)
+        row.mouseExited(with: event)
+        XCTAssertTrue(unpinned.isHidden)
     }
 
     func testDoubleClickReturnSearchAndRefresh() throws {
@@ -357,6 +437,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         var restored: [(id: UUID, paste: Bool)] = []
         var opened: [UUID] = []
         var deleted: [Set<UUID>] = []
+        var pins: [(pinned: Bool, ids: Set<UUID>)] = []
         var more: [String] = []
         var clearCompletion: ((String?) -> Void)?
         var queries: [Int] { lock.withLock { offsets } }
@@ -380,7 +461,8 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
                 calls.more.append("clear")
                 if delayClear { calls.clearCompletion = completion } else { completion(nil) }
             }, restore: { calls.restored.append(($0, $1)) }, open: { calls.opened.append($0.id) },
-            deleteCopies: { ids, completion in calls.deleted.append(ids); completion(nil) }))
+            deleteCopies: { ids, completion in calls.deleted.append(ids); completion(nil) },
+            setPinned: { pinned, ids, completion in calls.pins.append((pinned, ids)); completion(nil) }))
         let window = ClipboardHistoryTestWindow(controller.view)
         model.refresh()
         Fixture.wait { model.snapshot != nil }

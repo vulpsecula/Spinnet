@@ -1008,7 +1008,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let showsPluginSettings = settings.hasPluginSettings(package.manifest)
         clipboardWindow = ClipboardHistoryWindow(pluginID: action.pluginID, pins: pluginViewPins, query: { [weak self] offset in
             guard let self else { throw PluginHostServiceError.unavailable("Host closed") }
-            do { return try self.clipboardStore.query(offset: offset) }
+            do { return try self.clipboardStore.queryForWindow(offset: offset) }
             catch let error as PluginHostServiceError { throw error }
             // A filesystem error names the private archive.
             catch { throw PluginHostServiceError.failed("Clipboard History could not be read") }
@@ -1025,6 +1025,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }, deleteCopies: { [weak self] copyIDs, completion in
             guard let self else { completion(localized("Host closed")); return }
             self.settings.deleteClipboardHistory(copyIDs: copyIDs, completion: completion)
+        }, setPinned: { [weak self] pinned, copyIDs, completion in
+            guard let self else { completion(localized("Host closed")); return }
+            self.settings.setClipboardHistoryPinned(pinned, copyIDs: copyIDs, completion: completion)
         }, saveText: { [weak self] copyID, text, asNew, completion in
             guard let self else { completion(localized("Host closed")); return }
             self.settings.saveClipboardHistoryText(text, editing: copyID, asNew: asNew, completion: completion)

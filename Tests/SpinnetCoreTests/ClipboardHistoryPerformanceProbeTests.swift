@@ -30,13 +30,13 @@ final class ClipboardHistoryPerformanceProbeTests: XCTestCase {
             let types = ClipboardContent.ContentType.allNames
             let page = ClipboardHistoryBudgets.maximumCopiesPerPage
             try report("open store and read first page", count: count, expected: page) {
-                try ClipboardHistoryStore(fileURL: file).query().entries.count
+                try ClipboardHistoryStore(fileURL: file).queryForWindow().entries.count
             }
             try report("first query after opening", count: count, expected: page,
                        prepare: { store = try ClipboardHistoryStore(fileURL: file) }) {
-                try store.query().entries.count
+                try store.queryForWindow().entries.count
             }
-            try report("repeat first page", count: count, expected: page) { try store.query().entries.count }
+            try report("repeat first page", count: count, expected: page) { try store.queryForWindow().entries.count }
             try report("last text page", count: count, expected: page) {
                 try store.query(dataTypes: ["text"], offset: count - page).entries.count
             }
@@ -47,9 +47,9 @@ final class ClipboardHistoryPerformanceProbeTests: XCTestCase {
                 try store.readContent(entryID: entry.id, dataTypes: types, offset: 0, length: 512).data.count
             }
             func recheck() throws -> Int {
-                var result = try store.query()
+                var result = try store.queryForWindow()
                 while result.entries.count < 1_000, let next = result.nextOffset {
-                    let page = try store.query(offset: next)
+                    let page = try store.queryForWindow(offset: next)
                     guard !page.entries.isEmpty else { break }
                     result = result.appending(page)
                 }
@@ -71,7 +71,16 @@ final class ClipboardHistoryPerformanceProbeTests: XCTestCase {
             }
             try report("collect and read first page", count: count, expected: page) {
                 try collect()
-                return try store.query().entries.count
+                return try store.queryForWindow().entries.count
+            }
+            if count == 5_000 {
+                let pins = Set(entries.suffix(10).compactMap(\.copyID))
+                try store.applyControl(.setPinned(true, copyIDs: pins))
+                XCTAssertEqual(try store.queryForWindow().pinnedCopyIDs, pins)
+                try report("repeat first page with 10 pins", count: count, expected: page) {
+                    try store.queryForWindow().entries.count
+                }
+                try report("recheck 1000 loaded copies with 10 pins", count: count, expected: 1_000, run: recheck)
             }
         }
     }

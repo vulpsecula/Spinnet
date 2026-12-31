@@ -10,7 +10,9 @@ final class ClipboardHistoryFooterView: HostView {
 
     override init() {
         super.init()
-        summary.setAccessibilityHelp(localized("Double-click or Return to paste, ⌘⌫ to delete"))
+        summary.setAccessibilityHelp(localized("Double-click or Return to paste, ⌘P to pin or unpin, ⌘⌫ to delete"))
+        clear.toolTip = localized("Clear all entries, including pinned items")
+        clear.setAccessibilityHelp(clear.toolTip)
         for view in [summary, clear] { addSubview(view) }
     }
 

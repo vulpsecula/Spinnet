@@ -43,6 +43,7 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
     var onSelectionChange: (Set<UUID>) -> Void = { _ in }
     var onPaste: () -> Void = {}
     var onToggle: () -> Bool = { false }
+    var onPin: (Set<UUID>) -> Void = { _ in }
     var onDelete: () -> Bool = { false }
     var onStep: (Int) -> Bool = { _ in false }
     var onOpen: (ClipboardHistoryCopy) -> Void = { _ in }
@@ -153,6 +154,9 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         switch (Int(event.keyCode), modifiers) {
         case (kVK_Return, []), (kVK_ANSI_KeypadEnter, []): onPaste(); return true
         case (kVK_Space, []): return onToggle()
+        case (kVK_ANSI_P, .command) where !selected.isEmpty:
+            if !event.isARepeat { onPin(selected) }
+            return true
         case (kVK_LeftArrow, []): return onStep(-1)
         case (kVK_RightArrow, []): return onStep(1)
         case (kVK_Delete, .command): return onDelete()
@@ -211,6 +215,7 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         cell.identifier = identifier
         cell.configure(copy: copy, selected: selected.contains(copy.id), minute: minute,
                        open: ClipboardHistoryDetail.opens(copy) ? { [weak self] in self?.onOpen(copy) } : nil,
+                       pin: { [weak self, id = copy.id] in self?.onPin([id]) },
                        loadPreview: loadPreview) { [weak self, weak row] in
             guard let self, let row, !row.hasPreview else { return }
             row.hasPreview = true

@@ -182,6 +182,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
          openIgnoredApplications: @escaping () -> Void,
          clearHistory: @escaping (@escaping (String?) -> Void) -> Void,
          deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void,
+         setPinned: @escaping ClipboardHistoryViewController.SetPinned = { _, _, complete in complete(nil) },
          saveText: @escaping (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void = { $3(nil) },
          notify: @escaping (String) -> Void,
          paster: ClipboardHistoryPaster = ClipboardHistoryPaster()) {
@@ -224,7 +225,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             step: { [weak self] in self?.imageViewer?.step($0) ?? false },
             shownChanged: { [weak self] in self?.details.values.forEach { $0.updateSteps() } },
             loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies,
-            close: { [weak window] in window?.performClose(nil) }))
+            setPinned: setPinned, close: { [weak window] in window?.performClose(nil) }))
         window.contentViewController = controller
         window.onKeyEquivalent = { [weak self] in self?.imageViewer?.window?.contentView?.performKeyEquivalent(with: $0) ?? false }
         window.contentMinSize = NSSize(width: 560, height: 420)

@@ -52,6 +52,7 @@ final class ClipboardHistorySettingsModel: ObservableObject {
     private let defaults: UserDefaults
     private var applyingCommittedSettings = false
     private var controlID = 0
+    private var clearedOffer: HostUndoPresenter.Offer?
 
     init(store: ClipboardHistoryStore?, defaults: UserDefaults = .standard) {
         self.store = store
@@ -97,14 +98,17 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     func clear(completion: ((String?) -> Void)? = nil) {
         undo?.end()
-        let count = store?.copyCount ?? 0
         submit(.clear) { [weak self] error in
             completion?(error)
-            guard error == nil, count > 0, let self else { return }
-            self.undo?.offer(count == 1 ? localized("Cleared 1 entry") : localized("Cleared \(count) entries"),
-                             HostUndoSteps(undo: { [weak self] in self?.finishClearing(.restoreCleared) },
-                                           discard: { [weak self] in self?.finishClearing(.discardCleared) }))
+            guard error == nil, let self, let count = self.store?.clearedCopyCount, count > 0 else { return }
+            self.offerUndo(count == 1 ? localized("Cleared 1 entry") : localized("Cleared \(count) entries"))
         }
+    }
+
+    private func offerUndo(_ title: String) {
+        clearedOffer = undo?.offer(title, HostUndoSteps(
+            undo: { [weak self] in self?.finishClearing(.restoreCleared) },
+            discard: { [weak self] in self?.finishClearing(.discardCleared) }))
     }
 
     private func finishClearing(_ control: ClipboardHistoryControl) {
@@ -118,6 +122,23 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     func delete(copyIDs: Set<UUID>, completion: ((String?) -> Void)? = nil) {
         submit(.delete(copyIDs: copyIDs), completion: completion)
+    }
+
+    func setPinned(_ pinned: Bool, copyIDs: Set<UUID>, completion: @escaping (String?) -> Void) {
+        // A pin must not reset the collector's baseline or discard a concurrent copy.
+        guard let store else { completion(localized("Clipboard History is unavailable.")); return }
+        if !pinned { undo?.end(clearedOffer) }
+        store.submitControl(.setPinned(pinned, copyIDs: copyIDs, allowUndo: undo != nil)) { [weak self] _, error in
+            let expired = pinned ? 0 : store.clearedCopyCount
+            DispatchQueue.main.async {
+                self?.refreshEntryCount()
+                completion(error == nil ? nil : localized("Couldn’t update pinned items. Try again."))
+                if error == nil, expired > 0 {
+                    self?.offerUndo(expired == 1 ? localized("1 item expired after unpinning")
+                                                 : localized("\(expired) items expired after unpinning"))
+                }
+            }
+        }
     }
 
     func saveText(_ text: String, editing copyID: UUID, asNew: Bool, completion: ((String?) -> Void)? = nil) {

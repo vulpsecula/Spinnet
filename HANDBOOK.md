@@ -258,10 +258,16 @@ covers whatever that App lets scripts do, and macOS asks once per App before
 Spinnet may control it.
 
 Clipboard History collection defaults off. When enabled, the Host retains
-copies locally in owner-only storage. A Plugin needs a type-scoped
-`read_clipboard_history` Capability to read them. Opening the Host-rendered
-history window needs none: the user reads their own data there, and the Plugin
-learns nothing from the window.
+copies locally in owner-only storage. Click a row's pin to keep that copy at
+the top of matching results, or press ⌘P in the list to pin or unpin a
+selection. Pinned items never expire. Unpinning restores the original expiry
+date, so an overdue item disappears immediately. Clear History removes pinned
+items too.
+
+A Plugin needs a type-scoped `read_clipboard_history` Capability to read copies
+and can read them only within the normal retention period, even when pinned.
+Opening the Host-rendered history window needs no Capability. The user reads
+their own data there and the Plugin learns nothing from the window.
 
 A Menu Item that opens a website shows that site's icon. Spinnet fetches it
 from the site over HTTPS, asking only for its front page and icon files,

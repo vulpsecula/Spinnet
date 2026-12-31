@@ -258,8 +258,12 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   the search, All Apps first, scrolling sideways with a fade at the right
   edge; an empty history has no such row. An image row is 160 high around a
   216 × 144 picture, fitted whole and never cropped. The foot counts the
-  entries, or the selected ones. The open list follows what is copied and
-  what expires. Collecting is the normal state and goes unsaid; when it is off
+  entries, or the selected ones. A selected or hovered row shows Pin Item
+  at the right. A pinned row keeps its filled pin visible. Within the
+  current filters, pinned items come first and each group follows the
+  chosen sort. A row pin is independent of the title bar's window pin.
+  The open list follows what is copied and what expires. Collecting is
+  the normal state and goes unsaid. When it is off
   that is said once, with Turn On: in a banner over the entries still kept, or
   in the middle when there are none.
 - **A copied image** opens at its actual size, or as large as three quarters
