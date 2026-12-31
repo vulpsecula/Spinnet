@@ -103,10 +103,7 @@ final class PluginPagePanelTests: XCTestCase {
         let first = PageIconImageView()
         let configuration = NSImage.SymbolConfiguration(pointSize: 21, weight: .regular)
         first.show(source, side: 21, tint: .systemRed, symbolConfiguration: configuration)
-        let deadline = Date().addingTimeInterval(2)
-        while first.image?.isTemplate != false, Date() < deadline { settle(0.02) }
-        let image = try XCTUnwrap(first.image)
-        XCTAssertFalse(image.isTemplate)
+        let image = try loadedAppIcon(first.image)
         XCTAssertNil(first.contentTintColor)
         XCTAssertEqual(image.representations.first?.pixelsWide, 42)
 
@@ -115,6 +112,15 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertTrue(second.image === image)
         second.show(source, side: 24, tint: .systemBlue, symbolConfiguration: configuration)
         XCTAssertFalse(second.image === image)
+    }
+
+    private func loadedAppIcon(_ image: @autoclosure () -> NSImage?,
+                               file: StaticString = #filePath, line: UInt = #line) throws -> NSImage {
+        let deadline = Date().addingTimeInterval(5)
+        while image()?.isTemplate != false, Date() < deadline { settle(0.02) }
+        let icon = try XCTUnwrap(image(), file: file, line: line)
+        XCTAssertFalse(icon.isTemplate, "The App icon must replace its fallback symbol", file: file, line: line)
+        return icon
     }
 
     private func iconImageViews(in view: NSView) -> [PageIconImageView] {
@@ -433,9 +439,19 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertEqual(menu.items.map { $0.image != nil }, [true, false, true, false])
         if #available(macOS 27.0, *) { XCTAssertEqual(menu.items[0].preferredImageVisibility, .visible) }
         XCTAssertTrue(menu.items[0].image?.isTemplate == true, "Drawn in the menu's own colour")
-        settle(0.5)
-        XCTAssertEqual(menu.items[2].image?.size, NSSize(width: 16, height: 16), "The App's icon, once read")
-        XCTAssertFalse(try XCTUnwrap(menu.items[2].image).isTemplate)
+        let icon = try loadedAppIcon(menu.items[2].image)
+        XCTAssertEqual(icon.size, NSSize(width: 16, height: 16), "The App's icon, once read")
+    }
+
+    func testMenuIconResolvesAfterDisplayingItsFallback() throws {
+        let item = NSMenuItem()
+        item.showIcon(symbol: "folder")
+        XCTAssertTrue(try XCTUnwrap(item.image).isTemplate)
+        DispatchQueue.main.async {
+            PageIconImageView.show(.app(bundleIdentifier: "com.apple.finder", fallbackSymbol: "folder"), on: item)
+        }
+        let icon = try loadedAppIcon(item.image)
+        XCTAssertEqual(icon.size, NSSize(width: 16, height: 16))
     }
 
     func testMouseAndContextMenuOnTheCells() throws {

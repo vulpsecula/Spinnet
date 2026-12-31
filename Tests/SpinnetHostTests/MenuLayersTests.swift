@@ -128,10 +128,34 @@ final class MenuLayersTests: XCTestCase {
         XCTAssertLessThanOrEqual(difference.mean, mean, "\(look) \(state): \(difference)", file: file, line: line)
     }
 
+    // Flushing can redraw a view that still needs display, replacing its
+    // keyframes. Both rendering paths must sample the committed timeline.
+    private static func motionStart(in root: CALayer) -> TimeInterval {
+        CATransaction.flush()
+        return animations(in: root).compactMap { layer, _, animation -> TimeInterval? in
+            guard animation is CAKeyframeAnimation else { return nil }
+            return layer.convertTime(animation.beginTime, to: nil)
+        }.max() ?? CACurrentMediaTime()
+    }
+
+    func testMotionStartsAtTheCommittedKeyframeEvenWhenSamplingRunsLate() {
+        let root = CALayer(), layer = CALayer()
+        layer.speed = 0.5
+        root.addSublayer(layer)
+        let start = CACurrentMediaTime() - 0.04
+        let animation = CAKeyframeAnimation(keyPath: "opacity")
+        animation.values = [0, 1]
+        animation.beginTime = layer.convertTime(start, from: nil)
+        animation.duration = 1
+        animation.isRemovedOnCompletion = false
+        layer.add(animation, forKey: "fade")
+        XCTAssertEqual(Self.motionStart(in: root), start, accuracy: 0.000_001)
+    }
+
     private func checkMotion(_ view: RadialMenuView, _ look: MenuPictures.Look, _ state: String,
                              file: StaticString = #filePath, line: UInt = #line) throws {
         view.updateLayer()
-        let start = CACurrentMediaTime()
+        let start = Self.motionStart(in: view.layers.root)
         for elapsed in [0.0, 0.04, 0.09, 0.15] {
             try check(view, look, "\(state) \(elapsed)", largest: 255, pixels: elapsed == 0 ? 30_000 : 24_000,
                       mean: elapsed == 0 ? 0.7 : 0.6, at: start + elapsed, file: file, line: line)

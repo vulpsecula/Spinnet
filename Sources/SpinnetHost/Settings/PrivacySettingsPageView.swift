@@ -129,6 +129,11 @@ class PrivacyLayoutView: HostView {
         if widthChanged && !translatesAutoresizingMaskIntoConstraints { invalidateIntrinsicContentSize() }
     }
 
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if !translatesAutoresizingMaskIntoConstraints { invalidateIntrinsicContentSize() }
+    }
+
     var alignsLabelsToPixels: Bool { true }
 
     func place(_ view: NSView, x: CGFloat = 0, y: CGFloat, width: CGFloat, height: CGFloat, placing: Bool) {
@@ -427,7 +432,7 @@ final class PrivacyFooterStrip: PrivacyLayoutView {
         var x = inset
         var y: CGFloat = 0
         var lineHeight = HostStyle.Settings.footerHeight
-        place(divider, y: 0, width: width, height: HostStyle.Settings.hairline, placing: placing)
+        place(divider, y: 0, width: width, height: divider.intrinsicContentSize.height, placing: placing)
         for link in links {
             let size = link.intrinsicContentSize
             if x > inset && x + size.width > width - inset {

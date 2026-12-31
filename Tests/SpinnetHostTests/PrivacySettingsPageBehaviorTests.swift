@@ -211,7 +211,7 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         flush(window)
         let headers = descendants(page, of: SettingsGroupHeaderView.self)
         XCTAssertEqual(headers.count, 3)
-        for header in headers { XCTAssertEqual(header.frame.height, 68 + HostStyle.Settings.hairline) }
+        for header in headers { XCTAssertEqual(header.frame.height, 68 + 1 / window.backingScaleFactor) }
         let icons = descendants(page, of: SettingsGlyphBadgeView.self)
         XCTAssertEqual(icons.map(\.frame), Array(repeating: NSRect(x: 16, y: 12, width: 44, height: 44), count: 3))
 

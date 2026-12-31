@@ -44,7 +44,8 @@ final class SettingsGroupHeaderView: PrivacyLayoutView {
         place(icon, x: HostStyle.Settings.Space.s4, y: (height - side) / 2, width: side, height: side, placing: placing)
         place(title, x: Self.textIndent, y: top, width: textWidth, height: titleHeight, placing: placing)
         place(countLabel, x: Self.textIndent, y: top + titleHeight + gap, width: textWidth, height: countHeight, placing: placing)
-        place(divider, y: height, width: width, height: HostStyle.Settings.hairline, placing: placing)
-        return height + HostStyle.Settings.hairline
+        let lineHeight = divider.intrinsicContentSize.height
+        place(divider, y: height, width: width, height: lineHeight, placing: placing)
+        return height + lineHeight
     }
 }

@@ -19,6 +19,51 @@ final class SettingsPageKitBehaviorTests: XCTestCase {
         }
     }
 
+    func testGroupHeaderUsesTheDividersPhysicalHeightForLayout() throws {
+        let window = DividerTestWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 100),
+                                       styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let header = SettingsGroupHeaderView(.clipboardList, title: "Clipboard History")
+        window.contentView?.addSubview(header)
+        let line = try XCTUnwrap(header.subviews.compactMap { $0 as? SettingsRowDividerView }.first)
+        for scale: CGFloat in [1, 2] {
+            window.displayScale = scale
+            let height = header.contentHeight(forWidth: 680)
+            header.frame.size = NSSize(width: 680, height: height)
+            header.layoutSubtreeIfNeeded()
+            XCTAssertEqual(line.frame.height * scale, 1)
+            XCTAssertEqual(line.frame.maxY, height)
+            XCTAssertEqual(height, 68 + 1 / scale)
+        }
+    }
+
+    func testClipboardCardRemeasuresDividersWhenMovingBetweenScreens() throws {
+        let fixture = try makePrivacyPageFixture()
+        fixture.clipboard.collectionEnabled = true
+        let window = DividerTestWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 300),
+                                       styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let card = ClipboardHistoryCardView(model: fixture.clipboard)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        let content = try XCTUnwrap(window.contentView)
+        content.addSubview(card)
+        NSLayoutConstraint.activate([
+            card.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            card.topAnchor.constraint(equalTo: content.topAnchor)
+        ])
+        for scale: CGFloat in [1, 2, 1] {
+            window.displayScale = scale
+            card.viewDidChangeBackingProperties()
+            content.layoutSubtreeIfNeeded()
+            let height = card.contentHeight(forWidth: 680)
+            XCTAssertEqual(height * scale, (height * scale).rounded())
+            XCTAssertEqual(card.frame.height, height)
+        }
+    }
+
     func testStageGlassRedrawsAfterScrolling() throws {
         let fixture = makeStage()
         defer { fixture.window.close() }

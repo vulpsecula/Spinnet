@@ -119,8 +119,9 @@ private final class IndentedDividerView: PrivacyLayoutView {
 
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let x = SettingsGroupHeaderView.textIndent
-        place(line, x: x, y: 0, width: width - x - HostStyle.Settings.Space.s2_5, height: HostStyle.Settings.hairline, placing: placing)
-        return HostStyle.Settings.hairline
+        let height = line.intrinsicContentSize.height
+        place(line, x: x, y: 0, width: width - x - HostStyle.Settings.Space.s2_5, height: height, placing: placing)
+        return height
     }
 }
 
