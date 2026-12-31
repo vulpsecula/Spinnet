@@ -245,7 +245,8 @@ public final class PluginPageImages {
             runningLoads += 1
             mostLoadsAtOnce = max(mostLoadsAtOnce, runningLoads)
             let action = record.action, cancellation = record.cancellation, request = next.request
-            background { [load, decode, executor] in
+            background { [weak self, load, decode, executor] in
+                guard self != nil else { return }
                 let result: Result<CGImage, Error>
                 if cancellation.isCancelled {
                     result = .failure(PluginHostServiceError.failed("The image was cancelled"))

@@ -87,8 +87,8 @@ final class UISnapshotTests: XCTestCase {
         }
         // A window on screen is captured as the window server draws it, with
         // its glass and blur; `cacheDisplay` draws neither.
-        if let window = view.window, view === window.contentView, Self.capturesOnScreen,
-           let image = try? captureOnScreen(window) {
+        if let window = view.window, view === window.contentView, Self.capturesOnScreen {
+            let image = try captureOnScreen(window)
             try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("\(name).png"))
             return
@@ -199,49 +199,18 @@ final class UISnapshotTests: XCTestCase {
         window.orderFrontRegardless()
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-        let captured = try XCTUnwrap(CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber),
-                                                             [.boundsIgnoreFraming, .bestResolution]))
-        // The window server hands back the display's colour space (P3);
-        // the boards are sRGB, so convert before anything compares them.
-        let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try XCTUnwrap(CGContext(data: nil, width: captured.width, height: captured.height, bitsPerComponent: 8,
-                                              bytesPerRow: 0, space: srgb,
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(captured, in: CGRect(x: 0, y: 0, width: captured.width, height: captured.height))
-        return try XCTUnwrap(context.makeImage())
+        return try WindowSnapshot.capture(window)
     }
 
     private func makeBoardController() throws -> SettingsWindowController {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let folders = [
-            URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("SpinnetPlugins/Plugins"),
-            home.appendingPathComponent("Library/Application Support/Spinnet Dev/Plugins", isDirectory: true)
-        ]
-        var packages: [String: PluginPackage] = [:]
-        for folder in folders {
-            for url in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            where url.pathExtension == "spinnetplugin" {
-                if let package = try? PluginManifestLoader.load(packageAt: url), packages[package.manifest.id.rawValue] == nil {
-                    packages[package.manifest.id.rawValue] = package
-                }
-            }
-        }
-        let order = ["com.spinnet.builtin.screenshot", "com.spinnet.clipboard-history", "com.spinnet.window-position",
-                     "com.spinnet.external.spotify", "com.spinnet.coffee", "com.spinnet.translator", "com.spinnet.homebrew",
-                     "com.spinnet.system-monitor", "com.spinnet.smart-jump"]
-        guard order.allSatisfy({ packages[$0] != nil }) else { throw XCTSkip("The board's Plugins are not installed") }
-        let registry = PluginRegistry()
-        for id in order { try registry.register(try XCTUnwrap(packages[id])) }
-        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
-            actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
+        let board = try SettingsBoardFixture(packages: PluginCheckout.forSnapshotsAndProbes())
         let defaults = TestDefaults.open(TestDefaults.suite("UISnapshotTests.board"))
         let activationStore = RecordedActivationStore()
         let snapshotDate = Date(timeIntervalSince1970: 1_796_000_000)
         activationStore.setTrialStart(snapshotDate.addingTimeInterval(-7 * 86_400))
         let activation = ActivationModel(isOfficialBuild: true, store: activationStore, defaults: defaults,
                                          purchaseURL: URL(string: "https://example.com/buy"), now: { snapshotDate })
-        let controller = SettingsWindowController(editor: editor, defaults: defaults, activation: activation)
+        let controller = SettingsWindowController(editor: board.editor, defaults: defaults, activation: activation)
         controller.model.trigger.isEnabled = true
         controller.model.trigger.mouseButton = 4
         controller.model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
@@ -264,11 +233,8 @@ final class UISnapshotTests: XCTestCase {
                                               : MenuAppearanceConfiguration.Theme.light).rawValue
         controller.model.appearance.menuSize = MenuAppearanceConfiguration.Size.medium.rawValue
         controller.model.appearance.textScale = Self.textScale
-        for (index, id) in order.prefix(8).enumerated() where id != "com.spinnet.external.spotify" {
-            _ = controller.model.menuEditor.placePreset(pluginID: id, at: index)
-            if controller.model.menuEditor.editingMenuIndex != nil { controller.model.menuEditor.cancelPresetSetup() }
-        }
-        let homebrew = try XCTUnwrap(packages["com.spinnet.homebrew"])
+        board.placePresets(in: controller.model)
+        let homebrew = board.homebrew
         let installed = homebrew.manifest
         let next = try PluginManifest(id: installed.id, name: installed.name, version: "9.0.0", commands: [CommandDeclaration(id: CommandID("snapshot"), title: "Open", hostServiceID: "open.url")],
                                       updateSource: installed.updateSource)
@@ -392,7 +358,7 @@ final class UISnapshotTests: XCTestCase {
                 let menu = try XCTUnwrap(find(RadialMenuView.self, in: view))
                 let slots = menu.editorSlots
                 let centre = NSPoint(x: menu.bounds.midX, y: menu.bounds.midY)
-                func screen(_ point: NSPoint) -> NSPoint { window.convertPoint(toScreen: menu.convert(point, to: nil)) }
+                @MainActor func screen(_ point: NSPoint) -> NSPoint { window.convertPoint(toScreen: menu.convert(point, to: nil)) }
                 func ring(_ degrees: CGFloat, _ radius: CGFloat) -> NSPoint {
                     NSPoint(x: centre.x + sin(degrees * .pi / 180) * radius, y: centre.y + cos(degrees * .pi / 180) * radius)
                 }
@@ -1000,17 +966,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// The chip with the shadow the window server casts around it, over a
-    /// plain grey; its window sits beyond the screens, out of the user's way.
-    /// Windows as the window server draws them, the first in front.
-    private func capture(_ windows: [NSWindow]) -> CGImage? {
-        var numbers = windows.map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
-        let list = numbers.withUnsafeMutableBufferPointer {
-            CFArrayCreate(nil, $0.baseAddress, windows.count, nil)
-        }
-        return list.flatMap { CGImage(windowListFromArrayScreenBounds: .null, windowArray: $0, imageOption: [.bestResolution]) }
-    }
-
     func testHostWindowShadowOnScreen() throws {
         guard Self.capturesOnScreen else { throw XCTSkip("Needs SPINNET_UI_SNAPSHOT_ONSCREEN=1") }
         let beyond = CGRect(x: -6000, y: 0, width: 1440, height: 900)
@@ -1024,7 +979,7 @@ final class UISnapshotTests: XCTestCase {
                 chip.setAction("Undo", perform: {})
             }
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-            let captured = try XCTUnwrap(capture([presenter.window, presenter.shadow.window]))
+            let captured = try WindowSnapshot.capture(presenter.window, over: presenter.shadow.window)
             try writeOverGrey(captured, "host-toast-shadow-\(appearance)", dark: appearance == "dark")
         }
     }
@@ -1063,8 +1018,8 @@ final class UISnapshotTests: XCTestCase {
                 panel.hasShadow = system
                 if !system { shadow.attach(to: panel, cornerRadius: AppListPanel.cornerRadius) }
                 RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-                try writeOverGrey(try XCTUnwrap(capture(system ? [panel] : [panel, shadow.window])),
-                                  "app-list-\(system ? "system" : "own")-shadow-\(appearance)", dark: appearance == "dark")
+                let image = try WindowSnapshot.capture(panel, over: system ? nil : shadow.window, systemShadow: system)
+                try writeOverGrey(image, "app-list-\(system ? "system" : "own")-shadow-\(appearance)", dark: appearance == "dark")
             }
         }
     }
@@ -1224,15 +1179,13 @@ final class UISnapshotTests: XCTestCase {
             while controller.model.snapshot == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
             controller.model.isPinned = true
             restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 640))
-            try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-\(appearance)")
+            let content = try XCTUnwrap(controller.window?.contentView)
+            try write(content, "clipboard-history-\(appearance)")
             var filtered = ClipboardHistoryBrowsing()
             filtered.kind = .text
-            func header(in view: NSView) -> ClipboardHistoryHeaderView? {
-                (view as? ClipboardHistoryHeaderView) ?? view.subviews.lazy.compactMap(header).first
-            }
-            try XCTUnwrap(controller.window?.contentView.flatMap(header)).onBrowsingChange(filtered)
+            try XCTUnwrap(find(ClipboardHistoryHeaderView.self, in: content)).onBrowsingChange(filtered)
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-            try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-filtered-\(appearance)")
+            try write(content, "clipboard-history-filtered-\(appearance)")
             controller.close()
         }
     }
@@ -1442,7 +1395,7 @@ final class UISnapshotTests: XCTestCase {
             let image = try captureOnScreen(panel)
             try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("menu-runtime-panel-\(appearance).png"))
-            let composite = try captureScreen(panel.frame)
+            let composite = try WindowSnapshot.capture(panel, over: desk)
             try XCTUnwrap(NSBitmapImageRep(cgImage: composite).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("menu-runtime-panel-over-desk-\(appearance).png"))
             guard let view = Self.subviews(of: panel.contentView).compactMap({ $0 as? RadialMenuView }).first else { return }
@@ -1453,7 +1406,7 @@ final class UISnapshotTests: XCTestCase {
                                      bundleURL: url)
                 view.showCurrentApp(app, icon: NSWorkspace.shared.icon(forFile: url.path))
                 RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-                let tinted = try captureScreen(panel.frame)
+                let tinted = try WindowSnapshot.capture(panel, over: desk)
                 try XCTUnwrap(NSBitmapImageRep(cgImage: tinted).representation(using: .png, properties: [:]))
                     .write(to: directory.appendingPathComponent("menu-runtime-panel-over-desk-\(bundleID)-\(appearance).png"))
             }
@@ -1476,7 +1429,7 @@ final class UISnapshotTests: XCTestCase {
             let ring = try XCTUnwrap(view.geometryLayout.alternateRing(itemIndex: 0, actionCount: 2))
             view.updateRuntimeSelection(at: ring.actionCenter(index: 1, center: center))
             RunLoop.main.run(until: Date().addingTimeInterval(0.8))
-            let composite = try captureScreen(panel.frame)
+            let composite = try WindowSnapshot.capture(panel, over: desk)
             try XCTUnwrap(NSBitmapImageRep(cgImage: composite).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("menu-runtime-alternate-ring-over-desk-\(appearance).png"))
         }
@@ -1485,18 +1438,6 @@ final class UISnapshotTests: XCTestCase {
     private static func subviews(of view: NSView?) -> [NSView] {
         guard let view else { return [] }
         return [view] + view.subviews.flatMap { subviews(of: $0) }
-    }
-
-    private func captureScreen(_ rect: NSRect) throws -> CGImage {
-        let top = try XCTUnwrap(NSScreen.screens.first).frame.maxY
-        let area = CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
-        let captured = try XCTUnwrap(CGWindowListCreateImage(area, .optionOnScreenOnly, kCGNullWindowID, [.bestResolution]))
-        let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try XCTUnwrap(CGContext(data: nil, width: captured.width, height: captured.height, bitsPerComponent: 8,
-                                              bytesPerRow: 0, space: srgb,
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(captured, in: CGRect(x: 0, y: 0, width: captured.width, height: captured.height))
-        return try XCTUnwrap(context.makeImage())
     }
 
     func testAlternateRing() throws {

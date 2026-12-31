@@ -3,6 +3,7 @@ import Combine
 import CoreGraphics
 import Foundation
 import SpinnetCore
+import SpinnetWindowing
 
 final class PrivacyPermissionsModel: ObservableObject {
     @Published private(set) var accessibilityPermissionGranted: Bool
@@ -50,13 +51,10 @@ final class PrivacyPermissionsModel: ObservableObject {
         grantStore: PluginCapabilityGrantStore,
         manifests: @escaping () -> [PluginManifest],
         accessibilityPermissionCheck: @escaping () -> Bool,
-        accessibilityPermissionRequest: @escaping () -> Void = {
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
-        },
+        accessibilityPermissionRequest: @escaping () -> Void = HostScreenPresence.requestAccessibility,
         defaults: UserDefaults,
         screenRecordingPermissionCheck: @escaping () -> Bool = { CGPreflightScreenCaptureAccess() },
-        screenRecordingPermissionRequest: @escaping () -> Bool = { CGRequestScreenCaptureAccess() }
+        screenRecordingPermissionRequest: @escaping () -> Bool = HostScreenPresence.requestScreenCapture
     ) {
         self.screenRecordingPermissionCheck = screenRecordingPermissionCheck
         self.screenRecordingPermissionRequest = screenRecordingPermissionRequest

@@ -4,9 +4,7 @@ import XCTest
 @testable import SpinnetHost
 
 final class PluginCollectionLayoutTests: XCTestCase {
-    func testReturningFromPageWithoutCollectionKeepsRowsFullWidthAndSelection() throws {
-        _ = NSApplication.shared
-        let harness = try PageHarness()
+    private var home: JSONValue {
         let items = (0..<10).map { index -> JSONValue in
             .object(["id": .string("item-\(index)"), "title": .string("Destination \(index)"), "subtitle": .string("Open this section")])
         }
@@ -14,11 +12,42 @@ final class PluginCollectionLayoutTests: XCTestCase {
             "kind": .string("list"), "id": .string("destinations"), "selected": .string("item-3"),
             "sections": .array([.object(["id": .string("sections"), "title": .string("Sections"), "items": .array(items)])])
         ])
-        let home: JSONValue = .object([
+        return .object([
             "id": .string("home"), "title": .string("Home"), "resizable": .bool(true),
             "content": .array([
                 .object(["kind": .string("text"), "id": .string("heading"), "text": .string("Choose a section")]), destinations])
         ])
+    }
+
+    @MainActor
+    func testAListReservesTheLegacyScrollerUntilAllRowsFit() throws {
+        let window = makeKeyboardWindow(size: NSSize(width: 416, height: 200))
+        defer { window.close() }
+        let harness = try PageHarness()
+        try harness.open(home)
+        let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        let scroll = PageCollectionScrollView(model: model)
+        scroll.scrollerStyle = .legacy
+        scroll.update(try XCTUnwrap(model.collection))
+        XCTAssertLessThan(scroll.contentView.bounds.width, scroll.bounds.width, "Reserve room before the first window layout")
+        window.contentView = scroll
+        let layout = try XCTUnwrap(scroll.collectionView.collectionViewLayout)
+        for height: CGFloat in [200, 700, 200] {
+            window.setContentSize(NSSize(width: 416, height: height))
+            scroll.layoutSubtreeIfNeeded()
+            scroll.collectionView.layoutSubtreeIfNeeded()
+            let row = try XCTUnwrap(layout.layoutAttributesForItem(at: IndexPath(item: 0, section: 0)))
+            let width = scroll.contentView.bounds.width
+            XCTAssertEqual(scroll.verticalScroller?.isHidden, height == 700)
+            XCTAssertEqual(row.frame.width, width, accuracy: 0.5)
+            XCTAssertEqual(model.selectedItem, "item-3")
+        }
+    }
+
+    func testReturningFromPageWithoutCollectionKeepsRowsFullWidthAndSelection() throws {
+        _ = NSApplication.shared
+        let harness = try PageHarness()
+        let home = self.home
         let child: JSONValue = .object([
             "id": .string("cleanup"), "title": .string("Clean Up"), "resizable": .bool(true),
             "content": .array([.object(["kind": .string("text"), "id": .string("help"), "text": .string("Choose what to clean")])])

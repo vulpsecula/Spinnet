@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetWindowing
 
 /// macOS draws these panels in a process of the panel's own, and nothing in
 /// them lets Accessibility set the folder; the Go to Folder field (⇧⌘G) is the
@@ -183,7 +184,8 @@ struct FilePanelNavigator {
                 let units = Array(characters.utf16)
                 event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
             }
-            if let process { event.postToPid(process) } else { event.post(tap: .cghidEventTap) }
+            if let process { HostSystemInput.post(event, to: process) }
+            else { HostSystemInput.post(event, at: .cghidEventTap) }
         }
         return true
     }

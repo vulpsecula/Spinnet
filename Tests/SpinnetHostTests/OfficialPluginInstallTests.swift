@@ -481,17 +481,16 @@ final class OfficialPluginInstallTests: XCTestCase {
         }
     }
 
-    func testTheGuideShowsEachPluginAsItsPackageDoes() throws {
+    func testTheGuideListsAllOfficialPluginsByName() throws {
         let frozen = Dictionary(uniqueKeysWithValues: try OfficialPluginFixtures.all().map { ($0.manifest.id, $0.manifest) })
         XCTAssertEqual(Set(OfficialPlugin.all.map(\.id)), Set(frozen.keys))
         for plugin in OfficialPlugin.all { XCTAssertEqual(plugin.name, frozen[plugin.id]?.name) }
+    }
 
-        let checkout = TestRepository.root.deletingLastPathComponent().appendingPathComponent("SpinnetPlugins/Plugins", isDirectory: true)
-        let packages = ((try? FileManager.default.contentsOfDirectory(at: checkout, includingPropertiesForKeys: nil)) ?? [])
-            .filter { $0.pathExtension == "spinnetplugin" }.compactMap { try? PluginManifestLoader.load(packageAt: $0) }
-        try XCTSkipIf(packages.isEmpty, "No SpinnetPlugins checkout beside this repository")
-        for package in packages {
-            guard let plugin = OfficialPlugin.all.first(where: { $0.id == package.manifest.id }) else { continue }
+    func testTheGuideMatchesIconsFromCheckout() throws {
+        let packages = try PluginCheckout.packages()
+        for plugin in OfficialPlugin.all {
+            let package = try XCTUnwrap(packages.first { $0.manifest.id == plugin.id }, plugin.name)
             XCTAssertEqual(plugin.symbolName, package.manifest.identityIcon?.symbolName, plugin.name)
         }
     }

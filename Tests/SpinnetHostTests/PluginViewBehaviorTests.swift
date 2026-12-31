@@ -353,7 +353,7 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertEqual(editor.string, "hellonihao world")
 
         controller.view.layoutSubtreeIfNeeded()
-        XCTAssertTrue(host.makeFirstResponder(nil))
+        XCTAssertTrue(host.finishTestEditing())
         XCTAssertFalse(isFocused(field, in: host))
         let status = try XCTUnwrap(box.subviews.compactMap { $0 as? HostLabel }.first)
         XCTAssertFalse(status.isHidden)

@@ -304,7 +304,7 @@ enum KeyboardEvents {
             units.withUnsafeBufferPointer { buffer in
                 event.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: buffer.baseAddress)
             }
-            event.postToPid(processIdentifier)
+            HostSystemInput.post(event, to: processIdentifier)
         }
         return true
     }

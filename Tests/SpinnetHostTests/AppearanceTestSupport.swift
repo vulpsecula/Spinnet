@@ -104,13 +104,19 @@ private enum AppearanceTestSupport {
         window = AppearanceTestSupport.window(appearance: appearance)
         root.frame = NSRect(x: 0, y: 0, width: 400, height: 240)
         window.contentView?.addSubview(root)
-        root.addSubview(view)
         if let width {
-            view.removeFromSuperview()
+            // A height from the initial zero frame conflicts with the
+            // content's constraints before fittingSize can measure it.
+            holder.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(holder)
             AppearanceTestSupport.embed(view, in: holder, fillWidth: true)
-            holder.frame.size.width = width
-            holder.widthAnchor.constraint(equalToConstant: width).isActive = true
+            NSLayoutConstraint.activate([
+                holder.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: margin),
+                holder.topAnchor.constraint(equalTo: root.topAnchor, constant: margin),
+                holder.widthAnchor.constraint(equalToConstant: width)
+            ])
+        } else {
+            root.addSubview(view)
         }
     }
 
@@ -124,10 +130,14 @@ private enum AppearanceTestSupport {
 
     func layout(size: NSSize) {
         root.frame = NSRect(x: 0, y: 0, width: size.width + 2 * margin, height: size.height + 2 * margin)
-        let frame = NSRect(origin: NSPoint(x: margin, y: margin), size: size)
-        if holder.superview == nil { view.frame = frame } else { holder.frame = frame }
+        if holder.superview == nil { view.frame = NSRect(origin: NSPoint(x: margin, y: margin), size: size) }
         root.needsDisplay = true
         root.layoutSubtreeIfNeeded()
+        // Auto Layout constrains a control's alignment rect, which can be
+        // narrower than the frame that includes the cell's drawing margins.
+        let rect = holder.superview == nil ? view.frame : view.alignmentRect(forFrame: view.frame)
+        XCTAssertEqual(rect.width, size.width, accuracy: 0.5, "\(type(of: view)) frame \(view.frame)")
+        XCTAssertEqual(rect.height, size.height, accuracy: 0.5, "\(type(of: view)) frame \(view.frame)")
     }
 }
 

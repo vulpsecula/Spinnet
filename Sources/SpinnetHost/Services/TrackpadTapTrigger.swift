@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 enum TrackpadTrigger: String, CaseIterable, Equatable {
     case off
@@ -160,10 +161,9 @@ final class QuartzTrackpadTouchTap: MouseEventTapConnection {
             | (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
             | (CGEventMask(1) << CGEventType.leftMouseDragged.rawValue)
             | (CGEventMask(1) << CGEventType.leftMouseUp.rawValue)
-        guard let tap = CGEvent.tapCreate(
+        guard let tap = HostSystemInput.tapCreate(
             tap: .cgSessionEventTap,
             place: .tailAppendEventTap,
-            options: .defaultTap,
             eventsOfInterest: mask,
             callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }

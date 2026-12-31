@@ -5,21 +5,30 @@ import XCTest
 extension XCTestCase {
     @MainActor
     func assertFocusFitsEachControl(in surface: NSView, _ name: String) throws {
+        XCTAssertEqual(try focusRingProblems(in: surface, name), [])
+    }
+
+    @MainActor
+    func focusRingProblems(in surface: NSView, _ name: String) throws -> [String] {
         let window = try XCTUnwrap(surface.window, name)
+        var problems: [String] = []
         func views(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(views) }
         for control in views(surface).compactMap({ $0 as? NSControl }) {
             let field = (control as? NSTextField).flatMap { $0.isEditable ? $0 : nil }
             guard field != nil || control is NSButton else { continue }
             if let field { XCTAssertTrue(window.makeFirstResponder(field), "\(name): \(type(of: field))") }
-            defer { if field != nil { window.makeFirstResponder(nil) } }
+            defer { if field != nil { XCTAssertTrue(window.finishTestEditing()) } }
             let kind = "\(name): \(type(of: control)) \(control.accessibilityLabel() ?? "")"
             if control.focusRingType != .none {
-                XCTAssertTrue(control.hasSystemBezel || control.drawsItsOwnRing, "\(kind) has the system's ring around "
-                              + "its text. Make a search or entry field a HostPlainTextField; draw the ring of a box in the box's shape")
-            } else if let field, !field.isInPluginField {
-                XCTAssertFalse(try hasAccentAround(field, in: surface), "\(kind) has a coloured border. The caret shows where typing goes")
+                if !control.hasSystemBezel && !control.drawsItsOwnRing {
+                    problems.append("\(kind) has the system's ring around its text. Use a HostPlainTextField "
+                                    + "for search and entry fields. Draw a box's ring in its own shape.")
+                }
+            } else if let field, !field.isInPluginField, try hasAccentAround(field, in: surface) {
+                problems.append("\(kind) has a coloured border. The caret shows where typing goes.")
             }
         }
+        return problems
     }
 
     @MainActor
@@ -67,15 +76,17 @@ private extension NSControl {
     }
 
     static func overrides(_ object: AnyObject?, _ selector: Selector) -> Bool {
-        guard let object, let method = class_getMethodImplementation(type(of: object), selector),
-              let image = image(of: method) else { return false }
-        return !image.contains("/AppKit.framework/")
-    }
-
-    private static func image(of method: IMP) -> String? {
-        var info = Dl_info()
-        guard dladdr(unsafeBitCast(method, to: UnsafeRawPointer.self), &info) != 0 else { return nil }
-        return info.dli_fname.map { String(cString: $0) }
+        guard let object else { return false }
+        // Xcode's Main Thread Checker can replace AppKit implementations.
+        // A subclass still inherits the same method until it overrides it.
+        let concrete: AnyClass = type(of: object)
+        var base: AnyClass = concrete
+        let appKit = Bundle(for: NSControl.self)
+        while Bundle(for: base) != appKit {
+            guard let parent = class_getSuperclass(base) else { return false }
+            base = parent
+        }
+        return class_getInstanceMethod(concrete, selector) != class_getInstanceMethod(base, selector)
     }
 }
 

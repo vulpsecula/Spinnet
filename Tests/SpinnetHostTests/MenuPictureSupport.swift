@@ -98,19 +98,33 @@ enum MenuPictures {
         let p = a.data!.bindMemory(to: UInt8.self, capacity: count), q = b.data!.bindMemory(to: UInt8.self, capacity: count)
         var result = Difference(), total = 0
         guard memcmp(p, q, count) != 0 else { return result }
-        for pixel in stride(from: 0, to: count, by: 4) {
-            let u = UnsafeRawPointer(p + pixel).load(as: UInt32.self), v = UnsafeRawPointer(q + pixel).load(as: UInt32.self)
-            guard u != v else { continue }
-            var most = 0
-            for channel in 0..<4 {
-                let d = abs(Int(p[pixel + channel]) - Int(q[pixel + channel]))
-                total += d
-                most = max(most, d)
+        // Menu animations often change only the edges. Skip equal groups of
+        // 32 pixels and keep scan order for the first maximum, including ties.
+        let blockSize = 32 * 4
+        var offset = 0
+        while offset < count {
+            let end = min(offset + blockSize, count)
+            if memcmp(p + offset, q + offset, end - offset) == 0 {
+                offset = end
+                continue
             }
-            if most > 8 { result.pixels += 1 }
-            if most > result.largest {
-                result.largest = most
-                result.place = ((pixel % a.bytesPerRow) / 4, pixel / a.bytesPerRow)
+            while offset < end {
+                let pixel = offset
+                offset += 4
+                guard memcmp(p + pixel, q + pixel, 4) != 0 else { continue }
+                var most = 0
+                var byte = pixel
+                while byte < offset {
+                    let d = abs(Int(p[byte]) - Int(q[byte]))
+                    byte += 1
+                    total += d
+                    most = max(most, d)
+                }
+                if most > 8 { result.pixels += 1 }
+                if most > result.largest {
+                    result.largest = most
+                    result.place = ((pixel % a.bytesPerRow) / 4, pixel / a.bytesPerRow)
+                }
             }
         }
         result.mean = Double(total) / Double(count)

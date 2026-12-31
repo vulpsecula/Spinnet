@@ -33,6 +33,8 @@ final class HomebrewSystemAuthenticationTests: XCTestCase {
     /// sudo can never read a password from /dev/tty. When Touch ID cannot
     /// answer (lid closed, cancelled), real Homebrew sudo must reach askpass.
     func testHomebrewSudoWithoutAControllingTerminalFallsBackToAskpass() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SPINNET_TEST_HOMEBREW_SUDO"] == "1",
+                          "Run ./script/check.py authentication to exercise actual sudo")
         guard !HomebrewSystemAuthentication.isAvailable else {
             throw XCTSkip("Touch ID would answer sudo before the askpass fallback")
         }

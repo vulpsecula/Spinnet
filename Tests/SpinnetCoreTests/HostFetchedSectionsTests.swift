@@ -35,6 +35,16 @@ final class HostFetchedSectionsTests: XCTestCase {
                                       showFeedback: { _ in }, fetchedSections: engine)
     }
 
+    func testQueuedRequestDoesNotKeepTheSectionProviderAlive() throws {
+        try start([Self.show("deepl", pointer: "/translations/0/text")])
+        XCTAssertEqual(background.pending, 1)
+        sessions = nil
+        engine = nil
+        XCTAssertNil(renderer.engine)
+        background.runAll()
+        XCTAssertTrue(sent.isEmpty)
+    }
+
     func testAShowSectionIsLoadingUntilTheHostExtractsItsAnswerByPointer() throws {
         answers["https://api.example.com/translate"] = .success(Self.response(#"{"translations":[{"text":" Guten Morgen "}]}"#))
         try start([Self.show("deepl", pointer: "/translations/0/text")])

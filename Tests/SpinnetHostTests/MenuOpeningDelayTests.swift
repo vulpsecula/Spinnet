@@ -239,7 +239,13 @@ final class MenuOpeningDelayTests: XCTestCase {
     func testMouseDelayLeavesTheKeyboardShortcutRegisteredAndImmediate() throws {
         let shortcut = try XCTUnwrap(MenuKeyboardShortcut(manualText: "Ctrl + Opt + Shift + Cmd + F19"))
         let configuration = MenuTriggerConfiguration(mouseOpeningDelay: 0.3, keyboardShortcut: shortcut)
-        let rig = TriggerRig(configuration)
+        var registration: EventHotKeyID?
+        let rig = TriggerRig(configuration, registerHotKey: { code, modifiers, id in
+            XCTAssertEqual(code, shortcut.keyCode)
+            XCTAssertEqual(modifiers, shortcut.modifiers)
+            registration = id
+            return { registration = nil }
+        })
         XCTAssertTrue(rig.controller.start(configuration: configuration))
         defer { rig.controller.stop() }
         XCTAssertTrue(rig.controller.keyboardShortcutRegistered)
@@ -257,13 +263,17 @@ final class MenuOpeningDelayTests: XCTestCase {
                                    0, EventAttributes(kEventAttributeNone), &hotKeyEvent), noErr)
         let event = try XCTUnwrap(hotKeyEvent)
         defer { ReleaseEvent(event) }
-        var identifier = EventHotKeyID(signature: OSType(0x53504E54), id: 1)
+        var identifier = try XCTUnwrap(registration)
+        XCTAssertEqual(identifier.signature, OSType(0x53504E54))
+        XCTAssertEqual(identifier.id, 1)
         XCTAssertEqual(SetEventParameter(event, EventParamName(kEventParamDirectObject),
                                          EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size,
                                          &identifier), noErr)
         XCTAssertEqual(SendEventToEventTarget(event, GetApplicationEventTarget()), noErr)
         XCTAssertEqual(rig.log, ["menu", "menu"])
         XCTAssertEqual(rig.clock.pending, 0)
+        rig.controller.stop()
+        XCTAssertNil(registration)
     }
 
     func testKeyboardDelayLeavesTheMouseTriggerImmediate() {
@@ -304,11 +314,13 @@ private final class TriggerRig {
     var posted: [CGEvent] = []
     var menuIsOpen = false
 
-    init(_ configuration: MenuTriggerConfiguration, buttonHeld: @escaping (Int) -> Bool = { _ in false }) {
+    init(_ configuration: MenuTriggerConfiguration, buttonHeld: @escaping (Int) -> Bool = { _ in false },
+         registerHotKey: @escaping (UInt32, UInt32, EventHotKeyID) -> (() -> Void)? = { _, _, _ in nil }) {
         let clock = self.clock
         var postEvent: (CGEvent) -> Void = { _ in }
         controller = GlobalTriggerController(
             accessibilityPermission: AccessibilityPermissionController(isTrusted: { false }, request: {}),
+            registerHotKey: registerHotKey,
             mouseButtonStateCheck: buttonHeld,
             scheduleDelay: { clock.schedule(after: $0, $1) },
             postEvent: { postEvent($0) }

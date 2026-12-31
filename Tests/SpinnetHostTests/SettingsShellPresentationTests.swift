@@ -79,21 +79,34 @@ final class SettingsShellPresentationTests: XCTestCase {
             XCTAssertEqual(content.bounds.height, controllerView.fittingSize.height, accuracy: 0.5, "\(kind)")
 
             controller.prepareToQuit(relaunching: false)
-            XCTAssertNil(attachedSheet(in: window, waiting: false), "\(kind) during quit")
+            assertSheetClosed(in: window, "\(kind) during quit")
             XCTAssertTrue(kind.isPending(in: controller.model))
             controller.cancelQuit()
             let restored = try XCTUnwrap(attachedSheet(in: window), "\(kind) after cancelling quit")
             XCTAssertFalse(restored === sheet)
 
             kind.clear(in: controller.model)
-            XCTAssertNil(attachedSheet(in: window, waiting: false), "\(kind) after clearing state")
+            assertSheetClosed(in: window, "\(kind) after clearing state")
             try kind.open(in: controller.model)
             let reopened = try XCTUnwrap(attachedSheet(in: window))
             reopened.sendEvent(try keyEvent("\u{1B}", code: 53, in: reopened))
-            settle(window)
+            assertSheetClosed(in: window, "\(kind) after Esc")
             XCTAssertFalse(kind.isPending(in: controller.model), "\(kind) after Esc")
-            XCTAssertNil(attachedSheet(in: window, waiting: false))
         }
+    }
+
+    func testClearingPluginSettingsOnTheMainQueueAllowsAnotherSheet() throws {
+        let controller = try makeSettings()
+        defer { controller.prepareToQuit(relaunching: false); controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        try Sheet.pluginSettings.open(in: controller.model)
+        let first = try XCTUnwrap(attachedSheet(in: window))
+        DispatchQueue.main.async { Sheet.pluginSettings.clear(in: controller.model) }
+        assertSheetClosed(in: window)
+        try Sheet.removal.open(in: controller.model)
+        let next = try XCTUnwrap(attachedSheet(in: window))
+        XCTAssertFalse(first === next)
+        XCTAssertTrue(next.contentViewController is PluginRemovalSheetViewController)
     }
 
     func testNewInstallationReplacesThePreviousReview() throws {
@@ -135,14 +148,15 @@ final class SettingsShellPresentationTests: XCTestCase {
         controller.select(page: .general)
         controller.close()
         downloads.removeFirst()()
-        XCTAssertNil(attachedSheet(in: window, waiting: false), "Nothing shows while Settings is closed")
+        drainMainQueue()
+        XCTAssertNil(currentSheet(in: window), "Nothing shows while Settings is closed")
         window.orderFront(nil)
         controller.select(page: .general)
 
         let review = try XCTUnwrap(attachedSheet(in: window))
         XCTAssertTrue(review.contentViewController is PluginReviewSheetViewController)
         review.sendEvent(try keyEvent("\u{1B}", code: 53, in: review))
-        settle(window)
+        assertSheetClosed(in: window)
         XCTAssertNil(repositories.pendingReview)
         XCTAssertFalse(repositories.isInstalling, "The next install is not blocked")
     }
@@ -194,9 +208,8 @@ final class SettingsShellPresentationTests: XCTestCase {
         let buttons = try checkAlert(alert, title: result.title, message: result.message, titles: ["OK"])
         XCTAssertEqual(buttons["OK"]?.keyEquivalent, "\u{1B}")
         alert.sendEvent(try keyEvent("\u{1B}", code: 53, in: alert))
-        settle(window)
+        assertSheetClosed(in: window)
         XCTAssertNil(model.installationResult)
-        XCTAssertNil(attachedSheet(in: window, waiting: false))
 
         model.installationResult = result
         try click("OK", in: window)
@@ -205,7 +218,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         model.installationResult = result
         XCTAssertNotNil(attachedSheet(in: window))
         model.installationResult = nil
-        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        assertSheetClosed(in: window)
     }
 
     func testQuittingTakesDownAndRestoresAnAlert() throws {
@@ -217,7 +230,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         controller.model.pluginInstaller.installationResult = result
         XCTAssertNotNil(attachedSheet(in: window))
         controller.prepareToQuit(relaunching: false)
-        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        assertSheetClosed(in: window)
         XCTAssertEqual(controller.model.pluginInstaller.installationResult, result)
         controller.cancelQuit()
         XCTAssertNotNil(attachedSheet(in: window))
@@ -243,7 +256,7 @@ final class SettingsShellPresentationTests: XCTestCase {
             XCTAssertEqual(removal.remove.role, keeps ? .accent : .destructive)
             XCTAssertEqual(removal.remove.keyEquivalent, keeps ? "\r" : "")
             removal.remove.performClick(nil)
-            settle(window)
+            assertSheetClosed(in: window)
             XCTAssertNil(installer.pendingRemoval)
         }
         XCTAssertEqual(store.keptData, [true, false])
@@ -268,11 +281,11 @@ final class SettingsShellPresentationTests: XCTestCase {
         var sheet = try XCTUnwrap(attachedSheet(in: window))
         XCTAssertTrue(sheet.contentViewController is ClipboardHistoryClearSheetViewController)
         sheet.sendEvent(try keyEvent("\r", code: 36, in: sheet))
-        settle(window)
+        drainMainQueue()
         XCTAssertEqual(model.clearingCount, 1, "Return does nothing")
+        XCTAssertTrue(currentSheet(in: window) === sheet)
         try XCTUnwrap(buttons(in: sheet)["Cancel"]).performClick(nil)
-        settle(window)
-        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        assertSheetClosed(in: window)
         XCTAssertEqual(store.copyCount, 1)
 
         model.askBeforeClearing()
@@ -280,9 +293,8 @@ final class SettingsShellPresentationTests: XCTestCase {
         let clear = try XCTUnwrap(buttons(in: sheet)["Clear History"] as? HostCapsuleButton)
         XCTAssertEqual(clear.role, .destructive)
         clear.performClick(nil)
-        let deadline = Date().addingTimeInterval(3)
-        while undo.shown == nil, deadline > Date() { settle(window) }
-        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        runMainLoop(timeout: 3) { undo.shown != nil }
+        assertSheetClosed(in: window)
         XCTAssertEqual(store.copyCount, 0)
         XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
     }
@@ -313,26 +325,27 @@ final class SettingsShellPresentationTests: XCTestCase {
         return defaults
     }
 
-    private func attachedSheet(in window: NSWindow, waiting: Bool = true, replacing previous: NSWindow? = nil) -> NSWindow? {
+    private func currentSheet(in window: NSWindow, excluding previous: NSWindow? = nil) -> NSWindow? {
         // Offscreen AppKit windows have no window number. Their sheets
         // still have a parent and can receive the same dismissal events.
         // A dismissed alert's window keeps its parent until it is released.
-        func sheet() -> NSWindow? {
-            if let attached = window.attachedSheet, attached !== previous { return attached }
-            return NSApp.windows.first { $0 !== previous && $0.sheetParent === window && $0.isVisible }
-        }
-        settle(window)
-        // The first sheet after the window opens can take a few more run-loop
-        // turns while the glass sidebar and buttons render for the first time.
-        let deadline = Date().addingTimeInterval(1)
-        while waiting, sheet() == nil, deadline > Date() { settle(window) }
-        return sheet()
+        if let attached = window.attachedSheet, attached !== previous { return attached }
+        return NSApp.windows.first { $0 !== previous && $0.sheetParent === window && $0.isVisible }
     }
 
-    private func settle(_ window: NSWindow) {
+    private func attachedSheet(in window: NSWindow, replacing previous: NSWindow? = nil) -> NSWindow? {
         window.contentView?.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
-        window.contentView?.layoutSubtreeIfNeeded()
+        runMainLoop { currentSheet(in: window, excluding: previous) != nil }
+        let sheet = currentSheet(in: window, excluding: previous)
+        sheet?.contentView?.layoutSubtreeIfNeeded()
+        return sheet
+    }
+
+    private func assertSheetClosed(in window: NSWindow, _ message: String = "",
+                                   file: StaticString = #filePath, line: UInt = #line) {
+        runMainLoop { currentSheet(in: window) == nil }
+        drainMainQueue()
+        XCTAssertNil(currentSheet(in: window), message, file: file, line: line)
     }
 
     private func views(in view: NSView) -> [NSView] { view.subviews + view.subviews.flatMap(views) }
@@ -357,7 +370,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         let button = try XCTUnwrap(buttons(in: alert)[title], title, file: file, line: line)
         XCTAssertEqual(button.hasDestructiveAction, destructive)
         button.performClick(nil)
-        settle(window)
+        assertSheetClosed(in: window, file: file, line: line)
     }
 
     private func keyEvent(_ characters: String, code: UInt16, in window: NSWindow) throws -> NSEvent {

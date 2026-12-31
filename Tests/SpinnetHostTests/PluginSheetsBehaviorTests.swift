@@ -505,6 +505,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
             let fullSize = editor.frame.size
             let original = scroll.frame
             XCTAssertFalse(original.isEmpty)
+            XCTAssertEqual(scroll.contentView.fittingSize.height, 0, "The clip must be able to collapse without breaking constraints")
             XCTAssertTrue(window.makeFirstResponder(editor.textView))
             editor.textView.setSelectedRange(NSRange(location: 2, length: 3))
 
@@ -519,6 +520,24 @@ final class PluginSheetsBehaviorTests: XCTestCase {
             XCTAssertTrue(window.firstResponder === editor.textView)
             XCTAssertEqual(editor.textView.string, "First line\nSecond line")
             XCTAssertEqual(editor.textView.selectedRange(), NSRange(location: 2, length: 3))
+        }
+    }
+
+    func testMultilineTextCanStillScrollAfterTheEditorCollapses() throws {
+        let text = String(repeating: "A line of text\n", count: 100)
+        let editor = ConfigurationTextEditorView(text: text, placeholder: "Text", onChange: { _ in XCTFail("Unexpected edit") })
+        let window = mount(editor)
+        defer { window.close() }
+        let scroll = try XCTUnwrap(editor.textView.enclosingScrollView)
+        for width: CGFloat in [300, 480] {
+            editor.setFrameSize(.zero)
+            editor.layoutSubtreeIfNeeded()
+            editor.setFrameSize(NSSize(width: width, height: 120))
+            editor.layoutSubtreeIfNeeded()
+            editor.textView.scrollRangeToVisible(NSRange(location: text.utf16.count - 1, length: 1))
+            XCTAssertGreaterThan(scroll.contentView.bounds.minY, 0)
+            XCTAssertEqual(editor.textView.frame.width, scroll.contentView.bounds.width, accuracy: 0.5)
+            XCTAssertEqual(editor.textView.string, text)
         }
     }
 

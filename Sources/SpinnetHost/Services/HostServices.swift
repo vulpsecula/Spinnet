@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import Darwin
 import SpinnetCore
+import SpinnetWindowing
 
 enum HostCommandError: Error, CustomStringConvertible, LocalizedError {
     case invalidInput
@@ -114,8 +115,8 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         keyUp.flags = flags
         if let bundleID = shortcut.bundleID,
            NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.caseInsensitiveCompare(bundleID) != .orderedSame { return false }
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        HostSystemInput.post(keyDown, at: .cghidEventTap)
+        HostSystemInput.post(keyUp, at: .cghidEventTap)
         return true
     }
 
@@ -566,12 +567,7 @@ final class AccessibilityPermissionController {
 
     init(
         isTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
-        request: @escaping () -> Void = {
-            let options = [
-                kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
-            ] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
-        }
+        request: @escaping () -> Void = HostScreenPresence.requestAccessibility
     ) {
         isTrustedCheck = isTrusted
         requestAccess = request
@@ -593,8 +589,9 @@ final class GlobalTriggerController {
     }
 
     private var eventHandler: EventHandlerRef?
-    private var invokeHotKey: EventHotKeyRef?
-    private var escapeHotKey: EventHotKeyRef?
+    private let registerHotKey: (UInt32, UInt32, EventHotKeyID) -> (() -> Void)?
+    private var releaseInvoke: (() -> Void)?
+    private var releaseEscape: (() -> Void)?
     private var mouseEventTap: MouseEventTapConnection?
     private var keyEventTap: CFMachPort?
     private var keyEventTapSource: CFRunLoopSource?
@@ -715,6 +712,7 @@ final class GlobalTriggerController {
 
     init(
         accessibilityPermission: AccessibilityPermissionController = AccessibilityPermissionController(),
+        registerHotKey: @escaping (UInt32, UInt32, EventHotKeyID) -> (() -> Void)? = HostSystemInput.registerHotKey,
         mouseButtonStateCheck: @escaping (Int) -> Bool = { buttonNumber in
             guard buttonNumber >= 0, buttonNumber < Int.bitWidth else { return false }
             let buttonMask = Int(1) << buttonNumber
@@ -732,7 +730,7 @@ final class GlobalTriggerController {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
             return { item.cancel() }
         },
-        postEvent: @escaping (CGEvent) -> Void = { $0.post(tap: GlobalTriggerController.redeliveryLocation(for: $0)) },
+        postEvent: @escaping (CGEvent) -> Void = { HostSystemInput.post($0, at: GlobalTriggerController.redeliveryLocation(for: $0)) },
         createMouseEventTap: @escaping (@escaping MouseEventTapHandler) -> MouseEventTapConnection? = QuartzMouseEventTap.connect,
         otherMouseEventTapIDs: @escaping () -> Set<UInt32>? = QuartzMouseEventTap.otherButtonTapIDs,
         createTrackpadTouchTap: @escaping (@escaping (TrackpadInput) -> Bool) -> MouseEventTapConnection? = QuartzTrackpadTouchTap.connect,
@@ -746,6 +744,7 @@ final class GlobalTriggerController {
         moveCursor: @escaping (CGPoint) -> Void = { GlobalTriggerController.postCursorMove(to: $0) }
     ) {
         self.accessibilityPermission = accessibilityPermission
+        self.registerHotKey = registerHotKey
         self.mouseButtonStateCheck = mouseButtonStateCheck
         self.scheduleDelay = scheduleDelay
         self.postEvent = postEvent
@@ -818,10 +817,6 @@ final class GlobalTriggerController {
         mouseGestureOrigin = nil
         mouseGestureDidDrag = false
         if trackpadChanged { reconcileTrackpadTap() } else { resetTrackpadGesture() }
-        if let invokeHotKey {
-            UnregisterEventHotKey(invokeHotKey)
-            self.invokeHotKey = nil
-        }
         keyboardShortcutRegistered = registerInvokeShortcut()
         return keyboardShortcutRegistered
     }
@@ -1130,7 +1125,7 @@ final class GlobalTriggerController {
                                   mouseCursorPosition: CGPoint(x: point.x, y: primary.frame.maxY - point.y),
                                   mouseButton: .left) else { return }
         event.setIntegerValueField(.eventSourceUserData, value: redeliveryMarker)
-        event.post(tap: mouseEventTapLocation)
+        HostSystemInput.post(event, at: mouseEventTapLocation)
     }
 
     /// Every finger has lifted. A kept press's release usually follows at
@@ -1293,10 +1288,6 @@ final class GlobalTriggerController {
         // The first tap after the permission arrives: a shortcut with an
         // opening delay can now be read from its own tap, too.
         if isRunning, !wasAvailable, handlesKeyboardShortcutInEventTap, keyEventTap == nil {
-            if let invokeHotKey {
-                UnregisterEventHotKey(invokeHotKey)
-                self.invokeHotKey = nil
-            }
             keyboardShortcutRegistered = registerInvokeShortcut()
         }
         onAccessibilityPermissionChanged?(accessibilityPermission.isAuthorized)
@@ -1330,24 +1321,17 @@ final class GlobalTriggerController {
     }
 
     private func registerInvokeShortcut() -> Bool {
+        releaseInvoke?()
+        releaseInvoke = nil
         removeKeyEventTap()
         guard let shortcut = configuration.keyboardShortcut else { return true }
         if handlesKeyboardShortcutInEventTap, installKeyEventTap() {
             return true
         }
 
-        let invokeStatus = RegisterEventHotKey(
-            shortcut.keyCode,
-            shortcut.modifiers,
-            EventHotKeyID(signature: signature, id: HotKey.invoke.rawValue),
-            GetApplicationEventTarget(),
-            0,
-            &invokeHotKey
-        )
-        if invokeStatus != noErr {
-            return false
-        }
-        return true
+        releaseInvoke = registerHotKey(shortcut.keyCode, shortcut.modifiers,
+                                       EventHotKeyID(signature: signature, id: HotKey.invoke.rawValue))
+        return releaseInvoke != nil
     }
 
     /// Reads keystrokes only while an opening delay needs the shortcut's
@@ -1357,10 +1341,9 @@ final class GlobalTriggerController {
         guard accessibilityPermission.isAuthorized else { return false }
         let eventMask = (CGEventMask(1) << CGEventType.keyDown.rawValue)
             | (CGEventMask(1) << CGEventType.keyUp.rawValue)
-        guard let tap = CGEvent.tapCreate(
+        guard let tap = HostSystemInput.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: .defaultTap,
             eventsOfInterest: eventMask,
             callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }
@@ -1390,21 +1373,14 @@ final class GlobalTriggerController {
     }
 
     func registerEscape() -> Bool {
-        guard escapeHotKey == nil else { return true }
-        return RegisterEventHotKey(
-            UInt32(kVK_Escape),
-            0,
-            EventHotKeyID(signature: signature, id: HotKey.escape.rawValue),
-            GetApplicationEventTarget(),
-            0,
-            &escapeHotKey
-        ) == noErr
+        guard releaseEscape == nil else { return true }
+        releaseEscape = registerHotKey(UInt32(kVK_Escape), 0, EventHotKeyID(signature: signature, id: HotKey.escape.rawValue))
+        return releaseEscape != nil
     }
 
     func unregisterEscape() {
-        guard let escapeHotKey else { return }
-        UnregisterEventHotKey(escapeHotKey)
-        self.escapeHotKey = nil
+        releaseEscape?()
+        releaseEscape = nil
     }
 
     func stop() {
@@ -1418,10 +1394,10 @@ final class GlobalTriggerController {
         mouseInterceptionTimer = nil
         knownOtherMouseEventTapIDs = nil
         unregisterEscape()
-        if let invokeHotKey { UnregisterEventHotKey(invokeHotKey) }
+        releaseInvoke?()
         if let eventHandler { RemoveEventHandler(eventHandler) }
         mouseEventTap?.invalidate()
-        invokeHotKey = nil
+        releaseInvoke = nil
         eventHandler = nil
         mouseEventTap = nil
         keyboardShortcutRegistered = true

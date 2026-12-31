@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import Darwin
 import SpinnetCore
+import SpinnetWindowing
 import UniformTypeIdentifiers
 
 protocol SelectedTextCopyClient {
@@ -517,8 +518,8 @@ struct AppKitSelectedTextCopyClient: SelectedTextCopyClient {
         let flags = CGEventFlags.maskCommand
         keyDown.flags = flags
         keyUp.flags = flags
-        keyDown.postToPid(processIdentifier)
-        keyUp.postToPid(processIdentifier)
+        HostSystemInput.post(keyDown, to: processIdentifier)
+        HostSystemInput.post(keyUp, to: processIdentifier)
         return true
     }
 

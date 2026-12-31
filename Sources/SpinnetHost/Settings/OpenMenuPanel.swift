@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import SpinnetWindowing
 
 enum OpenMenuPanel {
     enum Column: CaseIterable, Hashable { case mouse, keyboard, trackpad }
@@ -162,8 +163,8 @@ class ShortcutPartCaptureView: NSView {
     private func installTap() {
         removeTap()
         let mask = (CGEventMask(1) << CGEventType.keyDown.rawValue) | (CGEventMask(1) << CGEventType.keyUp.rawValue)
-        guard let tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
+        guard let tap = HostSystemInput.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, eventsOfInterest: mask,
             callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }
                 return Unmanaged<ShortcutPartCaptureView>.fromOpaque(context).takeUnretainedValue()

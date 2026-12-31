@@ -5,6 +5,28 @@ import XCTest
 
 @MainActor
 final class SettingsControlKitBehaviorTests: XCTestCase {
+    func testButtonTrackingLeavesOtherWindowsEventsAndAppMonitorsAlone() throws {
+        var presses = 0
+        let button = PanelPillButton(title: "Install", prominent: true) { presses += 1 }
+        let window = mount(button)
+        defer { window.close() }
+        let other = makeKeyboardWindow()
+        defer { other.close() }
+        let pending = try mouse(.leftMouseUp, on: XCTUnwrap(other.contentView), x: 1)
+        NSApp.postEvent(pending, atStart: true)
+        let monitor = try XCTUnwrap(NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            event.window === window ? nil : event
+        })
+        defer { NSEvent.removeMonitor(monitor) }
+
+        try click(button)
+
+        XCTAssertEqual(presses, 1)
+        let remaining = NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true)
+        XCTAssertEqual(remaining?.windowNumber, other.windowNumber)
+        XCTAssertEqual(remaining?.locationInWindow, pending.locationInWindow)
+    }
+
     func testButtonsFireOnceOnReleaseAndCancelDragOut() throws {
         for makeButton in buttonFactories {
             var presses = 0

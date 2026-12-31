@@ -140,7 +140,7 @@ final class ClipboardHistoryTwinTests: XCTestCase {
             candidate.settle()
             try prepare(candidate)
             candidate.settle()
-            candidate.window.makeFirstResponder(nil)
+            candidate.window.finishTestEditing()
             candidate.content.layoutSubtreeIfNeeded()
 
             let id = "clipboard-history/\(name)/\(mode == .aqua ? "light" : "dark")"
@@ -217,7 +217,7 @@ final class ClipboardHistoryTestWindow {
         XCTAssertTrue(window.makeFirstResponder(field))
         let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
         editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
-        if !leaveFocused { window.makeFirstResponder(nil) }
+        if !leaveFocused { window.finishTestEditing() }
     }
 
     func press(_ title: String) throws {

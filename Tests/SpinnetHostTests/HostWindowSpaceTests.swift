@@ -98,26 +98,67 @@ final class HostWindowSpaceTests: XCTestCase {
         assertStaysOnOneDesktop(try XCTUnwrap(panels.first))
     }
 
+    @MainActor
+    func testOpeningAndRefocusingAPluginViewBringsItAboveAnotherWindow() throws {
+        let other = makeKeyboardWindow()
+        other.level = .normal
+        defer { other.close() }
+        other.orderFrontRegardless()
+        let harness = try PluginViewHarness()
+        try harness.present(PluginViewHarness.form(title: "Panel Order"))
+        let window = PluginViewPanelWindow(model: try XCTUnwrap(harness.windows.model(for: harness.pluginID)))
+        defer { window.close() }
+        window.show(near: try centreOfMainScreen())
+        let number = try XCTUnwrap(window.contentView?.window?.windowNumber)
+        assertWindow(number, above: other.windowNumber)
+        other.orderFrontRegardless()
+        assertWindow(other.windowNumber, above: number)
+        window.focus()
+        assertWindow(number, above: other.windowNumber)
+    }
+
+    @MainActor
     func testAPluginViewAppearsInFrontOfTheActiveApp() throws {
-        let front = try XCTUnwrap(NSWorkspace.shared.frontmostApplication)
-        guard front.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
-            throw XCTSkip("The tests are the active App, so there is no other App to be in front of")
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            throw XCTSkip("There is no other active App")
         }
+        func frontWindow() -> Int? {
+            guard front.isActive else { return nil }
+            return onScreen.first {
+                $0[kCGWindowOwnerPID as String] as? Int32 == front.processIdentifier && $0[kCGWindowLayer as String] as? Int == 0
+            }?[kCGWindowNumber as String] as? Int
+        }
+        guard let other = frontWindow() else { throw XCTSkip("The active App shows no normal window") }
         let harness = try PluginViewHarness()
         try harness.present(PluginViewHarness.form(title: "Order Check"))
         let window = PluginViewPanelWindow(model: try XCTUnwrap(harness.windows.model(for: harness.pluginID)))
         defer { window.close() }
 
         window.show(near: try centreOfMainScreen())
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-
         let number = try XCTUnwrap(window.contentView?.window?.windowNumber)
-        let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        let panelIndex = try XCTUnwrap(onScreen.firstIndex { $0[kCGWindowNumber as String] as? Int == number })
-        guard let frontIndex = onScreen.firstIndex(where: {
-            $0[kCGWindowOwnerPID as String] as? Int32 == front.processIdentifier && $0[kCGWindowLayer as String] as? Int == 0
-        }) else { throw XCTSkip("The active App shows no normal window") }
-        XCTAssertLessThan(panelIndex, frontIndex, "The view is behind the active App's window")
+        let order = waitForOrder(number, above: other)
+        guard frontWindow() == other else { throw XCTSkip("The active App or its front window changed during the check") }
+        XCTAssertEqual(order, [number, other], "The view is behind the active App's window")
+    }
+
+    private var onScreen: [[String: Any]] {
+        CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+    }
+
+    @MainActor
+    private func waitForOrder(_ number: Int, above other: Int) -> [Int] {
+        var order: [Int] = []
+        runMainLoop {
+            order = onScreen.compactMap { $0[kCGWindowNumber as String] as? Int }.filter { $0 == number || $0 == other }
+            return order == [number, other]
+        }
+        return order
+    }
+
+    @MainActor
+    private func assertWindow(_ number: Int, above other: Int, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(waitForOrder(number, above: other), [number, other], file: file, line: line)
     }
 
     private func assertFloatsOverEveryDesktop(_ window: NSWindow, file: StaticString = #filePath, line: UInt = #line) {

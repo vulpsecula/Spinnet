@@ -95,7 +95,7 @@ final class GeneralSettingsTests: XCTestCase {
         let service = RecordedLoginItemService(status: .requiresApproval)
         let controller = try makeGeneralController(loginItem: service)
         defer { controller.close() }
-        let delegate = ApplicationDelegate()
+        let delegate = ApplicationDelegate(dataDirectory: temporaryHostDirectory(), defaults: TestDefaults.open(), quit: HostQuit())
         delegate.settings = controller
         XCTAssertTrue(controller.launchAtLogin.needsApproval)
 
@@ -226,7 +226,7 @@ final class GeneralSettingsTests: XCTestCase {
     func testReopeningTheRunningAppOpensSettings() throws {
         let controller = try makeController()
         defer { controller.close() }
-        let delegate = ApplicationDelegate()
+        let delegate = ApplicationDelegate(dataDirectory: temporaryHostDirectory(), defaults: TestDefaults.open(), quit: HostQuit())
         delegate.settings = controller
 
         XCTAssertFalse(delegate.applicationShouldHandleReopen(NSApplication.shared, hasVisibleWindows: false))
@@ -240,12 +240,6 @@ final class GeneralSettingsTests: XCTestCase {
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, loginItem: loginItem)
         controller.select(page: .general)
         return controller
-    }
-
-    private func drainMainQueue() {
-        let drained = expectation(description: "Status Item activity updates delivered")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 1)
     }
 
     #if DEBUG

@@ -31,7 +31,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
         panel.layoutSubtreeIfNeeded()
         XCTAssertNil(descendant(PluginLibraryRowView.self, in: panel), "No installed Plugin matches")
-        _ = window.makeFirstResponder(nil)
+        window.finishTestEditing()
 
         let marketplace = try XCTUnwrap(button("Marketplace", in: panel))
         marketplace.performClick(nil)

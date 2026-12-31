@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import SpinnetWindowing
 
 final class KeyboardShortcutCaptureView: NSView {
     func configure(shortcut: MenuKeyboardShortcut?, onChange: @escaping (MenuKeyboardShortcut?) -> Void) {
@@ -76,10 +77,9 @@ final class KeyboardShortcutCaptureView: NSView {
         let eventMask = (CGEventMask(1) << CGEventType.keyDown.rawValue)
             | (CGEventMask(1) << CGEventType.keyUp.rawValue)
             | (CGEventMask(1) << CGEventType.flagsChanged.rawValue)
-        guard let tap = CGEvent.tapCreate(
+        guard let tap = HostSystemInput.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: .defaultTap,
             eventsOfInterest: eventMask,
             callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }

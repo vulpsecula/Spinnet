@@ -4,6 +4,21 @@ import SpinnetCore
 import SpinnetReviewedTools
 
 final class ApplicationDelegate: NSObject, NSApplicationDelegate {
+    private let dataDirectory: URL
+    private let defaults: UserDefaults
+    private let quit: HostQuit
+
+    init(dataDirectory: URL, defaults: UserDefaults, quit: HostQuit) {
+        self.dataDirectory = dataDirectory
+        self.defaults = defaults
+        self.quit = quit
+        pluginFiles = HostPluginFiles(dataDirectory: dataDirectory)
+        configurationStore = HostConfigurationStore(fileURL: dataDirectory.appendingPathComponent("configuration.json"))
+        configurationReplacement = ConfigurationReplacement(dataDirectory: dataDirectory, defaults: defaults)
+        activities = HostActivities(retention: SettingsWindowModel.savedEndedTaskRetention(defaults))
+        super.init()
+    }
+
     #if DEBUG
     private var lifecycleTestWindow: LifecycleTestWindow?
     #endif
@@ -28,7 +43,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     )
     private var pluginSettings: PluginSettingsStore?
     private lazy var pluginStorage = PluginStorage(directory: pluginFiles.pluginStorageDirectory)
-    private let pluginFiles = HostPluginFiles(dataDirectory: HostDataDirectory.url)
+    private let pluginFiles: HostPluginFiles
     private lazy var pluginInstallation = pluginFiles.installationStore(
         registry: registry, grants: capabilityGrants,
         storage: pluginStorage,
@@ -44,7 +59,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         },
         rememberHostPreferences: { [unowned self] in self.pluginViewPins.remembering($0) }
     )
-    private lazy var pluginViewPins = PluginViewPins(defaults: .standard)
+    private lazy var pluginViewPins = PluginViewPins(defaults: defaults)
     private var clipboardStore: ClipboardHistoryStore!
     private var clipboardCollector: ClipboardCollector?
     private var clipboardWindow: ClipboardHistoryWindow?
@@ -56,7 +71,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var feedback: HostFeedbackPresenter!
     var settings: SettingsWindowController!
     private var activationReminder: ActivationReminderWindowController?
-    private var configurationStore: HostConfigurationStore!
+    private let configurationStore: HostConfigurationStore
     private var statusItemController: StatusItemController?
     private var triggers: GlobalTriggerController?
     private var currentConfiguration: HostConfiguration?
@@ -72,9 +87,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private let appTargets = AppTargets()
     private let runningApps = DesktopRunningApps()
     private let currentAppIcons = CurrentAppIcons()
-    private let activities = HostActivities(retention: SettingsWindowModel.savedEndedTaskRetention(.standard))
+    private let activities: HostActivities
     private lazy var reviewedTasks = HostReviewedToolTasks(activities: activities,
-        journal: HostDataDirectory.url.appendingPathComponent("ReviewedTasks"), // Not localized: a folder name
+        journal: dataDirectory.appendingPathComponent("ReviewedTasks"), // Not localized: a folder name
         runnerURL: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/SpinnetToolTaskRunner"), // Not localized: a helper path
         targetResolver: HomebrewManagementTargets.shared.resolveTask, recoveryPower: DesktopPowerAssertions())
     private let reviewedServicesWindow = ReviewedServicesWindowController()
@@ -120,8 +135,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private lazy var screenCapturer = NativeScreenCapturer(report: { [weak self] message in
         DispatchQueue.main.async { [weak self] in self?.feedback?.showMessage(message) }
     })
-    private lazy var captureScreen: (ScreenCaptureSource) throws -> Void = { [screenCapturer] source in
-        try screenCapturer.begin(ScreenshotSettings(defaults: .standard).request(for: source))
+    private lazy var captureScreen: (ScreenCaptureSource) throws -> Void = { [screenCapturer, defaults] source in
+        try screenCapturer.begin(ScreenshotSettings(defaults: defaults).request(for: source))
     }
     private let pluginCredentials = KeychainPluginCredentialStore()
     private let feedbackPlacement = HostFeedbackPlacement()
@@ -138,14 +153,14 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var sources: HostRunSources!
     private var sourceGrantObserver: UUID?
     private static let defaultSlotCount = 8
-    private let configurationReplacement = ConfigurationReplacement(dataDirectory: HostDataDirectory.url, defaults: .standard)
+    private let configurationReplacement: ConfigurationReplacement
     /// A file that was opened before Spinnet could show it.
     private var configurationToOpen: URL?
 
     func applicationWillTerminate(_ notification: Notification) {
         settings?.undo.end()
         configurationReplacement.discardUndo()
-        HostQuit.shared.terminationProceeds()
+        quit.terminationProceeds()
         actionDispatcher?.shutdown()
         keepAwake.shutdown()
         pinnedWindows.unpinAll()
@@ -158,12 +173,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let replaced = configurationReplacement.applyAtLaunch()
         if replaced != .nothing {
             HostLocalization.applyPreferredLanguage()
-            activities.setEndedTaskRetention(SettingsWindowModel.savedEndedTaskRetention(.standard))
+            activities.setEndedTaskRetention(SettingsWindowModel.savedEndedTaskRetention(defaults))
         }
         HostScreenPresence.setActivationPolicy(.accessory)
         // Never shown, but it is how editing shortcuts reach text fields.
         NSApp.mainMenu = HostEditMenu.make()
-        StoredDataMigration.removeRetiredDefaults(from: .standard)
+        StoredDataMigration.removeRetiredDefaults(from: defaults)
         // A window a Command moved decides where that Command's feedback shows.
         // Queued on the main queue before the Command's outcome is.
         pluginHostServiceProvider.onWindowPlaced = { [feedbackPlacement] frame in
@@ -171,15 +186,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
 
         do {
-            pluginSettings = try PluginSettingsStore(
-                fileURL: configurationFileURL().deletingLastPathComponent().appendingPathComponent("PluginSettings.json") // Not localized: a file name
-            )
-            clipboardStore = try ClipboardHistoryStore(fileURL: configurationFileURL().deletingLastPathComponent().appendingPathComponent("ClipboardHistory/history.json")) // Not localized: a file path
-            // What the user agreed to is read for the Plugins that are
-            // installed, so those come first.
-            try pluginInstallation.restore()
-            try loadPluginConsents()
-            try savePluginConsents()
+            try restorePluginsAndClipboard()
             externalAppConnections.observeAuthority(registry: registry, grants: capabilityGrants)
             let scriptedExecutor = pluginHelperURL().map {
                 PluginRuntimeSupervisor(helperURL: $0, registry: registry, grantStore: capabilityGrants,
@@ -338,11 +345,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 pluginSettings: { [unowned self] manifest in self.resolvedPluginSettings(manifest) }
             )
             viewSessions = makeViewSessions()
-            configurationStore = HostConfigurationStore(fileURL: configurationFileURL())
             let configuration = try loadConfiguration()
             let iconPictures = MenuItemIconPictures(
-                directory: configurationFileURL().deletingLastPathComponent()
-                    .appendingPathComponent("Menu Item Icons", isDirectory: true) // Not localized: a folder name
+                directory: dataDirectory.appendingPathComponent("Menu Item Icons", isDirectory: true) // Not localized: a folder name
             )
             iconPictures.removeAll(except: Set(configuration.menu.allItems.compactMap { $0.icon?.pictureName }))
             MenuItemIconPictures.current = iconPictures
@@ -366,8 +371,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             let menuSlots = applyConfiguration(configuration)
             menu = MenuPresentationController(
                 items: menuSlots,
-                appearance: MenuAppearanceConfiguration(defaults: .standard),
-                alternateActionMode: MenuTriggerConfiguration(defaults: .standard).alternateActionMode,
+                appearance: MenuAppearanceConfiguration(defaults: defaults),
+                alternateActionMode: MenuTriggerConfiguration(defaults: defaults).alternateActionMode,
                 icons: currentAppIcons
             )
             menu.onRefresh = { [weak self] currentApp in
@@ -410,19 +415,20 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings = SettingsWindowController(
                 editor: editor,
                 capabilityGrantStore: capabilityGrants,
+                defaults: defaults,
                 clipboardHistoryStore: clipboardStore,
                 credentialStore: pluginCredentials,
                 pluginSettingsStore: pluginSettings,
                 pluginStorage: pluginStorage
             )
             settings.onEndedTaskRetentionChanged = { [activities] in activities.setEndedTaskRetention($0) }
-            HostQuit.shared.dismissPresentations = { [weak self] in self?.settings?.prepareToQuit(relaunching: $0) }
-            HostQuit.shared.restorePresentations = { [weak self] in self?.settings?.cancelQuit() }
-            HostQuit.shared.installQuitEventHandler()
+            quit.dismissPresentations = { [weak self] in self?.settings?.prepareToQuit(relaunching: $0) }
+            quit.restorePresentations = { [weak self] in self?.settings?.cancelQuit() }
+            quit.installQuitEventHandler()
             #if DEBUG
             settings.developerTools = DeveloperTools(
                 diagnostics: { [unowned self] in self.developerDiagnostics() },
-                dataDirectory: configurationFileURL().deletingLastPathComponent(),
+                dataDirectory: dataDirectory,
                 showLifecycleTestWindow: { [weak self] in self?.showLifecycleTestWindow() }
             )
             #endif
@@ -521,9 +527,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             }
             installStatusItem()
             settings.onShowsStatusItemChanged = { [weak self] in self?.statusItemController?.setShowsStatusItem($0) }
-            try installTriggers()
+            try installTriggers(GlobalTriggerController())
             configurationReplacement.launchSucceeded()
-            settings.model.configurationTransfer.dataDirectory = HostDataDirectory.url
+            settings.model.configurationTransfer.dataDirectory = dataDirectory
             if settings.openAtLaunch() {
                 settings.present()
             } else {
@@ -548,7 +554,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        HostQuit.shared.terminationRequested()
+        quit.terminationRequested()
         reviewedTasks.refresh()
         if reviewedTasks.hasRunningTasks {
             reviewedTasks.beginExit()
@@ -572,7 +578,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                     if answer == .alertThirdButtonReturn {
                         timer.invalidate(); self.taskQuitTimer = nil; self.taskQuitAlert = nil
                         self.reviewedTasks.cancelExit(); NSApp.reply(toApplicationShouldTerminate: false)
-                        HostQuit.shared.terminationCancelled(); return
+                        self.quit.terminationCancelled(); return
                     }
                     if answer == .alertSecondButtonReturn { self.reviewedTasks.stopAll(); alert.informativeText = localized("Stopping the Homebrew Tasks. Spinnet quits as soon as they have stopped.") }
                     else { alert.informativeText = localized("Spinnet quits as soon as its Homebrew Tasks finish. You can still stop them.") }
@@ -598,12 +604,21 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         if let configuration = currentConfiguration { refreshMenu(for: configuration) }
     }
 
+    func restorePluginsAndClipboard() throws {
+        pluginSettings = try PluginSettingsStore(fileURL: dataDirectory.appendingPathComponent("PluginSettings.json")) // Not localized: a file name
+        clipboardStore = try ClipboardHistoryStore(fileURL: dataDirectory.appendingPathComponent("ClipboardHistory/history.json")) // Not localized: a file path
+        // Only grants for currently installed Plugins may survive a launch.
+        try pluginInstallation.restore()
+        try loadPluginConsents()
+        try savePluginConsents()
+    }
+
     /// A first launch opens an empty Menu. Every Slot is left unbound so the
     /// Tour can walk the user through filling them, rather than starting them
     /// with Actions they did not choose. Nothing is written until the user
     /// configures something, so an absent configuration file still means
     /// "never configured".
-    private func loadConfiguration() throws -> HostConfiguration {
+    func loadConfiguration() throws -> HostConfiguration {
         if let storedConfiguration = try configurationStore.load() {
             let configuration = try StoredDataMigration.migrate(
                 storedConfiguration, registry: registry, pluginSettings: pluginSettings
@@ -619,7 +634,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    private func configurationDidChange(_ configuration: HostConfiguration) {
+    func configurationDidChange(_ configuration: HostConfiguration) {
         applyConfiguration(configuration)
         do {
             try configurationStore.save(configuration)
@@ -667,7 +682,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let controller = StatusItemController(
             openSettings: { [weak self] in self?.settings.present() },
-            quit: { HostQuit.shared.quit() }, activities: activities, updates: settings.spinnetUpdates
+            quit: { [quit] in quit.quit() }, activities: activities, updates: settings.spinnetUpdates
         )
         controller.pluginIcon = { [weak self] pluginID in
             guard let self, let package = self.registry.package(for: pluginID) else { return nil }
@@ -698,7 +713,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             sourceRevision: info["SpinnetSourceRevision"] as? String ?? "(unknown)", // Not localized: an Info.plist key
             processIdentifier: ProcessInfo.processInfo.processIdentifier,
             arguments: Array(CommandLine.arguments.dropFirst()),
-            dataDirectory: configurationFileURL().deletingLastPathComponent().path,
+            dataDirectory: dataDirectory.path,
             plugins: DeveloperDiagnostics.plugins(in: registry),
             refused: registry.refusedPlugins().map { .init(id: $0.id.rawValue, reason: $0.reason) }
         )
@@ -719,8 +734,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
     #endif
 
-    private func installTriggers() throws {
-        let controller = GlobalTriggerController()
+    func installTriggers(_ controller: GlobalTriggerController) throws {
         controller.onInvoke = { [weak self] in self?.toggleMenu() }
         controller.isMenuOpen = { [weak self] in self?.menu?.isOpen ?? false }
         controller.onEscape = { [weak self] in self?.menu.cancel() }
@@ -733,7 +747,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         controller.onAccessibilityPermissionChanged = { [weak self] _ in
             self?.settings.refreshSystemPermissionStatus()
         }
-        guard controller.start(configuration: MenuTriggerConfiguration(defaults: .standard)) else {
+        guard controller.start(configuration: MenuTriggerConfiguration(defaults: defaults)) else {
             throw HostCommandError.failed("Global Menu trigger registration failed")
         }
         if !controller.keyboardShortcutRegistered {
@@ -743,13 +757,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             HostLog.trigger.notice("Accessibility permission is required to intercept the mouse trigger")
         }
         triggers = controller
-        if !MenuTriggerModel.isEnabled(in: .standard) { controller.stop() }
+        if !MenuTriggerModel.isEnabled(in: defaults) { controller.stop() }
     }
 
-    private func setTriggersEnabled(_ isEnabled: Bool) {
+    func setTriggersEnabled(_ isEnabled: Bool) {
         guard let triggers else { return }
         if isEnabled {
-            if !triggers.start(configuration: MenuTriggerConfiguration(defaults: .standard)) {
+            if !triggers.start(configuration: MenuTriggerConfiguration(defaults: defaults)) {
                 HostLog.trigger.error("Menu trigger registration failed when switching Spinnet on")
             }
         } else {
@@ -1077,10 +1091,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         alert.runModal()
     }
 
-    private func configurationFileURL() -> URL {
-        HostDataDirectory.url.appendingPathComponent("configuration.json")
-    }
-
     private func loadPluginConsents() throws {
         do {
             try pluginFiles.restoreConsents(into: capabilityGrants, for: registry)
@@ -1164,6 +1174,6 @@ MainActor.assumeIsolated { UIPreviewRenderer.renderIfRequested() }
 #endif
 
 let application = NSApplication.shared
-let delegate = ApplicationDelegate()
+let delegate = ApplicationDelegate(dataDirectory: HostDataDirectory.url, defaults: .standard, quit: .shared)
 application.delegate = delegate
 application.run()

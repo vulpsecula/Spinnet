@@ -376,6 +376,29 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertEqual(calls.restored.map(\.id), [Fixture.id(2)])
     }
 
+    func testTextDetailCanCollapseAndExpandWithoutLosingItsSelection() throws {
+        let detail = ClipboardHistoryTextDetailContentView(original: "hello", dropsOtherFormats: false, source: "Notes",
+            restore: { _, _ in XCTFail("Layout must not copy") }, save: { _, _, _ in XCTFail("Layout must not save") })
+        let fixture = ClipboardHistoryTestWindow(detail)
+        defer { fixture.close() }
+        fixture.settle()
+        let editor = try XCTUnwrap(Fixture.descendants(of: detail).compactMap { $0 as? NSTextView }.first)
+        let scroll = try XCTUnwrap(editor.enclosingScrollView)
+        let original = detail.frame.size
+        let height = scroll.frame.height
+        editor.setSelectedRange(NSRange(location: 1, length: 3))
+        XCTAssertGreaterThan(height, 0)
+        XCTAssertEqual(scroll.contentView.fittingSize.height, 0)
+        detail.setFrameSize(NSSize(width: original.width, height: 126))
+        detail.layoutSubtreeIfNeeded()
+        XCTAssertEqual(scroll.frame.height, 0)
+        detail.setFrameSize(original)
+        detail.layoutSubtreeIfNeeded()
+        XCTAssertEqual(scroll.frame.height, height)
+        XCTAssertEqual(editor.selectedRange(), NSRange(location: 1, length: 3))
+        XCTAssertEqual(editor.string, "hello")
+    }
+
     func testTextDetailShortcutsAndLiveCharacterCount() throws {
         var restored: [(String, Bool)] = []
         var saved: [(String, Bool)] = []

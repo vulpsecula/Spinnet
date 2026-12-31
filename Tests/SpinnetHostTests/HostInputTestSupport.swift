@@ -27,37 +27,49 @@ extension XCTestCase {
         return window
     }
 
-    /// Presses at the first of `points` (in the window), drags through the
-    /// others and releases at the last. Every event goes through the App:
-    /// AppKit's controls follow a press either in a loop of their own, which
-    /// reads the queue, or by gesture recognizers, which need each event sent.
     @MainActor
     func press(_ points: [NSPoint], in window: NSWindow) throws {
         waitForMouseRelease()
         window.orderFrontRegardless()
-        let first = try XCTUnwrap(points.first), last = try XCTUnwrap(points.last)
-        try post(.leftMouseDown, at: first, in: window)
-        for point in points.dropFirst() { try post(.leftMouseDragged, at: point, in: window) }
-        try post(.leftMouseUp, at: last, in: window)
-        while let event = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp], until: Date(),
-                                          inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
+        try deliverPress(points, in: window, send: NSApp.sendEvent)
+    }
+
+    @MainActor
+    func click(_ button: NSButton, releaseInside: Bool = true) throws {
+        let window = try XCTUnwrap(button.window)
+        window.orderFrontRegardless()
+        window.contentView?.layoutSubtreeIfNeeded()
+        let inside = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        let outside = button.convert(NSPoint(x: button.bounds.maxX + 20, y: button.bounds.midY), to: nil)
+        // App-wide dismissal monitors must not swallow another window's button test.
+        try deliverPress(releaseInside ? [inside] : [inside, outside], in: window, send: window.sendEvent)
+    }
+
+    @MainActor
+    private static var pressNumber = 0
+
+    @MainActor
+    private func deliverPress(_ points: [NSPoint], in window: NSWindow, send: (NSEvent) -> Void) throws {
+        Self.pressNumber = Self.pressNumber % Int(Int16.max) + 1
+        let number = Self.pressNumber
+        func mouse(_ type: NSEvent.EventType, _ point: NSPoint) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 1,
+                pressure: type == .leftMouseUp ? 0 : 1))
         }
-    }
+        var events = [try mouse(.leftMouseDown, XCTUnwrap(points.first))]
+        for point in points.dropFirst() { events.append(try mouse(.leftMouseDragged, point)) }
+        events.append(try mouse(.leftMouseUp, XCTUnwrap(points.last)))
 
-    @MainActor
-    func click(_ view: NSView, releaseInside: Bool = true) throws {
-        let inside = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
-        let outside = view.convert(NSPoint(x: view.bounds.maxX + 20, y: view.bounds.midY), to: nil)
-        try press(releaseInside ? [inside] : [inside, outside], in: XCTUnwrap(view.window))
-    }
-
-    @MainActor
-    private func post(_ type: NSEvent.EventType, at point: NSPoint, in window: NSWindow) throws {
-        NSApp.postEvent(try XCTUnwrap(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-            pressure: type == .leftMouseUp ? 0 : 1)), atStart: false)
+        // Native tracking loops can consume drag and release. The queue copies events,
+        // so identify the ones still needed by gesture recognizers by their press number.
+        for event in events.reversed() { NSApp.postEvent(event, atStart: true) }
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
+        while let next = NSApp.nextEvent(matching: mask, until: Date(), inMode: .default, dequeue: false),
+              next.windowNumber == window.windowNumber, next.eventNumber == number {
+            send(try XCTUnwrap(NSApp.nextEvent(matching: mask, until: Date(), inMode: .default, dequeue: true)))
+        }
     }
 }
 
@@ -66,7 +78,7 @@ extension NSWindow {
     /// AppKit sends Space on a focused button to whichever window is key, not
     /// to the one that got the event. Other Apps can take that status from a
     /// test's window at any moment, so the window takes it back first.
-    nonisolated func press(key event: NSEvent) {
+    func press(key event: NSEvent) {
         if !isKeyWindow { makeKey() }
         XCTAssertTrue(isKeyWindow, "Keys reach only the key window")
         sendEvent(event)

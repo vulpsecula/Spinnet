@@ -127,7 +127,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             appearance.menuSize = "120"
             window.contentView?.layoutSubtreeIfNeeded()
             XCTAssertEqual(editor.string, "125")
-            XCTAssertTrue(window.makeFirstResponder(nil))
+            XCTAssertTrue(window.finishTestEditing())
             XCTAssertEqual(appearance.menuSize, "125")
             appearance.menuSize = "Small"
             window.contentView?.layoutSubtreeIfNeeded()
@@ -142,13 +142,13 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             defer { window.close() }
             let field = try control(NSTextField.self, label: "Menu Size Percentage", in: panel)
 
-            func edit(_ text: String? = nil) throws {
+            @MainActor func edit(_ text: String? = nil) throws {
                 XCTAssertTrue(window.makeFirstResponder(field))
                 if let text {
                     let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
                     editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
                 }
-                XCTAssertTrue(window.makeFirstResponder(nil))
+                XCTAssertTrue(window.finishTestEditing())
                 window.contentView?.layoutSubtreeIfNeeded()
             }
 

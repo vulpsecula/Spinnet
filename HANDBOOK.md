@@ -402,8 +402,33 @@ of a source build.
 
 ## Verification
 
-Run package tests with `swift test`. For Xcode-native builds, tests and
-diagnostics, follow [development verification](AGENTS.md#development-verification).
+Run `./script/check.py` with [uv](https://docs.astral.sh/uv/) and Xcode 27
+to run the same checks as GitHub Actions. It checks the Plugin schemas, Python
+tools and icon assets, then builds and tests Debug and Release in sequence.
+Swift compiler warnings and AppKit constraint or collection layout errors
+fail the run. Use `./script/check.py debug --coverage` for Debug coverage,
+`./script/check.py release` for Release only, or `./script/check.py tooling`
+to check the tools and assets without building the Host.
+
+The following groups run separately. None is part of the default checks.
+
+| Argument to `./script/check.py` | Scope |
+| --- | --- |
+| `snapshots` | Export offscreen images to a new folder under `tmp/`. Window Server captures stay manual. |
+| `performance` | Run the Release performance probes. |
+| `plugins` | Check the Guide icons and Library panel against a neighboring SpinnetPlugins checkout. |
+| `desktop` | Check native window order and visibility on an active desktop. |
+| `homebrew` | Read the installed Homebrew inventory and public metadata, including network requests. |
+| `permissions` | Read menus with existing Accessibility access. Set `SPINNET_TEST_APP_SCRIPT_TARGET` and `SPINNET_TEST_APP_SCRIPT_OTHER` to two running Apps' bundle IDs with existing Automation consent to check App Scripts. |
+| `authentication` | Exercise sudo and askpass with `SPINNET_SUDO_ASKPASS_RUNNER` set to the signed packaged runner. |
+
+Default checks use the Plugin fixtures in `Tests/Fixtures/OfficialPlugins`.
+Snapshots and performance probes use a neighboring SpinnetPlugins checkout
+when present and the same fixtures otherwise. They leave installed Plugins alone.
+
+Use `swift test --filter …` for individual package tests. Direct SwiftPM
+runs keep each test's own environment switches. For Xcode-native builds,
+tests and diagnostics, follow [development verification](AGENTS.md#development-verification).
 
 While editing, `SPINNET_FAST_TESTS=1 swift test` skips the tests that take
 seconds: timing budgets, real processes and tools on this Mac, and scans of the
@@ -419,7 +444,9 @@ activation policy or shows a window that is not a `HostWindow` or `HostPanel`;
 `ScreenPresenceGuardTests` fails on any other path. A panel can take the
 keyboard without activating its App, so `Tests/KeyboardGuard` keeps the user's
 keys where they are while a test's window is key; every test target gets it
-through `SpinnetTestSupport`. Host windows also report the pointer as away from
+through `SpinnetTestSupport`. `HostSystemInput` blocks global hot keys, event taps,
+global monitors and posting system events under XCTest, even with visible test
+windows. Host windows also report the pointer as away from
 them, so where the user's pointer is cannot change a result. To watch a run's
 windows, set `SPINNET_TEST_WINDOWS_ON_SCREEN=1`; the keyboard still stays with
 the user.

@@ -6,9 +6,6 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// Main-thread cost of the Settings Menu page's common interactions, printed
-/// for diagnosis. Runs only with `SPINNET_PERF_PROBE=1` and the board's
-/// Plugins installed (a SpinnetPlugins checkout beside this repository).
 @MainActor
 final class SettingsPerformanceProbeTests: XCTestCase {
     override func setUp() async throws {
@@ -21,7 +18,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
     func testMenuAndLibraryLookups() throws {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
-        for package in try packages().values {
+        for package in try PluginCheckout.forSnapshotsAndProbes() {
             try registry.register(package)
             grants.agree(to: package.manifest)
         }
@@ -34,7 +31,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         let ids = OfficialPlugin.starterMenu + [OfficialPlugin.smartJump, OfficialPlugin.copySelectedText,
                                                  OfficialPlugin.paste, PluginID("com.spinnet.coffee"), PluginID("com.spinnet.system-monitor")]
         let placed = model.fillEmptySlots(withPresetsOf: ids)
-        guard placed == 8 else { throw XCTSkip("The Menu probe needs all eight ready-to-use Presets") }
+        XCTAssertEqual(placed, 8, "The Menu probe needs all eight ready-to-use Presets")
         controller.select(page: .menu)
         let content = try show(controller)
         let filter = try XCTUnwrap(views(SettingsColumnPopUpButton.self, in: content).first {
@@ -425,36 +422,14 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         return content
     }
 
-    private func packages() throws -> [String: PluginPackage] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let folders = [
-            URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("SpinnetPlugins/Plugins"),
-            home.appendingPathComponent("Library/Application Support/Spinnet Dev/Plugins", isDirectory: true)
-        ]
-        var packages: [String: PluginPackage] = [:]
-        for folder in folders {
-            for url in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-            where url.pathExtension == "spinnetplugin" {
-                if let package = try? PluginManifestLoader.load(packageAt: url), packages[package.manifest.id.rawValue] == nil {
-                    packages[package.manifest.id.rawValue] = package
-                }
-            }
-        }
-        guard packages.count >= 8 else { throw XCTSkip("The board's Plugins are not installed") }
-        return packages
-    }
-
     private func makeController() throws -> SettingsWindowController {
-        let packages = try packages()
+        let packages = try PluginCheckout.forSnapshotsAndProbes().sorted { $0.manifest.id.rawValue < $1.manifest.id.rawValue }
         let registry = PluginRegistry()
-        for package in packages.values.sorted(by: { $0.manifest.id.rawValue < $1.manifest.id.rawValue }) {
-            try? registry.register(package)
-        }
+        for package in packages { try registry.register(package) }
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
         let controller = SettingsWindowController(editor: editor, defaults: TestDefaults.open())
-        let ids = packages.keys.sorted().filter { $0 != "com.spinnet.external.spotify" }
+        let ids = packages.map(\.manifest.id.rawValue).filter { $0 != "com.spinnet.external.spotify" }
         for (index, id) in ids.prefix(8).enumerated() {
             _ = controller.model.menuEditor.placePreset(pluginID: id, at: index)
             if controller.model.menuEditor.editingMenuIndex != nil { controller.model.menuEditor.cancelPresetSetup() }

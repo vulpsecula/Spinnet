@@ -28,6 +28,9 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
             }
             textView = editor
             self.placeholder = HostLabel(placeholder, color: .secondaryLabelColor)
+            // A flexible height pins the document's bottom gap to the clip,
+            // which cannot keep that gap when the editor collapses.
+            editor.autoresizingMask = [.width]
             editor.isRichText = false
             editor.importsGraphics = false
             editor.allowsUndo = true

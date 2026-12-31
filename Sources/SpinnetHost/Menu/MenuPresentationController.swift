@@ -446,7 +446,7 @@ final class MenuPresentationController {
     }
 
     private func installDismissalMonitors() {
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
+        outsideClickMonitor = HostSystemInput.monitor(matching: [.leftMouseDown, .rightMouseDown]) {
             [weak self] _ in
             guard let self, self.isOpen else { return }
             if !self.panel.frame.contains(NSEvent.mouseLocation) {
@@ -472,7 +472,7 @@ final class MenuPresentationController {
             }
             return event
         }
-        globalKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) {
+        globalKeyMonitor = HostSystemInput.monitor(matching: .keyDown) {
             [weak self] event in
             guard let self, self.isOpen, !self.escapeHotkeyRegistered,
                   event.keyCode == UInt16(kVK_Escape) else { return }

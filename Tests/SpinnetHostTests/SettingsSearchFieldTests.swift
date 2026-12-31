@@ -38,7 +38,7 @@ import XCTest
             XCTAssertTrue(try label(of: row).isHidden)
             row.field.stringValue = ""
             XCTAssertEqual(try ink(of: row), empty, accuracy: empty * 0.02, "Cleared")
-            XCTAssertTrue(window.makeFirstResponder(nil))
+            XCTAssertTrue(window.finishTestEditing())
             XCTAssertEqual(try ink(of: row), empty, accuracy: empty * 0.02, "Without the focus")
             XCTAssertEqual(row.field.accessibilityPlaceholderValue(), "Search icons")
         }

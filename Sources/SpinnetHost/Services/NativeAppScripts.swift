@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import SpinnetCore
+import SpinnetWindowing
 
 enum NativeAppScripts {
     static let services = AppScriptServices(prepare: { id, launches, _, check in
@@ -22,7 +23,8 @@ enum NativeAppScripts {
     static func permission(_ bundleID: String, prompt: Bool) -> OSStatus {
         let actualID = installed(bundleID).flatMap { Bundle(url: $0)?.bundleIdentifier } ?? bundleID
         let target = NSAppleEventDescriptor(bundleIdentifier: actualID)
-        return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, prompt)
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard,
+                                                    prompt && !HostScreenPresence.isRunningTests)
     }
 
     /// Whether the user told macOS not to let Spinnet control the App. macOS

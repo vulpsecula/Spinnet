@@ -117,6 +117,7 @@ func updateConfigurationFieldText(_ field: NSTextField, editor: NSTextView?, tex
     }
 }
 
+@MainActor
 enum ConfigurationFieldBox {
     static let textInset: CGFloat = 10
 

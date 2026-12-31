@@ -149,21 +149,37 @@ final class HostTextInserterTests: XCTestCase {
         XCTAssertEqual(desktop.activated, [])
     }
 
-    func testTheScriptPathWaitsForTheInsertionOffTheMainThread() throws {
-        let inserter = HostTextInserter(environment: .live)
-        let finished = expectation(description: "inserted")
-        var thrown: Error?
+    func testTheScriptPathWaitsForTheInsertionOffTheMainThread() {
+        desktop.frontmost = 42
+        XCTAssertNil(scriptInsertionError())
+        XCTAssertEqual(desktop.posted.map(\.stroke.text), ["x"])
+        XCTAssertThrowsError(try inserter.insertAndWait("x", into: .frontmost), "On the main thread it cannot wait")
+        XCTAssertEqual(desktop.posted.count, 1)
+    }
+
+    func testTheScriptPathReportsMissingPermissionAndLostFocusWithoutTyping() {
+        desktop.frontmost = 42
+        desktop.trusted = false
+        XCTAssertEqual(scriptInsertionError(), .systemPermissionDenied(.accessibility))
+        desktop.trusted = true
+        desktop.frontmost = nil
+        XCTAssertEqual(scriptInsertionError(), .unavailable("No App is in front to insert into"))
+        XCTAssertTrue(desktop.activated.isEmpty)
+        XCTAssertTrue(desktop.posted.isEmpty)
+    }
+
+    private func scriptInsertionError() -> PluginHostServiceError? {
+        let finished = expectation(description: "Script insertion returned")
+        var thrown: PluginHostServiceError?
+        let inserter: HostTextInserter = self.inserter
         DispatchQueue.global().async {
-            do { try inserter.insertAndWait("", into: .frontmost) } catch { thrown = error }
+            do { try inserter.insertAndWait("x", into: .frontmost) }
+            catch let error as PluginHostServiceError { thrown = error }
+            catch { XCTFail("Unexpected insertion error: \(error)") }
             finished.fulfill()
         }
         wait(for: [finished], timeout: 5)
-        if AXIsProcessTrusted() {
-            XCTAssertNil(thrown)
-        } else {
-            XCTAssertEqual(thrown as? PluginHostServiceError, .systemPermissionDenied(.accessibility))
-        }
-        XCTAssertThrowsError(try inserter.insertAndWait("x", into: .frontmost), "On the main thread it cannot wait")
+        return thrown
     }
 }
 

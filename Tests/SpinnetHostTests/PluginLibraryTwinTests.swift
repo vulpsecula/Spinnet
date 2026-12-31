@@ -238,18 +238,21 @@ final class PluginLibraryTwinTests: XCTestCase {
     }
 
     func testWholePanel() throws {
-        let editor = try boardEditor()
+        try checkWholePanel(packages: OfficialPluginFixtures.all())
+    }
+
+    func testWholePanelWithPluginsFromCheckout() throws {
+        try checkWholePanel(packages: PluginCheckout.packages())
+    }
+
+    private func checkWholePanel(packages: [PluginPackage]) throws {
+        let board = try SettingsBoardFixture(packages: packages)
+        let editor = board.editor
         let name = TestDefaults.suite("test-library-twin")
         let defaults = TestDefaults.open(name)
         defer { defaults.removePersistentDomain(forName: name) }
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults)
-        let order = ["com.spinnet.builtin.screenshot", "com.spinnet.clipboard-history", "com.spinnet.window-position",
-                     "com.spinnet.external.spotify", "com.spinnet.coffee", "com.spinnet.translator", "com.spinnet.homebrew",
-                     "com.spinnet.system-monitor"]
-        for (index, id) in order.enumerated() where id != "com.spinnet.external.spotify" {
-            _ = model.menuEditor.placePreset(pluginID: id, at: index)
-            if model.menuEditor.editingMenuIndex != nil { model.menuEditor.cancelPresetSetup() }
-        }
+        board.placePresets(in: model)
         model.menuEditor.selectMenuItem(at: 0)
         let repositories = try fixtureRepositories()
         repositories.open()
@@ -297,34 +300,6 @@ final class PluginLibraryTwinTests: XCTestCase {
         for description in expected {
             XCTAssertTrue(dump.contains(description), "No \(description) in \(dump)", file: file, line: line)
         }
-    }
-
-    private func boardEditor() throws -> HostConfigurationEditor {
-        let file = URL(fileURLWithPath: #filePath)
-        let pluginsCheckout = (0..<4).reduce(file) { path, _ in path.deletingLastPathComponent() }
-            .appendingPathComponent("SpinnetPlugins/Plugins", isDirectory: true)
-        let installed = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Spinnet Dev/Plugins", isDirectory: true)
-        let fixtureIDs: Set<String> = [
-            "com.spinnet.builtin.screenshot", "com.spinnet.clipboard-history", "com.spinnet.window-position",
-            "com.spinnet.external.spotify", "com.spinnet.coffee", "com.spinnet.translator", "com.spinnet.homebrew",
-            "com.spinnet.system-monitor", "com.spinnet.smart-jump"
-        ]
-        var packages: [String: PluginPackage] = [:]
-        for directory in [pluginsCheckout, installed] {
-            for url in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-            where url.pathExtension == "spinnetplugin" {
-                guard let package = try? PluginManifestLoader.load(packageAt: url),
-                      fixtureIDs.contains(package.manifest.id.rawValue) else { continue }
-                let id = package.manifest.id.rawValue
-                if packages[id] == nil { packages[id] = package }
-            }
-        }
-        guard fixtureIDs.isSubset(of: Set(packages.keys)) else { throw XCTSkip("The board's Plugins are not installed") }
-        let registry = PluginRegistry()
-        for id in fixtureIDs.sorted() { try registry.register(try XCTUnwrap(packages[id])) }
-        let menu = try MenuConfiguration(slots: Array(repeating: .empty, count: 8))
-        return HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(actions: [], menu: menu))
     }
 
     private func updateManifest(version: String, id: String = "com.example.fixture") throws -> PluginManifest {

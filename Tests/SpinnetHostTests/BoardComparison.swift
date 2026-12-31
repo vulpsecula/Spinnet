@@ -20,6 +20,12 @@ struct BoardPixelDifference {
 
         let left = try Self.rgb(baseline)
         let right = try Self.rgb(candidate)
+        if left == right {
+            changedRatio = 0
+            largestRegion = 0
+            return
+        }
+
         let cellSize = max(1, Int((4 * scale).rounded()))
         let columns = (width + cellSize - 1) / cellSize
         let rows = (height + cellSize - 1) / cellSize

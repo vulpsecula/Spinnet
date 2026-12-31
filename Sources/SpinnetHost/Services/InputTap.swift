@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 /// Input as `PinnedWindows` needs it. It never says which key was typed.
 enum PinnedWindowInput: Equatable {
@@ -37,10 +38,9 @@ final class InputTap {
 
     init?(handler: @escaping (PinnedWindowInput) -> Void) {
         self.handler = handler
-        tap = CGEvent.tapCreate(
+        tap = HostSystemInput.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: .defaultTap,
             eventsOfInterest: Self.types.reduce(0) { $0 | CGEventMask(1) << $1.rawValue },
             callback: { _, type, event, context in
                 if let context {

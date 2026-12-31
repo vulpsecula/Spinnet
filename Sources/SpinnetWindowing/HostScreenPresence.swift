@@ -4,8 +4,19 @@ import AppKit
 /// activation policy or shows a window that is not a Host window: under XCTest
 /// all of these must stay invisible and leave the user's front App alone.
 public enum HostScreenPresence {
-    public static var isHeadless: Bool = NSClassFromString("XCTestCase") != nil
+    public static let isRunningTests = NSClassFromString("XCTestCase") != nil
+    public static var isHeadless: Bool = isRunningTests
         && ProcessInfo.processInfo.environment["SPINNET_TEST_WINDOWS_ON_SCREEN"] != "1"
+
+    public static func requestAccessibility() {
+        guard !isRunningTests else { return }
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+    }
+
+    public static func requestScreenCapture() -> Bool {
+        !isRunningTests && CGRequestScreenCaptureAccess()
+    }
 
     public static func activateSpinnet() {
         guard !isHeadless else { return }

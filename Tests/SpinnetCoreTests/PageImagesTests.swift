@@ -243,6 +243,19 @@ final class PluginPageImagesTests: XCTestCase {
         return try ActionConfiguration(id: ActionID(command), pluginID: manifest.id, command: declared, input: .null)
     }
 
+    func testQueuedLoadDoesNotKeepTheImageProviderAlive() throws {
+        var images: PluginPageImages? = PluginPageImages(load: { _, _, _ in
+            XCTFail("A discarded page must not start a new load")
+            return Data()
+        }, background: { [unowned self] in pending.append($0) }, executor: { $0() })
+        images?.present([request("icon.png")], for: plugin, as: try action())
+        XCTAssertEqual(pending.count, 1)
+        let released = { [weak images] in images == nil }
+        images = nil
+        XCTAssertTrue(released())
+        runPending()
+    }
+
     func testLoadsRunAtMostTheBudgetAtOnce() throws {
         let images = engine(maximum: 2)
         let requests = (0..<5).map { request("\($0).png") }

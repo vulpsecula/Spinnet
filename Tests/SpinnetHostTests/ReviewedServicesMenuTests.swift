@@ -43,7 +43,7 @@ final class ReviewedServicesMenuTests: XCTestCase {
         services.delegate?.menuDidClose?(services)
         _ = stop.target?.perform(stop.action)
         XCTAssertEqual(operations, ["serviceStop"])
-        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        drainMainQueue()
         timers.forEach { $0() }
         XCTAssertEqual(reads, 1, "Closed menus stop polling")
         controller.invalidateServices(owner)
@@ -68,11 +68,32 @@ final class ReviewedServicesMenuTests: XCTestCase {
         XCTAssertNil(item.submenu)
         XCTAssertEqual(item.accessibilityLabel(), "Homebrew Services, None")
         names = ["redis"]
-        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        drainMainQueue()
         menu.delegate?.menuWillOpen?(menu)
         let again = try XCTUnwrap(menu.items.first { $0.title.hasPrefix("Homebrew Services") })
         XCTAssertTrue(again.isEnabled)
         XCTAssertEqual(again.submenu?.items.map(\.title), ["redis"])
+    }
+
+    func testClosingAndReopeningBeforeTheDeferredCloseKeepsPolling() throws {
+        _ = NSApplication.shared
+        var reads = 0, timers: [() -> Void] = []
+        let surface = ReviewedServicesSurface(authorizeRead: {}, read: { _ in
+            reads += 1
+            return .object(["services": .array([])])
+        }, authorizeControl: { _, _ in }, control: { _, _, _ in XCTFail("Polling cannot mutate") },
+           background: { $0() }, executor: { $0() }, schedule: { _, task in timers.append(task) })
+        let controller = StatusItemController(openSettings: {}, quit: {})
+        controller.showServices(surface, owner: PluginID("external.services"))
+        let menu = controller.makeMenu()
+        let services = try XCTUnwrap(menu.items.first { $0.title == "Homebrew Services" }?.submenu)
+        services.delegate?.menuWillOpen?(services)
+        services.delegate?.menuDidClose?(services)
+        menu.delegate?.menuWillOpen?(menu)
+        drainMainQueue()
+        XCTAssertEqual(reads, 1)
+        try XCTUnwrap(timers.first)()
+        XCTAssertEqual(reads, 2)
     }
 
     func testEachServiceInTheWindowHasItsOwnControls() throws {

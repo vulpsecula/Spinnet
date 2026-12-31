@@ -153,9 +153,8 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         }
         collectionView.setAccessibilityLabel(model?.collectionLabel)
         self.collection = collection
-        // A List that fits gives its scroll bar's room back to the rows. A
-        // Grid keeps it, since its cells would change size with it.
-        autohidesScrollers = collection.style == .list
+        // A Grid keeps the scroller's space so its cells stay the same size.
+        if collection.style == .grid { autohidesScrollers = false }
         relayOut()
         emptyLabel.stringValue = collection.emptyText
         updateEmpty()
@@ -273,6 +272,11 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     override func layout() {
         super.layout()
         relayOut()
+        // Before the first layout in a window, AppKit can hide the legacy
+        // scroller for an empty document and cache rows wider than the clip.
+        if window != nil, collection?.style == .list, !autohidesScrollers {
+            autohidesScrollers = true
+        }
         let region = contentView.frame.insetBy(dx: 16, dy: 8)
         let width = max(0, region.width)
         emptyLabel.preferredMaxLayoutWidth = width

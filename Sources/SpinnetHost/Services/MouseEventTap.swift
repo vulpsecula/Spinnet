@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 typealias MouseEventTapHandler = (CGEventType, CGEvent) -> Unmanaged<CGEvent>?
 
@@ -23,10 +24,9 @@ final class QuartzMouseEventTap: MouseEventTapConnection {
             | (CGEventMask(1) << CGEventType.otherMouseUp.rawValue)
             | (CGEventMask(1) << CGEventType.otherMouseDragged.rawValue)
             | (CGEventMask(1) << CGEventType.mouseMoved.rawValue)
-        guard let tap = CGEvent.tapCreate(
+        guard let tap = HostSystemInput.tapCreate(
             tap: GlobalTriggerController.mouseEventTapLocation,
             place: .headInsertEventTap,
-            options: .defaultTap,
             eventsOfInterest: mask,
             callback: { _, type, event, context in
                 guard let context else { return Unmanaged.passUnretained(event) }

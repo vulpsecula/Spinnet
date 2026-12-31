@@ -28,6 +28,29 @@ final class HostFocusTests: XCTestCase {
         XCTAssertEqual(try names(#"class (\w+): HostPlainTextField\b"#), shown, "Show a new kind of field in one of the surfaces")
     }
 
+    func testCheckingFocusRestoresTheSharedFieldEditorsReplacementSetting() throws {
+        let field = ConfigurationTextFieldView(text: "First line", placeholder: "") { _ in }
+        let root = mount(field, appearance: .aqua)
+        let window = try XCTUnwrap(root.window)
+        defer { window.close() }
+        let editor = try XCTUnwrap(window.fieldEditor(true, for: field) as? NSTextView)
+        for enabled in [true, false] {
+            editor.isAutomaticTextReplacementEnabled = enabled
+            try assertFocusFitsEachControl(in: root, "Field Editor")
+            XCTAssertNil(field.currentEditor())
+            XCTAssertEqual(editor.isAutomaticTextReplacementEnabled, enabled)
+
+            var replacementAtCommit: Bool?
+            field.onCommit = { replacementAtCommit = editor.isAutomaticTextReplacementEnabled }
+            XCTAssertTrue(window.makeFirstResponder(field))
+            editor.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+            XCTAssertTrue(window.finishTestEditing())
+            XCTAssertEqual(replacementAtCommit, false)
+            XCTAssertEqual(editor.isAutomaticTextReplacementEnabled, enabled)
+            field.onCommit = {}
+        }
+    }
+
     func testTheCheckSeesBothKindsOfBorder() throws {
         let row = SettingsSearchRow(prompt: "Search")
         row.layer?.borderWidth = 2
@@ -36,10 +59,12 @@ final class HostFocusTests: XCTestCase {
         system.isBezeled = false
         let plain = NSButton(title: "Edit", target: nil, action: nil)
         plain.isBordered = false
-        for view in [row, system, plain] {
+        for (view, expected) in [(row as NSView, "coloured border"), (system, "system's ring"), (plain, "system's ring")] {
             let root = mount(view, appearance: .aqua)
             defer { root.window?.close() }
-            XCTExpectFailure("\(type(of: view)) has a border") { try? assertFocusFitsEachControl(in: root, "") }
+            let problems = try focusRingProblems(in: root, "\(type(of: view))")
+            XCTAssertEqual(problems.count, 1, "\(type(of: view)) should show one \(expected)")
+            XCTAssertTrue(problems.first?.contains(expected) == true, "\(problems)")
         }
         let checkbox = mount(NSButton(checkboxWithTitle: "Command", target: nil, action: nil), appearance: .aqua)
         defer { checkbox.window?.close() }

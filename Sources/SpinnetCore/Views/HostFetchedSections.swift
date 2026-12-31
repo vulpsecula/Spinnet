@@ -401,8 +401,8 @@ public final class HostFetchedSections {
             self?.expire(id, of: pluginID, token: token)
         }
         let cancellation = record.cancellation
-        background { [send, executor] in
-            guard !cancellation.isCancelled else { return }
+        background { [weak self, send, executor] in
+            guard self != nil, !cancellation.isCancelled else { return }
             let result = Result { try send(action, request, cancellation) }
             executor { [weak self] in self?.receive(result, for: id, of: pluginID, token: token) }
         }

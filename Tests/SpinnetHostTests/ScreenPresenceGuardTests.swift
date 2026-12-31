@@ -38,7 +38,13 @@ final class ScreenPresenceGuardTests: XCTestCase {
         Rule(#"\.beginSheetModal\("#,
              "show an alert as a sheet with HostScreenPresence.beginSheet(_:for:completionHandler:)"),
         Rule(#"\bNSStatusBar\.system\.statusItem\("#,
-             "make the Status Item with HostScreenPresence.makeStatusItem(withLength:)")
+             "make the Status Item with HostScreenPresence.makeStatusItem(withLength:)"),
+        Rule(#"\b(?:CGEvent\.tapCreate|CGEventTapCreate|NSEvent\.addGlobalMonitorForEvents|RegisterEventHotKey)\s*\("#,
+             "use HostSystemInput for system monitors and global shortcuts"),
+        Rule(#"\.post(?:ToPid\s*\(|\s*\(\s*tap:)|\b(?:CGEventPost|CGEventPostToPid|CGWarpMouseCursorPosition)\s*\("#,
+             "send system input through HostSystemInput or inject a test recorder"),
+        Rule(#"\b(?:AXIsProcessTrustedWithOptions|CGRequestScreenCaptureAccess)\s*\("#,
+             "request permissions through HostScreenPresence")
     ]
 
     private static func violations(in source: String, path: String) -> [String] {
@@ -75,8 +81,8 @@ final class ScreenPresenceGuardTests: XCTestCase {
         }
         XCTAssertGreaterThan(checked, 100, "Too few Swift files were checked under \(root.path)")
         XCTAssertTrue(found.isEmpty, """
-            These lines would take focus from the user's App or show a window during a test run. \
-            Go through HostScreenPresence (Sources/SpinnetWindowing) instead:
+            These lines can affect the user's desktop or input during a test run. \
+            Use the protected entry points in Sources/SpinnetWindowing:
             \(found.sorted().joined(separator: "\n"))
             """)
     }
@@ -95,7 +101,15 @@ final class ScreenPresenceGuardTests: XCTestCase {
             "let alert = NSAlert()",
             "popover.show(relativeTo: view.bounds, of: view, preferredEdge: .maxY)",
             "alert.beginSheetModal(for: window) { _ in }",
-            "let item = NSStatusBar.system.statusItem(withLength: 22)"
+            "let item = NSStatusBar.system.statusItem(withLength: 22)",
+            "let tap = CGEvent.tapCreate(",
+            "NSEvent.addGlobalMonitorForEvents(matching: .keyDown)",
+            "RegisterEventHotKey(key, modifiers, id, target, 0, &ref)",
+            "event.post(tap: .cghidEventTap)",
+            "event.postToPid(process)",
+            "CGWarpMouseCursorPosition(point)",
+            "AXIsProcessTrustedWithOptions(options)",
+            "CGRequestScreenCaptureAccess()"
         ]
         for sample in samples {
             XCTAssertEqual(Self.violations(in: sample, path: "sample").count, 1, sample)
@@ -103,6 +117,9 @@ final class ScreenPresenceGuardTests: XCTestCase {
         let allowed = [
             "HostScreenPresence.activateSpinnet()",
             "HostScreenPresence.activate(app)",
+            "HostSystemInput.post(event, to: process)",
+            "HostSystemInput.tapCreate(tap: .cgSessionEventTap,",
+            "NSApp.postEvent(event, atStart: false)",
             "_ = HostScreenPresence.setActivationPolicy(.accessory)",
             "let window = HostWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)",
             "func windowShouldClose(_ sender: NSWindow) -> Bool {",
@@ -114,6 +131,15 @@ final class ScreenPresenceGuardTests: XCTestCase {
         for sample in allowed {
             XCTAssertEqual(Self.violations(in: sample, path: "sample"), [], sample)
         }
+    }
+
+    func testShowingTestWindowsCannotEnableSystemInputOrPermissionPrompts() {
+        XCTAssertTrue(HostScreenPresence.isRunningTests)
+        let original = HostScreenPresence.isHeadless
+        defer { HostScreenPresence.isHeadless = original }
+        HostScreenPresence.isHeadless = false
+        XCTAssertTrue(HostScreenPresence.isRunningTests)
+        XCTAssertNil(HostSystemInput.monitor(matching: []) { _ in XCTFail("Unexpected global event") })
     }
 
     private func drawnAlpha(_ window: NSWindow) -> Double? {
@@ -139,11 +165,16 @@ final class ScreenPresenceGuardTests: XCTestCase {
                        HostFeedbackPanel(contentRect: NSRect(x: 200, y: 200, width: 300, height: 40))] as [NSWindow] {
             window.isReleasedWhenClosed = false
             (window as? NSPanel)?.hidesOnDeactivate = false
-            window.makeKeyAndOrderFront(nil)
+            if window.canBecomeKey {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                window.orderFront(nil)
+            }
             defer { window.orderOut(nil) }
             window.alphaValue = 0.6
             pump(0.05)
             XCTAssertTrue(window.isVisible)
+            if window is HostFeedbackPanel { XCTAssertFalse(window.isKeyWindow) }
             XCTAssertEqual(window.requestedAlphaValue, 0.6, accuracy: 0.001, "Tests read back what the code set")
             XCTAssertEqual(window.animationBehavior, .none, "AppKit's order animations draw the window opaque")
             XCTAssertEqual(drawnAlpha(window), 0, "\(type(of: window)) is on screen but must not be seen during a test run")
@@ -223,7 +254,9 @@ final class ScreenPresenceGuardTests: XCTestCase {
         let watch = ClickWatch(at: NSPoint(x: parent.frame.midX, y: parent.frame.midY))
         HostScreenPresence.beginSheet(alert, for: parent)
         Thread.sleep(forTimeInterval: 0.1)
-        XCTAssertEqual(watch.stop(), 0, "The alert took clicks while it opened")
+        let observation = watch.stop()
+        XCTAssertGreaterThan(observation.samples, 0, "No click targets were sampled while the alert opened")
+        XCTAssertEqual(observation.hits, 0, "The alert took clicks while it opened")
         defer { parent.endSheet(alert.window) }
         for turn in 0..<8 {
             if turn > 0 { pump(0.05) } else { Thread.sleep(forTimeInterval: 0.1) }
@@ -245,25 +278,29 @@ final class ScreenPresenceGuardTests: XCTestCase {
 private final class ClickWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var stopped = false
+    private var samples = 0
     private var hits = 0
-    private let done = DispatchSemaphore(value: 0)
+    private let done = XCTestExpectation(description: "Stopped checking the alert's click targets")
 
     init(at point: NSPoint) {
-        Thread.detachNewThread { [self] in
+        DispatchQueue.global(qos: .userInteractive).async { [self] in
             while !lock.withLock({ stopped }) {
                 let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
                 let info = number > 0
                     ? CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]] : nil
-                if info?.first?[kCGWindowOwnerPID as String] as? Int32 == getpid() { lock.withLock { hits += 1 } }
+                lock.withLock {
+                    samples += 1
+                    if info?.first?[kCGWindowOwnerPID as String] as? Int32 == getpid() { hits += 1 }
+                }
                 usleep(5_000)
             }
-            done.signal()
+            done.fulfill()
         }
     }
 
-    func stop() -> Int {
+    func stop() -> (samples: Int, hits: Int) {
         lock.withLock { stopped = true }
-        done.wait()
-        return hits
+        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 2), .completed)
+        return lock.withLock { (samples, hits) }
     }
 }
