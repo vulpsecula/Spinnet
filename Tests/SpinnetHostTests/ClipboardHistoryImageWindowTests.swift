@@ -11,25 +11,30 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
 
     func testAnImageOpensAtItsActualSizeOrInThreeQuartersOfTheScreen() {
         let chrome = ClipboardHistoryImageDetailContentView.chrome
-        func shown(_ image: NSSize) -> (window: NSRect, scale: CGFloat) {
-            let window = ClipboardHistoryDetailWindow.frame(for: image, center: nil, in: screen)
+        func shown(_ image: NSSize, in display: NSRect) -> (window: NSRect, scale: CGFloat) {
+            let window = ClipboardHistoryDetailWindow.frame(for: image, center: nil, in: display)
             let room = NSSize(width: window.width - chrome.width, height: window.height - chrome.height - HostStyle.titleBarHeight)
             return (window, ClipboardHistoryImageFit.opening(image, in: room).scale(of: image, in: room))
         }
-        let medium = shown(NSSize(width: 900, height: 600))
+        let medium = shown(NSSize(width: 900, height: 600), in: screen)
         XCTAssertEqual(medium.scale, 1, accuracy: 0.001)
         XCTAssertEqual(medium.window.size, NSSize(width: 916, height: 688))
 
-        let small = shown(NSSize(width: 32, height: 32))
+        let compact = NSRect(x: 0, y: 0, width: 1024, height: 675)
+        let fitted = shown(NSSize(width: 900, height: 600), in: compact)
+        XCTAssertEqual(fitted.scale, 418.0 / 600, accuracy: 0.001)
+        XCTAssertTrue(compact.contains(fitted.window))
+
+        let small = shown(NSSize(width: 32, height: 32), in: screen)
         XCTAssertEqual(small.scale, 1, "a small image is not blown up")
         XCTAssertEqual(small.window.size, NSSize(width: 480, height: 320))
 
-        let large = shown(NSSize(width: 6000, height: 4000))
+        let large = shown(NSSize(width: 6000, height: 4000), in: screen)
         XCTAssertEqual(large.window.height, screen.height * 0.75, accuracy: 1)
         XCTAssertLessThanOrEqual(large.window.width, screen.width * 0.75)
         XCTAssertGreaterThan(large.scale * 4000, 610)
 
-        let page = shown(NSSize(width: 1000, height: 12_000))
+        let page = shown(NSSize(width: 1000, height: 12_000), in: screen)
         XCTAssertEqual(page.scale, 1, accuracy: 0.001, "a page-long screenshot stays readable and scrolls")
         XCTAssertEqual(page.window.width, 1016)
         XCTAssertEqual(page.window.height, screen.height * 0.75, accuracy: 1)
@@ -156,8 +161,10 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
 
         history.sendEvent(try key(kVK_RightArrow, "\u{F703}", in: history))
         Fixture.wait { shows(2) }
+        let imageScroll = try XCTUnwrap(scroll())
+        let initialZoom = imageScroll.magnification
         XCTAssertTrue(history.performKeyEquivalent(with: try key(kVK_ANSI_Equal, "=", [.command], in: history)))
-        XCTAssertEqual(try XCTUnwrap(scroll()).magnification, 1.25, accuracy: 0.01)
+        XCTAssertEqual(imageScroll.magnification, initialZoom * 1.25, accuracy: 0.01)
 
         viewer.sendEvent(try key(kVK_LeftArrow, "\u{F702}", in: viewer))
         Fixture.wait { shows(0) }
@@ -174,8 +181,9 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         Fixture.wait { shows(2) }
         XCTAssertEqual(viewers(), [viewer], "every image was shown in the one window")
 
-        let sized = NSRect(x: viewer.frame.minX, y: viewer.frame.minY, width: 820, height: 610)
-        viewer.setFrame(sized, display: false)
+        viewer.setFrame(NSRect(x: viewer.frame.minX, y: viewer.frame.minY, width: 820, height: 610), display: false)
+        let sized = viewer.frame
+        XCTAssertEqual(sized.size, NSSize(width: 820, height: 610))
         NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: viewer)
         viewer.sendEvent(try key(kVK_LeftArrow, "\u{F702}", in: viewer))
         Fixture.wait { shows(0) }

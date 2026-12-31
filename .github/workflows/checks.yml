@@ -15,6 +15,10 @@ concurrency:
 
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [tooling, debug, release]
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -24,4 +28,4 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - run: ./script/check.py
+      - run: ./script/check.py ${{ matrix.group }}

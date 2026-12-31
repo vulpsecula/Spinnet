@@ -8,6 +8,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -63,7 +64,8 @@ def environment(group):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("SPINNET_", "MENU_PICTURES", "PAGE_MEASURE_"))
            and k not in {"CONFIGURATION_PICTURES", "SWIFTPM_TESTS_SKIP"}}
-    env.update(SPINNET_TEST_WINDOWS_ON_SCREEN="0", SPINNET_UI_SNAPSHOT_ONSCREEN="0")
+    # Without line flushing a stalled XCTest can hide the last 16 KiB of test names.
+    env.update(SPINNET_TEST_WINDOWS_ON_SCREEN="0", SPINNET_UI_SNAPSHOT_ONSCREEN="0", NSUnbufferedIO="YES")
     if group == "performance":
         env["SPINNET_PERF_PROBE"] = "1"
     elif group == "plugins":
@@ -117,17 +119,45 @@ def commands(group, coverage=False):
         yield command
 
 
-def run_swift(command, env):
+def test_output(process, case_timeout):
+    if not case_timeout:
+        yield from process.stdout
+        return
+
+    def expired(*_):
+        raise TimeoutError(f"{current} exceeded {case_timeout} seconds.")
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    try:
+        for line in process.stdout:
+            if line.startswith("Test Case '"):
+                signal.alarm(0)
+                if line.rstrip().endswith(" started."):
+                    current = line.rstrip().removesuffix(" started.")
+                    signal.alarm(case_timeout)
+            yield line
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def run_swift(command, env, *, case_timeout=0):
     # XCTest reports broken layouts in the log but still exits successfully.
     layout_errors = 0
     with subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          encoding="utf-8", errors="replace") as process:
-        for line in process.stdout:
-            print(line, end="", flush=True)
-            if ("Conflicting constraints detected:" in line
-                    or "The behavior of the UICollectionViewFlowLayout is not defined" in line):
-                layout_errors += 1
+                          encoding="utf-8", errors="replace", start_new_session=bool(case_timeout)) as process:
+        try:
+            for line in test_output(process, case_timeout):
+                print(line, end="", flush=True)
+                if ("Conflicting constraints detected:" in line
+                        or "The behavior of the UICollectionViewFlowLayout is not defined" in line):
+                    layout_errors += 1
+        except TimeoutError as error:
+            # The test runner and its helpers inherit SwiftPM's output pipe.
+            os.killpg(process.pid, signal.SIGKILL)
+            print(error, file=sys.stderr)
+            return 124
         status = process.wait()
     if layout_errors:
         print(f"Found {layout_errors} AppKit layout errors. Check the preceding test names and messages.", file=sys.stderr)
@@ -147,7 +177,7 @@ def main():
     for command in commands(args.group, args.coverage):
         print("+", " ".join(command), flush=True)
         if command[0] == "swift":
-            status = run_swift(command, env)
+            status = run_swift(command, env, case_timeout=300 if env.get("GITHUB_ACTIONS") == "true" else 0)
         else:
             status = subprocess.run(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL).returncode
         if status:

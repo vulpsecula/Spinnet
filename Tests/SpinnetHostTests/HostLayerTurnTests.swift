@@ -8,15 +8,17 @@ import XCTest
 
 @MainActor
 final class HostLayerTurnTests: XCTestCase {
-    /// Test processes running at the same time share the saved Reduce Motion
-    /// setting, and nothing spins while another class has it on. An argument
-    /// default outranks it in this process only.
     private var arguments: [String: Any] = [:]
 
     override func setUp() {
         super.setUp()
         arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        UserDefaults.standard.setVolatileDomain(arguments.merging([HostStyle.reduceMotionDefaultsKey: false]) { $1 },
+        setReduceMotion(false)
+    }
+
+    private func setReduceMotion(_ reduced: Bool) {
+        // The argument domain isolates Spinnet's setting without changing macOS Reduce Motion.
+        UserDefaults.standard.setVolatileDomain(arguments.merging([HostStyle.reduceMotionDefaultsKey: reduced]) { $1 },
                                                 forName: UserDefaults.argumentDomain)
     }
 
@@ -66,9 +68,19 @@ final class HostLayerTurnTests: XCTestCase {
         button.spins = true
         let window = mount(button, size: NSSize(width: 28, height: 28))
         defer { window.close() }
-        let glyph = try XCTUnwrap(allViews(in: button).first { $0.layer?.animation(forKey: "spin") != nil })
-        try assertSpinsClockwiseAboutItsCentre(glyph)
+        try assertRefreshIndicator(button)
         button.spins = false
+        try assertRefreshIndicator(button)
+    }
+
+    func testReducedMotionKeepsTheRefreshIndicatorStill() throws {
+        setReduceMotion(true)
+        let button = PluginLibraryToolButton(icon: .rotateCw, label: "Refresh", size: 28)
+        let window = mount(button, size: NSSize(width: 28, height: 28))
+        defer { window.close() }
+        button.spins = true
+        let glyph = try XCTUnwrap(allViews(in: button).compactMap { $0 as? PluginLibraryGlyphView }.first)
+        XCTAssertFalse(glyph.isTurning(forKey: "spin"))
         XCTAssertNil(glyph.layer?.animation(forKey: "spin"))
     }
 
@@ -98,8 +110,7 @@ final class HostLayerTurnTests: XCTestCase {
 
         let button = try XCTUnwrap(allViews(in: root).compactMap { $0 as? MarketplaceRefreshToolButton }.first)
         XCTAssertTrue(button.spins)
-        let glyph = try XCTUnwrap(allViews(in: button).first { $0.layer?.animation(forKey: "spin") != nil })
-        try assertSpinsClockwiseAboutItsCentre(glyph)
+        try assertRefreshIndicator(button)
     }
 
     func testTheFirstRefreshPressAfterSwitchingToMarketplaceSpinsAboutTheGlyphsCentre() throws {
@@ -125,8 +136,19 @@ final class HostLayerTurnTests: XCTestCase {
         button.performClick(nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertTrue(button.spins)
-        let glyph = try XCTUnwrap(allViews(in: button).first { $0.layer?.animation(forKey: "spin") != nil })
-        try assertSpinsClockwiseAboutItsCentre(glyph)
+        try assertRefreshIndicator(button)
+    }
+
+    private func assertRefreshIndicator(_ button: PluginLibraryToolButton,
+                                        file: StaticString = #filePath, line: UInt = #line) throws {
+        let glyph = try XCTUnwrap(allViews(in: button).compactMap { $0 as? PluginLibraryGlyphView }.first,
+                                  file: file, line: line)
+        if button.spins && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            try assertSpinsClockwiseAboutItsCentre(glyph, file: file, line: line)
+        } else {
+            XCTAssertFalse(glyph.isTurning(forKey: "spin"), file: file, line: line)
+            XCTAssertNil(glyph.layer?.animation(forKey: "spin"), file: file, line: line)
+        }
     }
 
     private func assertKeepsCentre(_ view: NSView, key: String) throws {

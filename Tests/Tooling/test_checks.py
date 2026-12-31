@@ -25,6 +25,18 @@ class RepositoryChecksTests(unittest.TestCase):
                 self.assertEqual(code, expected)
                 self.assertIn(message, output.getvalue())
 
+    def test_a_stalled_xctest_reports_its_name_and_fails_the_job(self):
+        name = "Test Case '-[Suite testStalls]'"
+        stub = "import time; print(\"" + name + " started.\", flush=True); time.sleep(30)"
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors:
+            code = check.run_swift([sys.executable, "-c", stub], os.environ, case_timeout=1)
+        self.assertEqual(code, 124)
+        self.assertIn(name, errors.getvalue())
+
+    def test_ci_jobs_together_cover_the_default_checks(self):
+        commands = [command for group in ("tooling", "debug", "release") for command in check.commands(group)]
+        self.assertEqual(commands, list(check.commands("all")))
+
     def test_default_checks_are_serial_strict_and_cover_both_builds(self):
         commands = list(check.commands("all", coverage=True))
         self.assertEqual(commands[:3], list(check.commands("tooling")))
@@ -73,6 +85,7 @@ class RepositoryChecksTests(unittest.TestCase):
             for group in ("all", "debug", "release", "tooling", "desktop"):
                 self.assertEqual(check.environment(group), {
                     "SPINNET_TEST_WINDOWS_ON_SCREEN": "0", "SPINNET_UI_SNAPSHOT_ONSCREEN": "0",
+                    "NSUnbufferedIO": "YES",
                 })
             performance, = check.commands("performance")
             self.assertIn("release", performance)

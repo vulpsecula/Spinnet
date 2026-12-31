@@ -54,15 +54,11 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             let panel = makePanel(appearance, trigger)
             let window = mount(panel)
             defer { window.close() }
-            window.orderFrontRegardless()
-            window.contentView?.layoutSubtreeIfNeeded()
             let sliderView = try control(MenuSizeSliderView.self, in: panel)
             let slider = sliderView.nativeSlider
             let travel = sliderView.nativeThumbTravel
             let target = travel.upperBound - (travel.upperBound - travel.lowerBound) * 0.04
-            try press([slider.bounds.midX, target].map {
-                slider.convert(NSPoint(x: $0, y: slider.bounds.midY), to: nil)
-            }, in: window)
+            try drag(slider, to: target)
             XCTAssertEqual(appearance.menuSize, "Large")
             XCTAssertTrue(appearance.canUndo)
             appearance.undo()

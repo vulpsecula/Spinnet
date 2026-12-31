@@ -3,7 +3,6 @@ import AppKit
 import SpinnetCore
 import SpinnetPluginTestKit
 import XCTest
-import Vision
 @testable import SpinnetHost
 
 final class AdaptiveViewportPanelTests: XCTestCase {
@@ -12,31 +11,42 @@ final class AdaptiveViewportPanelTests: XCTestCase {
 
     private func nativeViews(_ root: NSView) -> [NSView] { [root] + root.subviews.flatMap(nativeViews) }
 
-    private func assertPrimaryTextVisible(_ bitmap: NSBitmapImageRep, points: NSSize,
-                                          cards: [NSRect], viewport: NSRect, file: StaticString = #filePath, line: UInt = #line) throws {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["en-US"]
-        request.usesLanguageCorrection = false
-        try VNImageRequestHandler(cgImage: XCTUnwrap(bitmap.cgImage), options: [:]).perform([request])
-        let rendered = (request.results ?? []).compactMap { observation -> (String, NSRect)? in
-            guard let text = observation.topCandidates(1).first?.string else { return nil }
-            // Vision uses a lower-left normalized origin; the captured pixels
-            // and measured background rectangles use an upper-left origin.
-            let box = observation.boundingBox
-            let rect = NSRect(x: box.minX * points.width, y: (1 - box.maxY) * points.height,
-                              width: box.width * points.width, height: box.height * points.height)
-            let normalized = text.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" }
-            return (normalized, rect)
+    private func assertPrimaryTextVisible(_ bitmap: NSBitmapImageRep, in view: NSView,
+                                          cards: [NSRect], viewport: NSRect, file: StaticString = #filePath, line: UInt = #line) {
+        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+        func hasInk(_ rect: NSRect) -> Bool {
+            // The fixture draws light text on #223344. AppKit's bitmap starts at the top left.
+            guard view.bounds.contains(rect) else { return false }
+            for y in Int(rect.minY * scale)..<Int(ceil(rect.maxY * scale)) {
+                for x in Int(rect.minX * scale)..<Int(ceil(rect.maxX * scale)) {
+                    if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.redComponent > 0.35 { return true }
+                }
+            }
+            return false
         }
-        print("Rendered metric text: \(rendered)")
+
+        let rendered = nativeViews(view).compactMap { candidate -> (String, NSRect)? in
+            guard let label = candidate as? HostLabel, !label.isHiddenOrHasHiddenAncestor else { return nil }
+            let text = label.attributedText?.string ?? label.text
+            var frame = NSRect.null
+            for (index, unit) in text.utf16.enumerated() where unit != 32 {
+                guard let glyph = label.rects(for: NSRange(location: index, length: 1)).first,
+                      label.bounds.insetBy(dx: -1, dy: -1).contains(glyph), label.visibleRect.contains(glyph) else { return nil }
+                var rect = label.convert(glyph, to: view)
+                if !view.isFlipped { rect.origin.y = view.bounds.height - rect.maxY }
+                guard hasInk(rect) else { return nil }
+                frame = frame.union(rect)
+            }
+            guard !frame.isNull else { return nil }
+            return (text.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "%" }, frame)
+        }
         for (label, value) in [("cpu", "25%"), ("memory", "8.59gb"), ("disk", "128.85gb"), ("battery", "72%")] {
             let matchingCard = cards.first { card in
                 let bounds = card.insetBy(dx: -2, dy: -2)
                 return rendered.contains { $0.0.contains(label) && bounds.contains($0.1) && viewport.contains($0.1) }
                     && rendered.contains { $0.0 == value && bounds.contains($0.1) && viewport.contains($0.1) }
             }
-            XCTAssertNotNil(matchingCard, "Rendered \(label) label and literal \(value) must both be visible in the same card", file: file, line: line)
+            XCTAssertNotNil(matchingCard, "Rendered \(label) label and literal \(value) must both be visible in the same card. Found \(rendered)", file: file, line: line)
         }
     }
 
@@ -116,7 +126,7 @@ final class AdaptiveViewportPanelTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(cards.map(\.minX).min()),drawnViewport.minX,accuracy:2)
             XCTAssertEqual(try XCTUnwrap(cards.map(\.maxX).max()),drawnViewport.maxX,accuracy:2)
             for card in cards { XCTAssertTrue(drawnViewport.insetBy(dx:-2,dy:-2).contains(card)) }
-            try assertPrimaryTextVisible(bitmap, points: view.bounds.size, cards: cards, viewport: drawnViewport)
+            assertPrimaryTextVisible(bitmap, in: view, cards: cards, viewport: drawnViewport)
             for metric in ["cpu","memory","disk","battery"] {
                 XCTAssertNotNil(model.sourceText(metric + "-value"),"Required primary value remains source-bound")
             }

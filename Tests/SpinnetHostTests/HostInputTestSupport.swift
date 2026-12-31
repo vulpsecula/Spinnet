@@ -35,6 +35,16 @@ extension XCTestCase {
     }
 
     @MainActor
+    func drag(_ slider: NSSlider, to x: CGFloat) throws {
+        let window = try XCTUnwrap(slider.window)
+        window.makeKeyAndOrderFront(nil)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let knob = try XCTUnwrap(slider.cell as? NSSliderCell).knobRect(flipped: slider.isFlipped)
+        let points = [knob.midX, x].map { slider.convert(NSPoint(x: $0, y: knob.midY), to: nil) }
+        try deliverPress(points, in: window, send: window.sendEvent)
+    }
+
+    @MainActor
     func click(_ button: NSButton, releaseInside: Bool = true) throws {
         let window = try XCTUnwrap(button.window)
         window.orderFrontRegardless()

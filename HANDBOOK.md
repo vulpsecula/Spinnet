@@ -412,9 +412,14 @@ Run the same checks as [GitHub Actions](.github/workflows/checks.yml) with
 ./script/check.py
 ```
 
-[check.py](script/check.py) runs tooling, Debug and Release in order and
-stops on failure. Swift warnings, AppKit constraint conflicts and collection
-layout errors fail the run. Report the command and groups that passed.
+Locally, [check.py](script/check.py) runs tooling, Debug and Release in order
+and stops on failure. GitHub Actions runs the same groups on separate runners
+so a failure in one leaves the others running. Each CI job has 60 minutes.
+If an XCTest case takes more than five minutes in CI, the log names the case
+and the job fails.
+
+Swift warnings, AppKit constraint conflicts and collection layout errors
+fail the run. Report the command and groups that passed.
 Native permissions and packaged-app behaviour require separate verification.
 
 | While working on | Focused check |

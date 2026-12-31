@@ -161,7 +161,13 @@ final class HostComponentBehaviorTests: XCTestCase {
         XCTAssertFalse(close.acceptsFirstResponder)
         XCTAssertTrue(pin.acceptsFirstResponder)
         window.selectNextKeyView(nil)
-        XCTAssertTrue(window.firstResponder === pin)
+        if NSApp.isFullKeyboardAccessEnabled {
+            XCTAssertTrue(window.firstResponder === pin)
+        } else {
+            XCTAssertFalse(window.firstResponder === close)
+            XCTAssertTrue(window.makeFirstResponder(pin))
+            XCTAssertTrue(window.firstResponder === pin)
+        }
     }
 
     func testTitleBarUpdatesTextAndPinOnTheNextLayout() throws {
