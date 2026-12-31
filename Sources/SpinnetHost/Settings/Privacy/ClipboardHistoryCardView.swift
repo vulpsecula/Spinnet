@@ -10,7 +10,7 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         label: localized("Keep entries for"), titles: ClipboardRetention.allCases.map { localized(key: $0.rawValue) },
         selectedIndex: 0) { [weak self] index in self?.model.retention = ClipboardRetention.allCases[index] }
     let picker: NeverCollectPicker
-    private(set) lazy var clear = PrivacyFooterLink(localized("Clear History"), destructive: true) { [weak self] in self?.model.clear() }
+    private(set) lazy var clear = PrivacyFooterLink(localized("Clear History"), destructive: true) { [weak self] in self?.model.askBeforeClearing() }
     private lazy var collectRow = SettingsControlRow(title: localized("Collect what you copy"), controls: [collect])
     private lazy var footer = PrivacyFooterStrip([clear])
     private(set) lazy var retentionRow = SettingsControlRow(

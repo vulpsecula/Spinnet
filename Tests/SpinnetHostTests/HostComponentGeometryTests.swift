@@ -6,9 +6,7 @@ import XCTest
 @MainActor
 final class HostComponentGeometryTests: XCTestCase {
     func testConfirmationGeometry() throws {
-        let confirmation = HostConfirmation(title: "Delete all retained clipboard entries?",
-            message: "This cannot be undone. Collection and Plugin grants do not change.",
-            confirmTitle: "Clear History", isDestructive: true)
+        let confirmation = ClipboardHistoryClearSheetViewController.confirmation(count: 128)
         let overlay = HostConfirmationOverlayView(confirmation: confirmation, requester: nil, respond: { _ in })
         overlay.frame = NSRect(x: 0, y: 0, width: 440, height: 420)
         overlay.layoutSubtreeIfNeeded()

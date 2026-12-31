@@ -6,6 +6,7 @@ final class ClipboardHistoryViewController: HostViewController {
         let turnOnCollection: () -> Void
         let openPluginSettings: (() -> Void)?
         let openIgnoredApplications: () -> Void
+        let confirmClearing: (_ clear: @escaping () -> Void) -> Void
         let clearHistory: (@escaping (String?) -> Void) -> Void
         var restore: (UUID, Bool) -> Void = { _, _ in }
         var open: (ClipboardHistoryCopy) -> Void = { _ in }
@@ -80,7 +81,10 @@ final class ClipboardHistoryViewController: HostViewController {
 
     private func clearHistory() {
         guard !busy else { return }
-        run(actions.clearHistory)
+        actions.confirmClearing { [weak self] in
+            guard let self else { return }
+            self.run(self.actions.clearHistory)
+        }
     }
 
     override func applyModelState() {

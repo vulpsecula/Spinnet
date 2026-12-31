@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class SettingsShellPresentationTests: XCTestCase {
     private enum Sheet: CaseIterable {
-        case pluginSettings, installation, removal, addRepository, collection, welcomeGuide, slot
+        case pluginSettings, installation, removal, addRepository, collection, clearing, welcomeGuide, slot
 
         func open(in model: SettingsWindowModel, source: String = "candidate") throws {
             switch self {
@@ -28,6 +28,8 @@ final class SettingsShellPresentationTests: XCTestCase {
                 model.pluginRepositories.asksForRepository = true
             case .collection:
                 model.clipboardHistory.setCollecting(true)
+            case .clearing:
+                model.clipboardHistory.askBeforeClearing()
             case .welcomeGuide:
                 model.openWelcomeGuide()
             case .slot:
@@ -42,6 +44,7 @@ final class SettingsShellPresentationTests: XCTestCase {
             case .removal: model.pluginInstaller.cancelRemoval()
             case .addRepository: model.pluginRepositories.asksForRepository = false
             case .collection: model.clipboardHistory.cancelCollecting()
+            case .clearing: model.clipboardHistory.cancelClearing()
             case .welcomeGuide: model.welcomeGuide.skip()
             case .slot: model.menuEditor.editingMenuIndex = nil
             }
@@ -54,6 +57,7 @@ final class SettingsShellPresentationTests: XCTestCase {
             case .removal: model.pluginInstaller.pendingRemoval != nil
             case .addRepository: model.pluginRepositories.asksForRepository
             case .collection: model.clipboardHistory.asksBeforeCollecting
+            case .clearing: model.clipboardHistory.clearingCount != nil
             case .welcomeGuide: model.welcomeGuide.isPresented
             case .slot: model.menuEditor.editingMenuIndex != nil
             }
@@ -62,7 +66,7 @@ final class SettingsShellPresentationTests: XCTestCase {
 
     func testSheetsFitTheirContentAndFollowPresentationState() throws {
         for kind in Sheet.allCases {
-            let controller = try makeSettings()
+            let controller = try makeSettings(clipboard: kind == .clearing ? makeHistory() : nil)
             let window = try XCTUnwrap(controller.window)
             defer { controller.prepareToQuit(relaunching: false); controller.close() }
             try kind.open(in: controller.model)
@@ -251,12 +255,53 @@ final class SettingsShellPresentationTests: XCTestCase {
         try XCTSkipIf(NSScreen.screens.isEmpty, "Native NSAlert sheets require a screen")
     }
 
-    private func makeSettings() throws -> SettingsWindowController {
+    func testTheClearHistorySheetClearsOnlyWhenConfirmed() throws {
+        let store = try makeHistory()
+        let controller = try makeSettings(clipboard: store)
+        defer { controller.prepareToQuit(relaunching: false); controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let model = controller.model.clipboardHistory
+        let undo = HostUndoPresenter()
+        model.undo = undo
+
+        model.askBeforeClearing()
+        var sheet = try XCTUnwrap(attachedSheet(in: window))
+        XCTAssertTrue(sheet.contentViewController is ClipboardHistoryClearSheetViewController)
+        sheet.sendEvent(try keyEvent("\r", code: 36, in: sheet))
+        settle(window)
+        XCTAssertEqual(model.clearingCount, 1, "Return does nothing")
+        try XCTUnwrap(buttons(in: sheet)["Cancel"]).performClick(nil)
+        settle(window)
+        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        XCTAssertEqual(store.copyCount, 1)
+
+        model.askBeforeClearing()
+        sheet = try XCTUnwrap(attachedSheet(in: window))
+        let clear = try XCTUnwrap(buttons(in: sheet)["Clear History"] as? HostCapsuleButton)
+        XCTAssertEqual(clear.role, .destructive)
+        clear.performClick(nil)
+        let deadline = Date().addingTimeInterval(3)
+        while undo.shown == nil, deadline > Date() { settle(window) }
+        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        XCTAssertEqual(store.copyCount, 0)
+        XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
+    }
+
+    private func makeHistory() throws -> ClipboardHistoryStore {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 7))
+        try store.observe(changeCount: 1, content: .init(text: "one", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        return store
+    }
+
+    private func makeSettings(clipboard: ClipboardHistoryStore? = nil) throws -> SettingsWindowController {
         _ = NSApplication.shared
         let defaults = try makeDefaults()
         let editor = try makeEditor()
         try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
-        let controller = SettingsWindowController(editor: editor, defaults: defaults)
+        let controller = SettingsWindowController(editor: editor, defaults: defaults, clipboardHistoryStore: clipboard)
         controller.window?.orderFrontRegardless()
         return controller
     }

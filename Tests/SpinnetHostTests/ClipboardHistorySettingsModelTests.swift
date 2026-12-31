@@ -149,6 +149,38 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertEqual(model.entryCount, 2)
     }
 
+    func testAskingAndCancellingKeepsAnOfferedUndoAndAsksNothingWhenEmpty() throws {
+        let store = try makeStore()
+        let undo = HostUndoPresenter()
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        model.undo = undo
+        model.askBeforeClearing()
+        XCTAssertNil(model.clearingCount, "Nothing to clear, nothing to ask")
+
+        model.collectionEnabled = true
+        settle(model)
+        func copy(_ text: String, _ change: Int) throws {
+            try store.observe(changeCount: change, content: .init(text: text, type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        }
+        try copy("one", 1)
+        model.askBeforeClearing()
+        model.confirmClearing()
+        settle(model)
+        XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
+
+        try copy("two", 2)
+        model.askBeforeClearing()
+        XCTAssertEqual(model.clearingCount, 1)
+        model.cancelClearing()
+        XCTAssertEqual(store.copyCount, 1)
+        XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
+        let restored = expectation(description: "restored")
+        model.onChange = { restored.fulfill() }
+        undo.undo()
+        wait(for: [restored], timeout: 3)
+        XCTAssertEqual(store.copyCount, 2)
+    }
+
     func testAVetoFromOnWillChangeBlocksTheSubmission() throws {
         struct Refused: LocalizedError {
             var errorDescription: String? { "Baseline could not be reset" }

@@ -237,7 +237,7 @@ final class ClipboardCollectorTests: XCTestCase {
         var copiedAgo: TimeInterval = 86_398.5
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { Date().addingTimeInterval(-copiedAgo) })
         try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
-        let window = ClipboardHistoryWindow(pluginID: PluginID("com.example.history"), query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) }, turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {}, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
+        let window = ClipboardHistoryWindow(pluginID: PluginID("com.example.history"), query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) }, turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {}, entryCount: { 0 }, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
         // Finish the actual window's first draw before starting the
         // short visible lifetime; cold framework startup is not expiration.
         window.present()

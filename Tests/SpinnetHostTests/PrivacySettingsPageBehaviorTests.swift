@@ -43,6 +43,12 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "1 entry" })
 
         card.clear.performClick(nil)
+        XCTAssertEqual(model.clearingCount, 1)
+        model.cancelClearing()
+        XCTAssertNil(model.clearingCount)
+        XCTAssertEqual(store.copyCount, 1, "Cancel keeps the entries")
+        card.clear.performClick(nil)
+        model.confirmClearing()
         waitForClipboard(model)
         flush(window)
         XCTAssertEqual(store.copyCount, 0)

@@ -160,6 +160,8 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     private var pinWatch: AnyCancellable?
     private var screenObserver: NSObjectProtocol?
     private var isPasting = false
+    private let entryCount: () -> Int
+    private var clearSheet: ConfirmationNSPanel?
     private let restoration: (UUID) throws -> [ClipboardHistoryRestoredItem]
     private let saveText: (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void
     private var details: [UUID: ClipboardHistoryDetailWindow] = [:]
@@ -177,6 +179,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
          restoration: @escaping (UUID) throws -> [ClipboardHistoryRestoredItem],
          turnOnCollection: @escaping () -> Void, openPluginSettings: (() -> Void)? = nil,
          openIgnoredApplications: @escaping () -> Void,
+         entryCount: @escaping () -> Int,
          clearHistory: @escaping (@escaping (String?) -> Void) -> Void,
          deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void,
          saveText: @escaping (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void = { $3(nil) },
@@ -186,6 +189,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         self.pins = pins
         self.restoration = restoration
         self.saveText = saveText
+        self.entryCount = entryCount
         self.notify = notify
         self.paster = paster
         model = ClipboardHistoryWindowModel(query: query)
@@ -210,7 +214,8 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         window.delegate = self
         let controller = ClipboardHistoryViewController(model: model, actions: .init(
             turnOnCollection: turnOnCollection, openPluginSettings: openPluginSettings,
-            openIgnoredApplications: openIgnoredApplications, clearHistory: clearHistory,
+            openIgnoredApplications: openIgnoredApplications,
+            confirmClearing: { [weak self] in self?.confirmClearing($0) }, clearHistory: clearHistory,
             restore: { [weak self] id, paste in self?.restore(id, paste: paste) },
             open: { [weak self] copy in self?.open(copy) },
             toggle: { [weak self] copy in self?.toggle(copy) },
@@ -279,6 +284,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     }
     func windowWillClose(_ notification: Notification) {
         rememberGeometry()
+        endClearSheet()
         model.discardSnapshot()
         details.values.forEach { $0.close() }
     }
@@ -452,6 +458,37 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             self.window?.addChildWindow(detailWindow, ordered: .above)
         }
         window.present()
+    }
+
+    private func confirmClearing(_ clear: @escaping () -> Void) {
+        let count = entryCount()
+        guard let window, clearSheet == nil, count > 0 else { return }
+        // A panel that does not activate Spinnet, like the window under it:
+        // in any other sheet the keys would still go to the App in front.
+        let sheet = ConfirmationNSPanel(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel],
+                                        backing: .buffered, defer: false)
+        let controller = ClipboardHistoryClearSheetViewController(count: count) { [weak self] answer in
+            guard let self, self.endClearSheet() else { return }
+            if answer == .confirmed { clear() }
+        }
+        sheet.contentViewController = controller
+        sheet.setContentSize(controller.view.fittingSize)
+        sheet.isReleasedWhenClosed = false
+        sheet.setAccessibilityLabel(controller.title)
+        sheet.onCancel = { [weak self] in self?.endClearSheet() }
+        clearSheet = sheet
+        // Quitting ends a window's sheet without an answer.
+        window.beginSheet(sheet) { [weak self, weak sheet] _ in
+            if let self, self.clearSheet === sheet { self.clearSheet = nil }
+        }
+    }
+
+    @discardableResult
+    private func endClearSheet() -> Bool {
+        guard let sheet = clearSheet else { return false }
+        clearSheet = nil
+        window?.endSheet(sheet)
+        return true
     }
 
     /// Payload reads can wait behind Store writes, so they stay off main.
