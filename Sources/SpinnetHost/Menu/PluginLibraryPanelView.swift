@@ -64,11 +64,11 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private lazy var sortPicker = SettingsColumnPopUpButton(label: localized("Sort by: Newest"),
                                                             width: HostStyle.Settings.marketplaceSortWidth)
     private var didShowMarketplace = false
-    /// What the Library column last showed, and each card it built: a model
-    /// update that changes nothing shown (a hover over the Menu) rebuilds
-    /// nothing, and an update rebuilds only the cards it changes.
+    private typealias Card = (content: LibraryCardContent, view: PluginLibraryRowView)
     private var shownLibrary: LibraryContent?
-    private var cardViews: [String: (content: LibraryCardContent, view: PluginLibraryRowView)] = [:]
+    private var cardViews: [String: Card] = [:]
+    private var filteredCards: [String: Card] = [:]
+    private var cardRevision: Int?
     private var shownUpdates: [PluginUpdatesModel.Confirmation.Item]?
 
     init(inputs: Inputs) {
@@ -114,6 +114,9 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(_ inputs: Inputs) {
+        if self.inputs.installer !== inputs.installer || self.inputs.updates !== inputs.updates || self.inputs.editor !== inputs.editor {
+            cardRevision = nil
+        }
         self.inputs = inputs
         updateTab(inputs.tab)
         openRequestedDetails()
@@ -214,7 +217,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         if library {
             if case .installed(let id)? = subject, preset(id) == nil { subject = nil }
-            if !inputs.menuEditor.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
+            libraryFilter = inputs.menuEditor.effectiveLibraryFilter(libraryFilter)
             tagPicker.value = showsUpdates ? localized("Updates") : tagTitle(libraryFilter)
             searchRow.setControls(repository: nil, filter: tagPicker)
             updateLibrary()
@@ -455,7 +458,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     }
 
     private func preset(_ id: PluginID) -> MenuItemPreset? {
-        inputs.menuEditor.libraryPresets(matching: "").first { $0.pluginID == id }
+        inputs.editor.installedPlugins.menuItemPreset(id)
     }
 
     private func usage(of id: PluginID, version: String) -> String {
@@ -481,10 +484,11 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     private func tagMenuItems() -> [NSMenuItem] {
         let filters = inputs.menuEditor.libraryFilters.filter { $0 != .all }
+        let matches = inputs.menuEditor.libraryPresets(matching: searchText)
         func item(_ filter: LibraryFilter) -> NSMenuItem {
             let entry = HostMenuItem(tagTitle(filter)) { [weak self] in self?.selectLibraryFilter(filter) }
             entry.state = !showsUpdates && filter == libraryFilter ? .on : .off
-            Self.addCount(inputs.menuEditor.libraryPresets(matching: searchText, filter: filter).count, to: entry)
+            Self.addCount(matches.count(where: filter.includes), to: entry)
             return entry
         }
         let updates = HostMenuItem(localized("Updates")) { [weak self] in
@@ -535,14 +539,21 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     }
 
     private func updateLibrary() {
+        // A reinstall can replace artwork or settings without changing the Preset.
+        if cardRevision != inputs.installer.revision {
+            cardRevision = inputs.installer.revision
+            shownLibrary = nil
+            cardViews.removeAll()
+            filteredCards.removeAll()
+        }
         let filter = showsUpdates ? .all : libraryFilter
         let matching = inputs.menuEditor.libraryPresets(matching: searchText, filter: filter)
         let presets = showsUpdates ? matching.filter { inputs.updates?.status(for: $0.pluginID) == .available } : matching
-        let slots = inputs.editor.configuration.menu.slots(for: inputs.menuEditor.editedAppID)
-        let actions = Dictionary(inputs.editor.configuration.actions.map { ($0.id, $0.pluginID) }, uniquingKeysWith: { first, _ in first })
+        let configuration = inputs.editor.configuration
+        let slots = configuration.menu.slots(for: inputs.menuEditor.editedAppID)
         var locations: [PluginID: [Int]] = [:]
         for (index, slot) in slots.enumerated() {
-            if let action = slot.item?.primaryActionID, let plugin = actions[action] {
+            if let action = slot.item?.primaryActionID, let plugin = configuration.action(with: action)?.pluginID {
                 locations[plugin, default: []].append(index + 1)
             }
         }
@@ -559,12 +570,12 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             return
         }
         shownLibrary = content
-        var reused: [String: (content: LibraryCardContent, view: PluginLibraryRowView)] = [:]
+        var reused: [String: Card] = [:]
         let contentByID = Dictionary(cardContents.map { ($0.preset.id, $0) }, uniquingKeysWith: { first, _ in first })
         func card(_ preset: MenuItemPreset, draggable: Bool) -> PluginLibraryRowView {
             let content = contentByID[preset.id]
                 ?? cardContent(preset, slotNumbers: locations[preset.pluginID] ?? [], slotCount: slots.count)
-            if let shown = cardViews[preset.id], shown.content == content {
+            if let shown = cardViews[preset.id] ?? filteredCards.removeValue(forKey: preset.id), shown.content == content {
                 reused[preset.id] = shown
                 let help = cardHelp(preset)
                 shown.view.update(help: help.text, canFillSelectedSlot: help.canFill)
@@ -574,7 +585,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             reused[preset.id] = (content, view)
             return view
         }
-        defer { cardViews = reused }
         var views: [NSView] = []
         if presets.isEmpty && refused.isEmpty { views.append(emptyLibrary(filter: filter)) }
         let onMenu = presets.filter { locations[$0.pluginID] != nil }.sorted {
@@ -604,6 +614,14 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         if let last = items.popLast() { items.append(.init(last.view, after: HostStyle.Settings.Space.s4)) }
         items.append(.init(footer))
         libraryScroll.list.items = items
+        if searchText.isEmpty && filter == .all && !showsUpdates {
+            filteredCards.removeAll()
+        } else {
+            for (id, card) in cardViews where reused[id] == nil && card.content.status != .checking && card.view.canReuseAfterFiltering {
+                filteredCards[id] = card
+            }
+        }
+        cardViews = reused
     }
 
     private func emptyLibrary(filter: LibraryFilter) -> NSView {

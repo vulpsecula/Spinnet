@@ -131,10 +131,10 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
         if let fieldBox {
             fieldBox.frame = bounds
             let outset = PageFieldBoxComponentView.multilineOutset
-            scroll.frame = bounds.insetBy(dx: 10 - outset.width, dy: PluginUIStyle.fieldVerticalInset - outset.height)
+            scroll.frame = bounds.insetForFrame(dx: 10 - outset.width, dy: PluginUIStyle.fieldVerticalInset - outset.height)
             return
         }
-        scroll.frame = bounds.insetBy(dx: 4, dy: 4)
+        scroll.frame = bounds.insetForFrame(dx: 4, dy: 4)
         withoutLayerActions {
             border.frame = bounds.insetBy(dx: -1, dy: -1)
             border.path = StageGlassView.outline(in: border.bounds.insetBy(dx: 1, dy: 1), radius: 6)

@@ -5,6 +5,17 @@ import XCTest
 /// Clicks and keys as macOS delivers them, without Spinnet becoming the front
 /// App: tests run in the background and must not take the user's focus.
 extension XCTestCase {
+    // Synthetic events don't reset the system-wide mouse button state.
+    // A real drag can suppress hover selection or interrupt a control tracking a press.
+    @MainActor
+    func waitForMouseRelease(file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(5)
+        while NSEvent.pressedMouseButtons != 0 && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+        XCTAssertEqual(NSEvent.pressedMouseButtons, 0, "A held mouse button prevents hover selection", file: file, line: line)
+    }
+
     /// A window that takes the keyboard while another App is in front. An
     /// ordinary window becomes key only in the front App.
     @MainActor
@@ -22,6 +33,7 @@ extension XCTestCase {
     /// reads the queue, or by gesture recognizers, which need each event sent.
     @MainActor
     func press(_ points: [NSPoint], in window: NSWindow) throws {
+        waitForMouseRelease()
         window.orderFrontRegardless()
         let first = try XCTUnwrap(points.first), last = try XCTUnwrap(points.last)
         try post(.leftMouseDown, at: first, in: window)

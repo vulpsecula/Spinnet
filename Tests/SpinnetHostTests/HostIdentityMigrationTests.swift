@@ -27,7 +27,18 @@ final class HostIdentityMigrationTests: XCTestCase {
                           "A development helper must never answer for a release Host")
         XCTAssertNotEqual(release.dataFolderName, development.dataFolderName)
         XCTAssertEqual(release.dataFolderName, SpinnetBuildIdentity.sharedDataFolderName, "Release keeps the beta's data")
-        XCTAssertEqual(SpinnetBuildIdentity.current, .development, "Tests build the debug configuration")
+    }
+
+    func testTheHostUsesTheIdentityAndDataFolderOfItsBuildConfiguration() {
+        #if SPINNET_TEST_BUILD
+        let expected = SpinnetBuildIdentity.test
+        #elseif DEBUG
+        let expected = SpinnetBuildIdentity.development
+        #else
+        let expected = SpinnetBuildIdentity.release
+        #endif
+        XCTAssertEqual(SpinnetBuildIdentity.current, expected)
+        XCTAssertEqual(HostDataDirectory.url.lastPathComponent, expected.dataFolderName)
     }
 
     func testAReleaseNeverLooksUpTheBetasKeychainItems() {

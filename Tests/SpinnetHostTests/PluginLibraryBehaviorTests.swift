@@ -173,6 +173,55 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertGreaterThan(hovered.count, 4, "Too few cards scrolled by under the pointer")
     }
 
+    private func search(_ query: String, in panel: PluginLibraryPanelView) {
+        panel.searchRow.field.stringValue = query
+        panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        panel.layoutSubtreeIfNeeded()
+    }
+
+    func testLibrarySearchRestoresUnchangedCardsAndRefreshesSlotLocations() throws {
+        let manifest = try fixtureManifest("com.example.search", name: "Search")
+        let inputs = fixturePanelInputs(editor: try fixtureLibraryEditor([manifest]), tab: .library)
+        let panel = PluginLibraryPanelView(inputs: inputs)
+        let window = mount(panel)
+        defer { window.close() }
+        let original = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
+        search("no results", in: panel)
+        XCTAssertNil(descendant(PluginLibraryRowView.self, in: panel))
+        XCTAssertNil(original.window)
+        search("", in: panel)
+        XCTAssertTrue(descendant(PluginLibraryRowView.self, in: panel) === original)
+        search("no results", in: panel)
+        inputs.menuEditor.addEmptySlot()
+        search("", in: panel)
+        let changed = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
+        XCTAssertFalse(changed === original)
+        XCTAssertEqual(changed.preset.pluginID, manifest.id)
+    }
+
+    func testClearingSearchReflectsAccessChangesAndRemovedPlugins() throws {
+        let manifest = try PluginSheetFixtures.manifest(access: true)
+        let grants = PluginCapabilityGrantStore()
+        let registry = PluginRegistry(grantStore: grants)
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/fixture"), manifest: manifest))
+        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+            actions: [], menu: .init(slots: [.empty])))
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library))
+        let window = mount(panel)
+        defer { window.close() }
+        let denied = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
+        XCTAssertEqual(denied.preset.unavailableReason, .capabilityDenied)
+        search("no results", in: panel)
+        grants.agree(to: manifest)
+        search("", in: panel)
+        let allowed = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
+        XCTAssertTrue(allowed.preset.isAvailable)
+        search("no results", in: panel)
+        registry.unregister(manifest.id)
+        search("", in: panel)
+        XCTAssertNil(descendant(PluginLibraryRowView.self, in: panel))
+    }
+
     func testOnlyTheCardUnderAStillPointerHoversOnceTheLibraryIsRebuilt() throws {
         let panel = try libraryPanel(cards: 24)
         let window = mount(panel)
@@ -320,6 +369,23 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         panel.layoutSubtreeIfNeeded()
         XCTAssertNil(panel.updateSummary)
         XCTAssertEqual(panel.searchRow.frame.minY, search)
+    }
+
+    func testMarketplaceFilterAndDetailsAreReachableInSimplifiedChinese() throws {
+        try HostLocalization.withLanguage(.simplifiedChinese) {
+            let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .marketplace,
+                                                                          repositories: try fixtureRepositories()))
+            let window = mount(panel)
+            defer { window.close() }
+            let filter = try XCTUnwrap(button(localized("Filter Marketplace"), in: panel) as? SettingsColumnPopUpButton)
+            XCTAssertFalse(filter.isHiddenOrHasHiddenAncestor)
+            XCTAssertNotEqual(filter.title, "Filter Marketplace")
+            let name = "Smart Jump"
+            let details = try XCTUnwrap(button(localized("\(name) details"), in: panel))
+            XCTAssertNotEqual(details.title, "Smart Jump details")
+            details.performClick(nil)
+            XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
+        }
     }
 
     func testMarketplaceCardClickAndBackPreserveListingState() throws {

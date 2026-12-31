@@ -297,14 +297,8 @@ final class HostActivityPresentationTests: XCTestCase {
         XCTAssertEqual(row.displayedStatus, after)
     }
 
-    func testActualPanelWorkspaceVisibilityPausesNativeActivityUpdatesAndCloseLeavesEffectHeld() throws {
-        try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
+    private func openPinnedActivityPanel(_ recorded: RecordedKeepAwake) throws -> (PageHarness, PluginViewPanelWindow, PluginPageModel) {
         _ = NSApplication.shared
-        let oldPolicy = NSApplication.shared.activationPolicy()
-        _ = HostScreenPresence.setActivationPolicy(.accessory)
-        defer { _ = HostScreenPresence.setActivationPolicy(oldPolicy) }
-        NSApplication.shared.finishLaunching()
-        let recorded = RecordedKeepAwake()
         try recorded.effects.start(KeepAwakeRequest(mode: .duration(60)), owner: PageHarness.pluginID, pluginName: "Clock")
         var window: PluginViewPanelWindow?
         let harness = try PageHarness(activities: recorded.activities, makePageWindow: { model in
@@ -313,8 +307,42 @@ final class HostActivityPresentationTests: XCTestCase {
         try harness.open(.object(["id": .string("activities"), "title": .string("Activity visibility probe"), "content": .array([
             .object(["kind": .string("activity_list"), "id": .string("held")])])]))
         let panel = try XCTUnwrap(window)
-        defer { panel.close(); recorded.effects.shutdown() }
         let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        // Losing focus during a timer interval closes an unpinned panel.
+        model.isPinned = true
+        return (harness, panel, model)
+    }
+
+    func testPinnedActivityPanelResumesAfterLosingFocusWhileHidden() throws {
+        let recorded = RecordedKeepAwake()
+        let (harness, panel, model) = try openPinnedActivityPanel(recorded)
+        defer { panel.close(); recorded.effects.shutdown() }
+        let visibility = try XCTUnwrap(panel.onSourceVisibility)
+        visibility(true)
+        XCTAssertEqual(model.activityList.rows.first?.status, "1m 00s remaining")
+        visibility(false)
+        panel.onResignKey?()
+        recorded.advance(by: 2)
+        XCTAssertTrue(harness.windows.pageModel(for: PageHarness.pluginID) === model)
+        XCTAssertEqual(model.activityList.rows.first?.status, "1m 00s remaining")
+        visibility(true)
+        XCTAssertEqual(model.activityList.rows.first?.status, "58s remaining")
+
+        model.isPinned = false
+        panel.onResignKey?()
+        XCTAssertNil(harness.windows.pageModel(for: PageHarness.pluginID))
+    }
+
+    func testActualPanelWorkspaceVisibilityPausesNativeActivityUpdatesAndCloseLeavesEffectHeld() throws {
+        try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
+        _ = NSApplication.shared
+        let oldPolicy = NSApplication.shared.activationPolicy()
+        _ = HostScreenPresence.setActivationPolicy(.accessory)
+        defer { _ = HostScreenPresence.setActivationPolicy(oldPolicy) }
+        NSApplication.shared.finishLaunching()
+        let recorded = RecordedKeepAwake()
+        let (harness, panel, model) = try openPinnedActivityPanel(recorded)
+        defer { panel.close(); recorded.effects.shutdown() }
         // Let WindowServer deliver ordering and occlusion notifications
         // before deciding whether a visible-desktop check is available.
         let deadline = Date().addingTimeInterval(0.2)
@@ -333,6 +361,7 @@ final class HostActivityPresentationTests: XCTestCase {
         XCTAssertEqual(model.activityList.rows.first?.status, "59s remaining")
         let center = NSWorkspace.shared.notificationCenter
         center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+        XCTAssertFalse(panel.sourceIsVisible)
         let hiddenRows = model.activityList.rows
         recorded.advance(by: 1)
         let waited = expectation(description: "Allow an actual one-second timer opportunity")
@@ -340,6 +369,7 @@ final class HostActivityPresentationTests: XCTestCase {
         wait(for: [waited], timeout: 2)
         XCTAssertEqual(model.activityList.rows, hiddenRows)
         center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        XCTAssertTrue(harness.windows.pageModel(for: PageHarness.pluginID) === model)
         XCTAssertTrue(panel.sourceIsVisible)
         XCTAssertEqual(model.activityList.rows.first?.status, "58s remaining")
         panel.close()

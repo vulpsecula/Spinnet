@@ -59,13 +59,14 @@ final class SlotRemoveWellView: HostView {
                height: 44 + 2 * Self.margin)
     }
 
-    var capsuleFrame: NSRect { bounds.insetBy(dx: Self.margin, dy: Self.margin) }
+    var capsuleFrame: NSRect { bounds.insetForFrame(dx: Self.margin, dy: Self.margin) }
 
     override func layout() {
         super.layout()
         withoutLayerActions { surface.layer?.transform = CATransform3DIdentity }
         surface.frame = capsuleFrame
         let local = surface.bounds
+        guard !local.isEmpty else { return }
         glass.frame = local
         tintOverlay.frame = local
         icon.frame = NSRect(x: 20, y: 13, width: 18, height: 18)

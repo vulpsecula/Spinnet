@@ -243,7 +243,9 @@ final class GeneralSettingsTests: XCTestCase {
     }
 
     private func drainMainQueue() {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        let drained = expectation(description: "Status Item activity updates delivered")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 1)
     }
 
     #if DEBUG

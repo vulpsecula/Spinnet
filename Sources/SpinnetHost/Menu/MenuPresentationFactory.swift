@@ -7,9 +7,8 @@ enum MenuPresentationFactory {
         app: AppBundleIdentifier? = nil,
         plugins: InstalledPlugins
     ) -> [MenuSlotPresentation] {
-        let actions = Dictionary(uniqueKeysWithValues: configuration.actions.map { ($0.id, $0) })
         func presentation(for actionID: ActionID, isAlternate: Bool = false) -> MenuActionPresentation {
-            guard let action = actions[actionID] else {
+            guard let action = configuration.action(with: actionID) else {
                 return MenuActionPresentation(
                     actionID: actionID,
                     title: localized("Unavailable Action"),
@@ -33,7 +32,7 @@ enum MenuPresentationFactory {
             }
             let primary = presentation(for: item.primaryActionID)
             let alternates = item.alternateActionIDs.map { presentation(for: $0, isAlternate: true) }
-            let primaryAction = actions[item.primaryActionID]
+            let primaryAction = configuration.action(with: item.primaryActionID)
             return MenuSlotPresentation(
                 configuration: slot,
                 item: MenuItemPresentation(

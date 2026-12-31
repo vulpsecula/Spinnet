@@ -12,6 +12,7 @@ import SpinnetWindowing
 @MainActor
 final class UISnapshotTests: XCTestCase {
     private var directory: URL!
+    private var launchArguments: [String: Any]?
     private var originalAppearance: NSAppearance?
     private var wasHeadless = HostScreenPresence.isHeadless
     private let launchLocale = HostLocalization.locale
@@ -28,9 +29,12 @@ final class UISnapshotTests: XCTestCase {
             HostLocalization.locale = Locale(identifier: language)
         }
         FlowingStageLayerView.isFrozen = true
-        // Spinnet's own Reduce Motion: drawings that loop (the Open Menu
-        // gestures) show their still moment, so two runs draw the same.
-        UserDefaults.standard.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
+        // Other test processes can change the saved preference mid-capture.
+        // Pin looping gesture drawings to their still frame in this process.
+        var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        launchArguments = arguments
+        arguments[HostStyle.reduceMotionDefaultsKey] = true
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
         // Captured from the window server, a window must be drawn.
         if Self.capturesOnScreen { HostScreenPresence.isHeadless = false }
         if Self.dumpsAccessibility {
@@ -42,8 +46,9 @@ final class UISnapshotTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        guard let launchArguments else { return }
         UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
-        UserDefaults.standard.removeObject(forKey: HostStyle.reduceMotionDefaultsKey)
+        UserDefaults.standard.setVolatileDomain(launchArguments, forName: UserDefaults.argumentDomain)
         FlowingStageLayerView.isFrozen = false
         HostScreenPresence.isHeadless = wasHeadless
         HostLocalization.locale = launchLocale
@@ -57,6 +62,18 @@ final class UISnapshotTests: XCTestCase {
             NSApp.appearance = NSAppearance(named: appearance)
             try body(name)
         }
+    }
+
+    private func find<View: NSView>(_ type: View.Type, in content: NSView, where fits: (View) -> Bool = { _ in true }) -> View? {
+        if let found = content as? View, fits(found) { return found }
+        for child in content.subviews {
+            if let found = find(type, in: child, where: fits) { return found }
+        }
+        return nil
+    }
+
+    private var visibleToast: NSWindow? {
+        NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == localized("Spinnet toast") }
     }
 
     private func write(_ view: NSView, _ name: String) throws {
@@ -271,6 +288,37 @@ final class UISnapshotTests: XCTestCase {
         return controller
     }
 
+    private func writeMenuBoard(_ view: NSView, appearance: String) throws {
+        let name = "board-settings-menu-\(appearance)"
+        guard !Self.capturesOnScreen else { return try write(view, name) }
+
+        // On attachment the Menu queues a pointer sync. Let it finish
+        // before sending the synthetic hover or it could undo the hover.
+        view.layoutSubtreeIfNeeded()
+        let attached = expectation(description: "Menu sampled the pointer")
+        DispatchQueue.main.async { attached.fulfill() }
+        wait(for: [attached], timeout: 2)
+        let menu = try XCTUnwrap(find(SettingsEditorModeView.self, in: view)?.stage?.menuView)
+        let window = try XCTUnwrap(menu.window)
+        func hover(atRadius radius: CGFloat) throws {
+            waitForMouseRelease()
+            let point = NSPoint(x: menu.bounds.midX, y: menu.bounds.midY + radius)
+            menu.mouseMoved(with: try XCTUnwrap(NSEvent.mouseEvent(
+                with: .mouseMoved, location: menu.convert(point, to: nil), modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 0, pressure: 0)))
+        }
+        try hover(atRadius: menu.geometryLayout.itemCenterRadius)
+        try write(view, "board-settings-menu-hover-\(appearance)")
+        XCTAssertEqual(menu.hoveredIndex, 0)
+        let edit = try XCTUnwrap(menu.subviews.compactMap { $0 as? NSButton }.first { $0.tag == 0 })
+        XCTAssertFalse(edit.isHidden)
+        try hover(atRadius: 0)
+        try write(view, name)
+        XCTAssertNil(menu.hoveredIndex)
+        XCTAssertTrue(edit.isHidden)
+    }
+
     func testSettingsBoardMenu() throws {
         XCTAssertNotNil(StageVideo.poster(dark: false))
         XCTAssertNotNil(StageVideo.poster(dark: true))
@@ -279,14 +327,9 @@ final class UISnapshotTests: XCTestCase {
             defer { controller.close() }
             let view = try XCTUnwrap(controller.window?.contentView)
             controller.select(page: .menu)
-            try write(view, "board-settings-menu-\(appearance)")
-            @MainActor func libraryCard(in content: NSView) -> PluginLibraryRowView? {
-                if let card = content as? PluginLibraryRowView, card.preset.pluginID.rawValue == "com.spinnet.smart-jump" {
-                    return card
-                }
-                return content.subviews.lazy.compactMap { libraryCard(in: $0) }.first
-            }
-            if let window = controller.window, let card = libraryCard(in: view) {
+            try writeMenuBoard(view, appearance: appearance)
+            let card = find(PluginLibraryRowView.self, in: view) { $0.preset.pluginID.rawValue == "com.spinnet.smart-jump" }
+            if let window = controller.window, let card {
                 let point = window.convertPoint(toScreen: NSPoint(x: 520, y: 555))
                 card.beginGhost(in: window, at: point, followsPointer: false)
                 if let ghost = MenuDragGhost.current {
@@ -295,10 +338,7 @@ final class UISnapshotTests: XCTestCase {
                     RunLoop.main.run(until: Date().addingTimeInterval(0.45))
                 }
             }
-            @MainActor func editorPage(in content: NSView) -> SettingsEditorModeView? {
-                (content as? SettingsEditorModeView) ?? content.subviews.lazy.compactMap { editorPage(in: $0) }.first
-            }
-            if let menu = editorPage(in: view)?.stage?.menuView {
+            if let menu = find(SettingsEditorModeView.self, in: view)?.stage?.menuView {
                 menu.onSlotDragPhase?(.moving)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.4))
                 menu.onSlotDragPhase?(.removing)
@@ -349,11 +389,6 @@ final class UISnapshotTests: XCTestCase {
                 controller.model.menuEditor.selectMenuItem(at: 0)
             }
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_DRAG"] == "1", let window = controller.window {
-                func find<V: NSView>(_ type: V.Type, in view: NSView) -> V? {
-                    if let match = view as? V { return match }
-                    for subview in view.subviews { if let match = find(type, in: subview) { return match } }
-                    return nil
-                }
                 let menu = try XCTUnwrap(find(RadialMenuView.self, in: view))
                 let slots = menu.editorSlots
                 let centre = NSPoint(x: menu.bounds.midX, y: menu.bounds.midY)
@@ -433,12 +468,11 @@ final class UISnapshotTests: XCTestCase {
             repositories.deliver = { $0() }
             controller.model.pluginsPanelTab = .marketplace
             try write(view, "board-settings-menu-marketplace-\(appearance)")
-            @MainActor func detailButton(in content: NSView) -> NSButton? {
-                if let button = content as? NSButton, button.title == "Bob details" { return button }
-                return content.subviews.lazy.compactMap { detailButton(in: $0) }.first
-            }
-            try XCTUnwrap(detailButton(in: view)).performClick(nil)
+            let bob = try XCTUnwrap(find(MarketplaceRowView.self, in: view) { $0.content.plugin.id.rawValue == "com.spinnet.bob" })
+            XCTAssertEqual(bob.detailButton.title, localized("\(bob.content.plugin.releaseTitle) details"))
+            bob.detailButton.performClick(nil)
             try write(view, "board-settings-menu-marketplace-details-\(appearance)")
+            XCTAssertNotNil(find(PluginDetailsView.self, in: view))
             controller.model.pluginsPanelTab = .library
             controller.select(page: .appearance)
             controller.model.appearance.theme = MenuAppearanceConfiguration.Theme.system.rawValue
@@ -503,10 +537,6 @@ final class UISnapshotTests: XCTestCase {
             let model = controller.model, repositories = model.pluginRepositories
             let view = try XCTUnwrap(controller.window?.contentView)
             controller.select(page: .menu)
-            @MainActor func find<View: NSView>(_ type: View.Type, in content: NSView, where fits: @escaping (View) -> Bool = { _ in true }) -> View? {
-                if let found = content as? View, fits(found) { return found }
-                return content.subviews.lazy.compactMap { find(type, in: $0, where: fits) }.first
-            }
             @MainActor func search(_ text: String) throws {
                 let row = try XCTUnwrap(find(PluginLibraryPanelView.self, in: view)).searchRow
                 row.field.stringValue = text
@@ -533,7 +563,7 @@ final class UISnapshotTests: XCTestCase {
             repositories.refresh()
             repositories.install(plugins[0])
             repositories.install(plugins[1])
-            let filter = try XCTUnwrap(find(SettingsColumnPopUpButton.self, in: view) { $0.title == "Filter Marketplace" })
+            let filter = try XCTUnwrap(find(SettingsColumnPopUpButton.self, in: view) { $0.title == localized("Filter Marketplace") })
             filter.makeMenu().performActionForItem(at: 0)
             view.layoutSubtreeIfNeeded()
             let row = try XCTUnwrap(find(MarketplaceRowView.self, in: view) { $0.content.state == .installed })
@@ -572,7 +602,7 @@ final class UISnapshotTests: XCTestCase {
                     chip.symbolName = symbol
                     if let action { chip.setAction(action, accessibilityLabel: action) {} }
                 }
-                let panel = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == "Spinnet toast" })
+                let panel = try XCTUnwrap(visibleToast)
                 try write(try XCTUnwrap(panel.contentView), "notices-toast-\(name)-\(appearance)")
             }
             toast.dismiss()
@@ -965,7 +995,7 @@ final class UISnapshotTests: XCTestCase {
             let presenter = HostToastPresenter(schedule: { _, _ in })
             for (name, text) in [("copied", "Copied"), ("no-target", "No target was shown")] {
                 presenter.show(text)
-                let panel = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == "Spinnet toast" })
+                let panel = try XCTUnwrap(visibleToast)
                 try write(try XCTUnwrap(panel.contentView), "host-toast-\(name)-\(appearance)")
             }
             presenter.dismiss()
@@ -1091,8 +1121,10 @@ final class UISnapshotTests: XCTestCase {
 
     func testHostActivityMenu() throws {
         let activities = HostActivities()
-        _ = try activities.register(owner: PluginID("keep-awake"), pluginName: "Keep Awake", kind: .keepAwake(.stopOnly), stop: {})
-        let runningID = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(.sample()), removesOnStop: false, stop: {}).id
+        _ = try activities.register(owner: PluginID("keep-awake"), pluginName: "Keep Awake", kind: .keepAwake(.stopOnly),
+                                    id: "activity_keep_awake", stop: {})
+        let runningID = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(.sample()),
+                                                id: "activity_homebrew", removesOnStop: false, stop: {}).id
         var running = HostTask.sample()
         running.packageCount = 3
         running.startedAt = Date().addingTimeInterval(-72)
@@ -1100,7 +1132,7 @@ final class UISnapshotTests: XCTestCase {
         var ended = HostTask.sample("Update Homebrew", .ended(.failed), stage: "awaiting restart")
         ended.endedAt = Date().addingTimeInterval(-240)
         let endedID = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(ended),
-                                              removesOnStop: false, stop: {}).id
+                                              id: "activity_ended_homebrew", removesOnStop: false, stop: {}).id
         activities.updateTask(endedID, ended)
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         try eachAppearance { appearance in
@@ -1110,6 +1142,7 @@ final class UISnapshotTests: XCTestCase {
                 item.view = nil
                 return row
             }
+            XCTAssertEqual(rows.count, 3)
             let size = NSSize(width: 340, height: CGFloat(rows.count) * 52)
             let content = HostView()
             content.frame = NSRect(origin: .zero, size: size)
@@ -1593,11 +1626,13 @@ extension UISnapshotTests {
                 NSApp.appearance = NSAppearance(named: look)
                 let activities = HostActivities()
                 if name == "activity-list" {
-                    _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake", kind: .keepAwake(.stopOnly), stop: {})
+                    // Active rows sort by ID. Random IDs would shuffle the same board between captures.
+                    _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake", kind: .keepAwake(.stopOnly),
+                                                id: "activity_keep_awake", stop: {})
                     _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake for 30 Minutes",
                                                 kind: .keepAwake(.after(seconds: 1450, expiresAt: Date().addingTimeInterval(1450))),
-                                                remainingSeconds: { 1450 },
-                                                stop: {})
+                                                remainingSeconds: { 1450 }, id: "activity_timed_keep_awake", stop: {})
+                    XCTAssertEqual(activities.list(for: PageHarness.pluginID).map(\.pluginName), ["Keep Awake", "Keep Awake for 30 Minutes"])
                 }
                 let harness = try PageHarness(images: BoardImages(), activities: activities)
                 try harness.open(page)

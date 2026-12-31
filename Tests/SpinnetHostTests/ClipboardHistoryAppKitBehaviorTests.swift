@@ -8,6 +8,44 @@ import XCTest
 final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
     private typealias Fixture = ClipboardHistoryTestFixture
 
+    func testRowHeightFollowsWidthAndAnEditWithTheSameCopyID() throws {
+        let list = ClipboardHistoryListView()
+        let window = ClipboardHistoryTestWindow(list, size: NSSize(width: 960, height: 300))
+        defer { window.close() }
+        var copy = try Fixture.snapshot(kinds: [.text]).copies[0]
+        copy.representations[0].text = String(repeating: "A sentence. ", count: 5)
+        list.update(copies: [copy], selection: [copy.id], loadingMore: false, mayLoadMore: false)
+        window.settle()
+        func height() throws -> CGFloat {
+            let item = try XCTUnwrap(list.table.item(atRow: 0))
+            return list.outlineView(list.table, heightOfRowByItem: item)
+        }
+        let wide = try height()
+        window.window.setContentSize(NSSize(width: 320, height: 300))
+        window.settle()
+        let narrow = try height()
+        XCTAssertGreaterThan(narrow, wide)
+        copy.representations[0].text = "Short"
+        list.update(copies: [copy], selection: [copy.id], loadingMore: false, mayLoadMore: false)
+        XCTAssertEqual(try height(), wide)
+        XCTAssertEqual(list.table.selectedRowIndexes, IndexSet(integer: 0))
+    }
+
+    func testAnImageRowGrowsWhenThePreviewArrivesAfterMeasurement() throws {
+        let list = ClipboardHistoryListView()
+        let window = ClipboardHistoryTestWindow(list)
+        defer { window.close() }
+        var copy = try Fixture.snapshot(kinds: [.image]).copies[0]
+        copy.representations[0].imagePreview = nil
+        list.loadPreview = { _ in NSImage(size: NSSize(width: 128, height: 72)) }
+        list.update(copies: [copy], selection: [], loadingMore: false, mayLoadMore: false)
+        let item = try XCTUnwrap(list.table.item(atRow: 0))
+        func height() -> CGFloat { list.outlineView(list.table, heightOfRowByItem: item) }
+        XCTAssertLessThan(height(), ClipboardHistoryCopyCellView.imageRowHeight)
+        window.settle()
+        Fixture.wait { height() == ClipboardHistoryCopyCellView.imageRowHeight }
+    }
+
     func testContextMenuUsesClickedRowOrCurrentSelection() throws {
         let snapshot = try Fixture.snapshot(kinds: [.text, .binary, .link])
         let ids = snapshot.copies.map(\.id)

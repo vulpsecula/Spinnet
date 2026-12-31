@@ -135,10 +135,12 @@ public struct ScreenshotSettings: Codable, Equatable {
         afterCapture.saves && !ScreenCaptureDestination.isUsableFolder(saveFolder) ? .saveFolderUnavailable : nil
     }
 
+    public static func applies(to action: ActionConfiguration) -> Bool {
+        action.execution == .host && action.hostServiceID == "screen.capture"
+    }
+
     public func unavailableReason(for action: ActionConfiguration) -> ActionUnavailableReason? {
-        let isCaptureCommand = action.execution == .host
-            && action.hostServiceID == "screen.capture"
-        return isCaptureCommand ? unavailableReason : nil
+        Self.applies(to: action) ? unavailableReason : nil
     }
 
     /// The folder may have gone since the Menu last looked.

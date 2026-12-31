@@ -115,6 +115,7 @@ final class EditorModeMenuTests: XCTestCase {
         )
     }
 
+    @MainActor
     func testEditorMenuSelectsSlotsWithoutExecutingActions() throws {
         let actionID = ActionID("editor-action")
         let item = MenuItemPresentation(
@@ -155,6 +156,7 @@ final class EditorModeMenuTests: XCTestCase {
             clickCount: 0,
             pressure: 0
         ))
+        waitForMouseRelease()
         view.mouseMoved(with: hover)
         XCTAssertEqual(selectedIndex, 0, "Hovering a Slot selects it")
         XCTAssertEqual(view.selectedIndex, 0, "Hovering a Slot selects it")

@@ -97,6 +97,53 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertNotNil(findRadialMenu(in: root))
     }
 
+    func testResizingTheStageKeepsItsSizeLiveWithoutRefreshingUnrelatedReaders() throws {
+        final class Reader: HostView {
+            var changes = 0
+            override func hostEnvironmentDidChange() { changes += 1 }
+        }
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let root = try XCTUnwrap(window.contentView)
+        let stage = try XCTUnwrap(root.hostEnvironment.settingsStageSpace)
+        let reader = Reader()
+        root.addSubview(reader)
+        root.layoutSubtreeIfNeeded()
+        let initialChanges = reader.changes
+        let initialSize = stage.bounds.size
+        window.setContentSize(NSSize(width: root.bounds.width + 60, height: root.bounds.height + 40))
+        root.layoutSubtreeIfNeeded()
+        XCTAssertNotEqual(stage.bounds.size, initialSize)
+        XCTAssertEqual(reader.hostEnvironment.settingsStage.size, stage.bounds.size)
+        XCTAssertEqual(reader.changes, initialChanges)
+        controller.select(page: .general)
+        XCTAssertTrue(reader.hostEnvironment.settingsStage.soft)
+        XCTAssertGreaterThan(reader.changes, initialChanges)
+    }
+
+    func testAnEditorOffTheStageDoesNotRebuildTheLibraryOrTakeARequestForTheNewEditor() throws {
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        let root = try XCTUnwrap(controller.window?.contentView)
+        let stage = try XCTUnwrap(root.hostEnvironment.settingsStageSpace)
+        let old = try XCTUnwrap(stage.subviews.last as? SettingsEditorModeView)
+        let library = try XCTUnwrap(old.column.subviews.first as? PluginLibraryPanelView)
+        controller.select(page: .general)
+        XCTAssertNil(old.superview)
+        old.layoutSubtreeIfNeeded()
+
+        let plugin = try XCTUnwrap(controller.model.menuEditor.libraryPresets(matching: "").first?.pluginID)
+        controller.model.showPluginDetails(plugin)
+        old.layoutSubtreeIfNeeded()
+        XCTAssertEqual(controller.model.requestedPluginDetails, plugin)
+        XCTAssertFalse(old.column.subviews.contains { $0 is PluginLibraryPanelView && $0 !== library })
+
+        root.layoutSubtreeIfNeeded()
+        XCTAssertFalse(stage.subviews.last === old)
+        XCTAssertNil(controller.model.requestedPluginDetails)
+    }
+
     func testStagePagesPlaceTheSideColumnAndCardsAtBoardSize() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }

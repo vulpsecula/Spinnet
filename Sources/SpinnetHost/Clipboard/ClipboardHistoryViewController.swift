@@ -28,6 +28,8 @@ final class ClipboardHistoryViewController: HostViewController {
     private var browsing = ClipboardHistoryBrowsing()
     private var shown: [ClipboardHistoryCopy] = []
     private var lastSnapshot: ClipboardHistorySnapshot?
+    private var applications: [String]?
+    private var bundleIDs: [String: String] = [:]
     private var lastFocusRequest: Int
     private var needsListFocus = false
     private var needsReconciliation = true
@@ -88,9 +90,10 @@ final class ClipboardHistoryViewController: HostViewController {
         content.titleBar.pin = .init(isPinned: pinned, label: PluginViewModel.pinLabel(pinned),
                                     help: pinned ? localized("Unpin") : localized("Keep this view open"))
         let snapshot = model.snapshot
-        let copies = snapshot?.copies ?? []
         if lastSnapshot != snapshot {
             lastSnapshot = snapshot
+            applications = snapshot.map { _ in ClipboardHistoryBrowsing.applications(in: model.copies) }
+            bundleIDs = ClipboardHistoryBrowsing.applicationBundleIDs(in: model.copies)
             needsReconciliation = true
         }
         if lastFocusRequest != model.listFocusRequests {
@@ -99,15 +102,14 @@ final class ClipboardHistoryViewController: HostViewController {
         }
         if needsReconciliation {
             needsReconciliation = false
-            shown = browsing.apply(to: copies)
+            shown = browsing.apply(to: model.copies)
             if snapshot != nil {
                 if browsing.needsEveryPage { model.loadEveryPage() }
                 reconcileSelection()
                 actions.shownChanged()
             }
         }
-        content.header.update(browsing: browsing, applications: snapshot.map { _ in ClipboardHistoryBrowsing.applications(in: copies) },
-                              bundleIDs: ClipboardHistoryBrowsing.applicationBundleIDs(in: copies), busy: busy,
+        content.header.update(browsing: browsing, applications: applications, bundleIDs: bundleIDs, busy: busy,
                               collects: snapshot.map { $0.state == .collecting } ?? true)
         var banner: String?
         let body: ClipboardHistoryContentView.Body
@@ -178,8 +180,8 @@ final class ClipboardHistoryViewController: HostViewController {
     }
 
     private func updateFooter() {
-        guard let snapshot = model.snapshot else { return }
-        let count = snapshot.copies.count
+        guard model.snapshot != nil else { return }
+        let count = model.copies.count
         let entries: String
         switch (browsing.isFiltering, model.canLoadMore) {
         case (true, false): entries = localized("\(shown.count) of \(count) entries")

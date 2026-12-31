@@ -10,9 +10,15 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
     }
 
     var text: String { didSet { updateText() } }
-    var style: HostTextStyle { didSet { updateText() } }
+    var style: HostTextStyle { didSet { if style != oldValue { updateText() } } }
     var textColor: NSColor { didSet { updateText() } }
-    var lineLimit: Int? { didSet { updateWrapping(); updateText() } }
+    var lineLimit: Int? {
+        didSet {
+            guard lineLimit != oldValue else { return }
+            updateWrapping()
+            updateText()
+        }
+    }
     var truncationMode: TruncationMode = .tail { didSet { updateText() } }
     var alignment: NSTextAlignment = .left { didSet { updateText() } }
     var isUppercased = false { didSet { updateText() } }
@@ -27,13 +33,15 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
     private let field = LabelField()
     private var typesetter: CTTypesetter?
     private var measured: (width: CGFloat, text: TextLayout)?
+    private var naturalSize: NSSize?
+    private var fontScale: CGFloat = 1
+    private var backingScale: CGFloat = 1
 
     init(_ text: String = "", style: HostTextStyle = HostStyle.TextStyle.body, color: NSColor = .labelColor) {
         self.text = text
         self.style = style
         textColor = color
         super.init(frame: .zero)
-        field.cell = LabelCell(textCell: "")
         field.owner = self
         field.isBordered = false
         field.isEditable = false
@@ -63,7 +71,7 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
 
     override var isFlipped: Bool { true }
 
-    override var intrinsicContentSize: NSSize { textLayout(width: .infinity).size }
+    override var intrinsicContentSize: NSSize { measure(width: .infinity) }
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
@@ -85,7 +93,11 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
         updateText(refreshAccessibility: false)
     }
 
-    func hostEnvironmentDidChange() { updateText(refreshAccessibility: false) }
+    func hostEnvironmentDidChange() {
+        if fontScale != hostEnvironment.textScale || backingScale != pixelScale {
+            updateText(refreshAccessibility: false)
+        }
+    }
 
     // Some AppKit accessibility clients still use the attribute interface.
     // They must see the label's role and no backing text field.
@@ -125,8 +137,6 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
         setAccessibilityValue(accessibilityKind == .text ? field.stringValue : nil)
     }
 
-    private var fontScale: CGFloat { hostEnvironment.textScale }
-
     /// Text that may wrap gives way to the width around it, as AppKit's
     /// wrapping labels do, instead of widening its window to one line.
     private func updateWrapping() {
@@ -136,6 +146,8 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
     }
 
     private func updateText(refreshAccessibility: Bool = true) {
+        fontScale = hostEnvironment.textScale
+        backingScale = pixelScale
         let attributed = NSMutableAttributedString(attributedString: attributedText ?? NSAttributedString(string: text))
         if isUppercased {
             let original = NSAttributedString(attributedString: attributed)
@@ -160,6 +172,7 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
             typesetter = CTTypesetterCreateWithAttributedString(attributed)
         }
         measured = nil
+        naturalSize = nil
 
         field.attributedStringValue = attributed
         if refreshAccessibility { updateAccessibilityText() }
@@ -172,7 +185,12 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
         invalidateIntrinsicContentSize()
     }
 
-    fileprivate func measure(width: CGFloat) -> NSSize { textLayout(width: width).size }
+    fileprivate func measure(width: CGFloat) -> NSSize {
+        if width == .infinity, let naturalSize { return naturalSize }
+        let size = textLayout(width: width).size
+        if width == .infinity { naturalSize = size }
+        return size
+    }
 
     func size(forWidth width: CGFloat) -> NSSize { measure(width: width > 0 ? width : .infinity) }
 
@@ -359,6 +377,11 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
 // by Auto Layout, including for fittingSize queries before layout.
 private final class LabelField: NSTextField {
     weak var owner: HostLabel?
+
+    override class var cellClass: AnyClass? {
+        get { LabelCell.self }
+        set {}
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         if currentEditor() == nil { owner?.drawText(in: bounds) }

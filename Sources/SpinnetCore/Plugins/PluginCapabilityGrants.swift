@@ -48,8 +48,10 @@ public struct PluginConsent: Codable, Equatable, Sendable {
     }
 
     func covers(_ capability: PluginCapability, of manifest: PluginManifest) -> Bool {
-        guard grants.contains(where: { $0.capability == capability }) else { return false }
-        return (manifest.scope(for: capability)?.reach ?? []).allSatisfy { reach.contains(.scope(capability, $0)) }
+        guard let grant = grants.first(where: { $0.capability == capability }) else { return false }
+        guard let scope = manifest.scope(for: capability), scope != grant.scope else { return true }
+        let approved = reach
+        return scope.reach.allSatisfy { approved.contains(.scope(capability, $0)) }
     }
 
     var isEmpty: Bool { grants.isEmpty && addedHTTPSHosts.isEmpty }

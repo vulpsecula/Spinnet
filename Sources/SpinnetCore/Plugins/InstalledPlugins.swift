@@ -59,6 +59,10 @@ public struct InstalledPlugins {
         registry.menuItemPresets()
     }
 
+    public var libraryTags: Set<PluginTag> {
+        Set(registry.installed().packages.values.lazy.filter(\.isVisibleInLibrary).flatMap { $0.manifest.vocabularyTags })
+    }
+
     public func menuItemPreset(_ pluginID: PluginID) -> MenuItemPreset? {
         registry.menuItemPreset(for: pluginID)
     }

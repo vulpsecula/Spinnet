@@ -161,6 +161,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         body.showsMore = inside || isMenuOpen
     }
 
+    var canReuseAfterFiltering: Bool { !pressing && !ringed && dragGhost == nil }
+
     func markForAMoment() {
         isMarked = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.isMarked = false }

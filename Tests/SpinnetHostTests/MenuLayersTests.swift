@@ -253,11 +253,13 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAKeyRisingUnderThePointerIsNotTinted() throws {
         let view = try MenuPictures.view(.init())
         display(view)
         settle(view)
         let point = view.geometryLayout.itemCenter(index: 2, center: CGPoint(x: view.bounds.midX, y: view.bounds.midY))
+        waitForMouseRelease()
         view.mouseMoved(with: try XCTUnwrap(NSEvent.mouseEvent(
             with: .mouseMoved, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 0,
             windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)))
@@ -442,6 +444,58 @@ final class MenuLayersTests: XCTestCase {
         let drawn = view.layers.drawnPictures
         pass()
         XCTAssertEqual(view.layers.drawnPictures, drawn, "Every picture was there already")
+    }
+
+    func testAnUnscaledMenuMovesWithTheCanvasWithoutRedrawingItsPictures() throws {
+        for look in [MenuPictures.Look(), .init(theme: "Dark", app: true)] {
+            let view = try MenuPictures.view(look)
+            view.wantsLayer = true
+            func resize(to side: CGFloat) {
+                view.frame.size = NSSize(width: side, height: side)
+                view.updateLayer()
+            }
+            resize(to: 640)
+            let drawn = view.layers.drawnPictures
+            resize(to: 628)
+            XCTAssertEqual(view.layers.drawnPictures, drawn)
+            try check(view, look, "recentered", largest: 8, pixels: 0)
+
+            resize(to: 360)
+            let clipped = view.layers.drawnPictures
+            resize(to: 640)
+            XCTAssertGreaterThan(view.layers.drawnPictures, clipped)
+            try check(view, look, "unclipped", largest: 8, pixels: 0)
+
+            view.layers.pixelsPerPoint = 1
+            view.updateLayer()
+            let atOnePixelPerPoint = view.layers.drawnPictures
+            resize(to: 639)
+            XCTAssertGreaterThan(view.layers.drawnPictures, atOnePixelPerPoint)
+        }
+    }
+
+    func testResizingTheEditorReusesPicturesUntilTheyAreDrawnAtTheNewSize() throws {
+        for look in [MenuPictures.Look(), .init(theme: "Dark")] {
+            let view = try MenuPictures.view(look)
+            func resize(to side: CGFloat) {
+                view.previewRoom = RadialMenuView.roomForHint(in: side)
+                view.frame.size = NSSize(width: side, height: side)
+                view.updateLayer()
+            }
+            display(view)
+            resize(to: 610)
+            settle(view)
+            let radius = view.geometryLayout.outerRadius
+            let drawn = view.layers.drawnPictures
+            for side: CGFloat in [586, 574, 562, 550] {
+                resize(to: side)
+                XCTAssertEqual(view.layers.drawnPictures, drawn)
+            }
+            XCTAssertLessThan(view.geometryLayout.outerRadius, radius)
+            settle(view)
+            XCTAssertGreaterThan(view.layers.drawnPictures, drawn)
+            try check(view, look, "resized", largest: 32, pixels: 600, mean: 0.4)
+        }
     }
 
     func testADragOnMenuSizeEndsWithTheMenuDrawnAtThatSize() throws {

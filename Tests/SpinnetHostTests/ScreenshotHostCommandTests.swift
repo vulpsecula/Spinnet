@@ -77,6 +77,23 @@ final class ScreenshotHostCommandTests: XCTestCase {
         XCTAssertTrue(failure.message.contains("already in progress"), failure.message)
     }
 
+    func testOnlyCaptureActionsReadTheCurrentScreenshotSettings() throws {
+        let (package, _, _) = try screenshotPackage()
+        let open = try ActionConfiguration(id: ActionID("link"), pluginID: package.manifest.id,
+            command: CommandDeclaration(id: CommandID("open"), title: "Open", hostServiceID: "open.url"),
+            input: .string("https://example.com"))
+        var reads = 0
+        func settings() -> ScreenshotSettings {
+            reads += 1
+            return ScreenshotSettings()
+        }
+        XCTAssertNil(HostResourceAvailability.missingReason(for: open, screenshotSettings: settings()))
+        XCTAssertEqual(reads, 0)
+        let area = try action(package.manifest.commands[0], in: package)
+        for _ in 0..<2 { XCTAssertNil(HostResourceAvailability.missingReason(for: area, screenshotSettings: settings())) }
+        XCTAssertEqual(reads, 2)
+    }
+
     func testTheSettingsFolderDecidesAvailabilityOnlyWhenTheSettingsSave() throws {
         let (package, _, _) = try screenshotPackage()
         let area = try action(package.manifest.commands[0], in: package)

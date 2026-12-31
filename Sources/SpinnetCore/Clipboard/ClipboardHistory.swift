@@ -390,17 +390,26 @@ public final class ClipboardHistoryStore {
 
     private let lock = NSLock()
     private let fileURL: URL
+    private let directory: URL
+    private let payloadDirectory: URL
     private let now: () -> Date
     private let writeFile: (Data, URL) throws -> Void
-    private var archive: Archive
+    private var archive: Archive {
+        didSet { encodedSizesFromEnd.removeAll() }
+    }
+    private var encodedSizesFromEnd: [Int: Int] = [:]
     private var lastChangeCount: Int?
     /// Set before anything can leave a file behind, and cleared only by a completed cleanup.
     private var cleanupPending = true
+    private var cleanDirectory: DirectoryVersion?
+    private var cleanPayloadDirectory: DirectoryVersion?
     private var oldestCopiedAt: Date?
 
     public init(fileURL: URL, now: @escaping () -> Date = Date.init,
                 writeFile: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }) throws {
         self.fileURL = fileURL
+        directory = fileURL.deletingLastPathComponent()
+        payloadDirectory = directory.appendingPathComponent("clipboard-payloads", isDirectory: true)
         self.now = now
         self.writeFile = writeFile
         archive = FileManager.default.fileExists(atPath: fileURL.path)
@@ -408,8 +417,7 @@ public final class ClipboardHistoryStore {
             : .empty
         committedSettings = Self.settingsSnapshot(archive)
         try performDiscardCleared()
-        try expire()
-        try removeUnreferencedPayloads()
+        try expire(on: .opening)
         if archive.imageNumberingVersion != 1 { try numberKeptImages() }
         if archive.markdownClassificationVersion != 1 || archive.plainPreviewVersion != 1 {
             historyReady = false
@@ -562,7 +570,7 @@ public final class ClipboardHistoryStore {
                                     sourceBundleID: String, session: ObservationSession) throws {
         lock.lock(); defer { lock.unlock() }
         guard isCurrent(session) else { return }
-        if needsMaintenance { try expire() }
+        try expire(on: .observation)
         guard lastChangeCount != changeCount else { return }
         guard archive.enabled, !archive.paused, !applicationExcluded(sourceBundleID), !contents.isEmpty else {
             lastChangeCount = changeCount
@@ -574,6 +582,7 @@ public final class ClipboardHistoryStore {
         let copiedAt = now()
         var next = archive
         let fingerprint = try copyFingerprint(contents)
+        let retainedSizes: [Int: Int]
         if let existing = next.copyFingerprints?.first(where: { $0.value == fingerprint })?.key,
            let copyID = UUID(uuidString: existing), next.entries.contains(where: { $0.copyID == copyID }) {
             var repeated = next.entries.filter { $0.copyID == copyID }
@@ -591,11 +600,17 @@ public final class ClipboardHistoryStore {
             // A prior version may already have expired only part of this group
             // while retaining the complete fingerprint. Rebuild from this copy's
             // supplied payloads instead of permanently reusing the incomplete set.
+            retainedSizes = [:]
+        } else {
+            // Only a pure prepend leaves every old entry at the same distance from the end.
+            retainedSizes = encodedSizesFromEnd
         }
         let copyID = UUID()
         if next.copyFingerprints == nil { next.copyFingerprints = [:] }
         next.copyFingerprints?[copyID.uuidString] = fingerprint
         var createdPayloads: [URL] = []
+        var newEntries: [ClipboardHistoryEntry] = []
+        newEntries.reserveCapacity(contents.count)
         var imageNumbers: [Int: Int] = [:]
         var committed = false
         defer {
@@ -636,9 +651,11 @@ public final class ClipboardHistoryStore {
             entry.copyID = copyID
             entry.itemIndex = content.itemIndex
             if content.type != .fileReference { entry.imagePreview = content.imagePreview }
-            next.entries.insert(entry, at: 0)
+            newEntries.append(entry)
         }
+        next.entries.insert(contentsOf: newEntries.reversed(), at: 0)
         guard try persist(next, session: session) else { return }
+        encodedSizesFromEnd = retainedSizes
         committed = true
         lastChangeCount = changeCount
     }
@@ -746,7 +763,6 @@ public final class ClipboardHistoryStore {
         }
     }
 
-    private var payloadDirectory: URL { fileURL.deletingLastPathComponent().appendingPathComponent("clipboard-payloads", isDirectory: true) }
     private func payloadURL(_ id: UUID) -> URL { payloadDirectory.appendingPathComponent(id.uuidString) }
 
     public func readContent(entryID: UUID, dataTypes: [String], offset: Int, length: Int) throws -> ClipboardHistoryContentChunk {
@@ -760,9 +776,12 @@ public final class ClipboardHistoryStore {
         guard offset >= 0, length > 0, length <= ClipboardHistoryBudgets.maximumContentChunkBytes else {
             throw PluginHostServiceError.invalidInput("Chunk length must be 1…196608 bytes and offset nonnegative")
         }
-        guard let entry = archive.entries.first(where: { $0.id == entryID && dataTypes.contains($0.contentType.rawValue) }) else {
+        guard let index = archive.entries.indices.first(where: {
+            archive.entries[$0].id == entryID && dataTypes.contains(archive.entries[$0].contentType.rawValue)
+        }) else {
             throw PluginHostServiceError.unavailable("Clipboard entry is unavailable")
         }
+        let entry = archive.entries[index]
         guard entry.contentType != .fileReference else {
             throw PluginHostServiceError.unavailable("File references retain metadata only; source file contents are not copied")
         }
@@ -792,9 +811,8 @@ public final class ClipboardHistoryStore {
     private func performRestoration(copyID: UUID, dataTypes: [String]) throws -> [ClipboardHistoryRestoredItem] {
         lock.lock(); defer { lock.unlock() }
         try expire()
-        let members = archive.entries.filter { ($0.copyID ?? $0.id) == copyID && dataTypes.contains($0.contentType.rawValue) }
         var items: [Int: ClipboardHistoryRestoredItem] = [:]
-        for entry in members {
+        for entry in archive.entries where (entry.copyID ?? entry.id) == copyID && dataTypes.contains(entry.contentType.rawValue) {
             var item = items[entry.itemIndex ?? 0] ?? ClipboardHistoryRestoredItem(representations: [])
             if entry.contentType == .fileReference {
                 guard let reference = archive.references?[entry.id.uuidString], reference.unavailableReason == nil else { continue }
@@ -829,16 +847,28 @@ public final class ClipboardHistoryStore {
     private func performQuery(dataTypes: [String], offset: Int) throws -> ClipboardHistorySnapshot {
         lock.lock(); defer { lock.unlock() }
         try expire()
-        let filtered = archive.entries.filter { dataTypes.contains($0.contentType.rawValue) }
+        let start = max(0, offset)
+        let types = dataTypes == ClipboardContent.ContentType.allNames
+            ? nil : Set(dataTypes.compactMap(ClipboardContent.ContentType.init(rawValue:)))
+        var skip = types == nil ? 0 : start
+        let encoder = JSONEncoder()
         var entries: [ClipboardHistoryEntry] = []
         var bytes = 0
         var copyCount = 0
         var currentCopyID: UUID?
         var groupStart = 0
-        for var entry in filtered.dropFirst(max(0, offset)) {
+        var nextOffset: Int?
+        var continuingCopyID: UUID?
+        for index in archive.entries.indices.dropFirst(types == nil ? start : 0) {
+            if let types, !types.contains(archive.entries[index].contentType) { continue }
+            if skip > 0 { skip -= 1; continue }
+            var entry = archive.entries[index]
             let copyID = entry.copyID ?? entry.id
             if copyID != currentCopyID {
-                guard copyCount < ClipboardHistoryBudgets.maximumCopiesPerPage else { break }
+                guard copyCount < ClipboardHistoryBudgets.maximumCopiesPerPage else {
+                    nextOffset = start + entries.count
+                    break
+                }
                 copyCount += 1
                 currentCopyID = copyID
                 groupStart = entries.count
@@ -863,20 +893,32 @@ public final class ClipboardHistoryStore {
                 }
                 entry.fileReference = metadata
             }
-            let size = try JSONEncoder().encode(entry).count
+            // A file can move or change between queries without an archive commit.
+            let distance = archive.entries.endIndex - index
+            let size: Int
+            if let known = encodedSizesFromEnd[distance] {
+                size = known
+            } else {
+                size = try encoder.encode(entry).count
+                if entry.fileReference == nil { encodedSizesFromEnd[distance] = size }
+            }
             if bytes + size > ClipboardHistoryBudgets.maximumPageBytes {
                 // Defer the whole group unless it alone exceeds the wire budget.
-                if groupStart > 0 { entries.removeSubrange(groupStart...) }
+                if groupStart > 0 {
+                    entries.removeSubrange(groupStart...)
+                } else if entries.last?.copyID == entry.copyID {
+                    continuingCopyID = entry.copyID
+                }
+                nextOffset = start + entries.count
                 break
             }
             entries.append(entry)
             bytes += size
         }
-        let end = max(0, offset) + entries.count
         return ClipboardHistorySnapshot(state: !archive.enabled ? .off : archive.paused ? .paused : .collecting,
-            entries: entries, nextOffset: end < filtered.count ? end : nil,
-            expiresAt: entries.map { $0.copiedAt.addingTimeInterval(Double(archive.retentionDays) * 86_400) }.min(),
-            continuingCopyID: end < filtered.count && entries.last?.copyID != nil && entries.last?.copyID == filtered[end].copyID ? entries.last?.copyID : nil)
+            entries: entries, nextOffset: nextOffset,
+            expiresAt: entries.lazy.map(\.copiedAt).min()?.addingTimeInterval(Double(archive.retentionDays) * 86_400),
+            continuingCopyID: continuingCopyID)
     }
 
     private func performTurnOff(deleteEntries: Bool) throws {
@@ -928,12 +970,32 @@ public final class ClipboardHistoryStore {
 
     private var retentionCutoff: Date { now().addingTimeInterval(-Double(archive.retentionDays) * 86_400) }
 
-    private var needsMaintenance: Bool {
-        cleanupPending || oldestCopiedAt.map { $0 <= retentionCutoff } ?? false
+    private struct DirectoryVersion: Equatable {
+        let inode: ino_t
+        let seconds: time_t
+        let nanoseconds: Int
+
+        init?(_ directory: URL) {
+            var info = stat()
+            guard stat(directory.path, &info) == 0 else { return nil }
+            inode = info.st_ino
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+        }
     }
 
-    private func expire() throws {
+    private enum Access { case opening, observation, read }
+
+    private func expire(on access: Access = .read) throws {
         let cutoff = retentionCutoff
+        guard access == .opening || cleanupPending || oldestCopiedAt.map({ $0 <= cutoff }) == true else {
+            // Idle pasteboard observations must not poll the filesystem.
+            if access == .read, DirectoryVersion(directory) != cleanDirectory
+                || DirectoryVersion(payloadDirectory) != cleanPayloadDirectory {
+                try removeUnreferencedPayloads()
+            }
+            return
+        }
         // Older grouped archives could timestamp each representation separately.
         // Use the earliest member: never extend retention, even for a query whose
         // type scope hides that member. Persist normalization before publication.
@@ -966,15 +1028,19 @@ public final class ClipboardHistoryStore {
     @discardableResult
     private func persist(_ next: Archive, session: ObservationSession? = nil) throws -> Bool {
         cleanupPending = true
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fileURL.deletingLastPathComponent().path)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
         var next = next
         if next.entries.isEmpty { next.markdownClassificationVersion = 1; next.plainPreviewVersion = 1; next.imageNumberingVersion = 1 }
         let kept = next.entries + (next.clearedEntries ?? [])
-        let retainedIDs = Set(kept.map { $0.id.uuidString })
-        next.references = next.references?.filter { retainedIDs.contains($0.key) }
-        let retainedCopies = Set(kept.compactMap { $0.copyID?.uuidString })
-        next.copyFingerprints = next.copyFingerprints?.filter { retainedCopies.contains($0.key) }
+        if let references = next.references, !references.isEmpty {
+            let retainedIDs = Set(kept.lazy.map { $0.id.uuidString })
+            next.references = references.filter { retainedIDs.contains($0.key) }
+        }
+        if let fingerprints = next.copyFingerprints, !fingerprints.isEmpty {
+            let retainedCopies = Set(kept.lazy.compactMap { $0.copyID?.uuidString })
+            next.copyFingerprints = fingerprints.filter { retainedCopies.contains($0.key) }
+        }
         let stagedURL = fileURL.appendingPathExtension("pending-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: stagedURL) }
         try writeFile(JSONEncoder().encode(next), stagedURL)
@@ -1001,22 +1067,29 @@ public final class ClipboardHistoryStore {
     }
 
     private func removeUnreferencedPayloads() throws {
+        cleanupPending = true
+        // Take versions before listing. A file added during the scan must
+        // invalidate it, even when the scan itself removed other files.
+        let directoryVersion = DirectoryVersion(directory)
+        let payloadVersion = DirectoryVersion(payloadDirectory)
         // Staged indexes contain sensitive previews too. A process can exit
         // between staging and rename; reclaim those independently of payloads.
-        let directory = fileURL.deletingLastPathComponent()
         if FileManager.default.fileExists(atPath: directory.path) {
-            for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-                where url.lastPathComponent.hasPrefix(fileURL.lastPathComponent + ".pending-") {
-                try FileManager.default.removeItem(at: url)
+            let prefix = fileURL.lastPathComponent + ".pending-"
+            for name in try FileManager.default.contentsOfDirectory(atPath: directory.path) where name.hasPrefix(prefix) {
+                try FileManager.default.removeItem(at: directory.appendingPathComponent(name))
             }
         }
         if FileManager.default.fileExists(atPath: payloadDirectory.path) {
-            let retained = Set((archive.entries + (archive.clearedEntries ?? [])).filter { $0.byteCount != nil }.map { $0.id.uuidString })
-            for url in try FileManager.default.contentsOfDirectory(at: payloadDirectory, includingPropertiesForKeys: nil) {
-                if !retained.contains(url.lastPathComponent) { try FileManager.default.removeItem(at: url) }
+            let kept = archive.entries + (archive.clearedEntries ?? [])
+            let retained = Set(kept.lazy.filter { $0.byteCount != nil }.map { $0.id.uuidString })
+            for name in try FileManager.default.contentsOfDirectory(atPath: payloadDirectory.path) where !retained.contains(name) {
+                try FileManager.default.removeItem(at: payloadDirectory.appendingPathComponent(name))
             }
         }
-        oldestCopiedAt = archive.entries.map(\.copiedAt).min()
+        oldestCopiedAt = archive.entries.lazy.map(\.copiedAt).min()
+        cleanDirectory = directoryVersion
+        cleanPayloadDirectory = payloadVersion
         cleanupPending = false
     }
 }

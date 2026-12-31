@@ -280,6 +280,20 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertTrue(restored.allows(.contactHTTPS, in: manifest))
     }
 
+    func testContactScopeCanSpanPersistedGrantsAndAddedHosts() throws {
+        let other = try NetworkPluginFixture.manifest(hosts: ["other.example.com"])
+        let combined = try NetworkPluginFixture.manifest(hosts: ["api.example.com", "other.example.com", "self.example.com"])
+        let consent = PluginConsent(pluginID: manifest.id,
+            grants: PluginConsent(to: manifest).grants + PluginConsent(to: other).grants,
+            addedHTTPSHosts: ["self.example.com"])
+        let store = PluginCapabilityGrantStore(consents: [consent])
+        XCTAssertTrue(store.allows(.contactHTTPS, in: combined))
+        let wider = try NetworkPluginFixture.manifest(hosts: ["other.example.com", "new.example.com"])
+        XCTAssertFalse(store.allows(.contactHTTPS, in: wider))
+        store.restore(PluginConsent(pluginID: manifest.id, addedHTTPSHosts: ["api.example.com"]), for: manifest.id)
+        XCTAssertFalse(store.allows(.contactHTTPS, in: manifest))
+    }
+
     func testChangingDeclaredHostsKeepsAddedHostsAndAsksOnlyForNewReach() throws {
         try grants.addHTTPSHosts(["translate.self-hosted.test"], for: manifest)
         var retired: [PluginID] = []

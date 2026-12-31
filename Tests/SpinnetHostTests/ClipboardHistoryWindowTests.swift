@@ -95,8 +95,12 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         })
         model.refresh()
         pump { model.snapshot != nil }
+        XCTAssertEqual(model.copies, first.copies)
+        XCTAssertTrue(model.canLoadMore)
         model.loadMore()
         pump { model.snapshot?.copies.count == 4 }
+        XCTAssertEqual(model.copies, first.appending(second).copies)
+        XCTAssertFalse(model.canLoadMore)
 
         model.recheck()
         pump { offsets.count == 4 }
@@ -109,6 +113,8 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         pump { model.error != nil }
         XCTAssertEqual(model.error, PluginHostServiceError.unavailable("History could not be read").localizedDescription)
         XCTAssertNil(model.snapshot)
+        XCTAssertTrue(model.copies.isEmpty)
+        XCTAssertFalse(model.canLoadMore)
     }
 
     func testSpaceOpensAndClosesTheSelectedCopyWhileTheListKeepsTheKeyboard() throws {

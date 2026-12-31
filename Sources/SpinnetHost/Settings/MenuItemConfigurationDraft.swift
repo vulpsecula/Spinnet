@@ -39,8 +39,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
         let slotItem = slots.indices.contains(slotIndex) ? slots[slotIndex].item : nil
         isReplacement = presetPluginID != nil && slotItem != nil
         let item = isReplacement ? nil : slotItem
-        let actions = Dictionary(uniqueKeysWithValues: configuration.actions.map { ($0.id, $0) })
-        let primaryAction = item.flatMap { actions[$0.primaryActionID] }
+        let primaryAction = item.flatMap { configuration.action(with: $0.primaryActionID) }
 
         alias = item?.alias ?? ""
         ownIcon = item?.icon
@@ -74,7 +73,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
         }
         self.primaryCommandID = primaryCommandID
 
-        let boundActions = (item?.boundActionIDs ?? []).compactMap { actions[$0] }
+        let boundActions = (item?.boundActionIDs ?? []).compactMap(configuration.action(with:))
             .filter { $0.pluginID == editedPluginID }
         var order: [CommandID] = []
         for action in boundActions where action.commandID != primaryCommandID

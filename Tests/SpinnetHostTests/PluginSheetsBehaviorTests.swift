@@ -494,6 +494,34 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(model.format, .jpeg)
     }
 
+    func testConfigurationEditorCanShrinkBelowItsInsetsAndRecoverWithFocus() throws {
+        for boxed in [false, true] {
+            let editor = ConfigurationTextEditorView(text: "First line\nSecond line", placeholder: "Text", tabMovesFocus: boxed,
+                                                      onChange: { _ in XCTFail("Layout must not edit the value") })
+            if boxed { editor.showFieldBox() }
+            let window = mount(editor)
+            defer { window.close() }
+            let scroll = try XCTUnwrap(editor.textView.enclosingScrollView)
+            let fullSize = editor.frame.size
+            let original = scroll.frame
+            XCTAssertFalse(original.isEmpty)
+            XCTAssertTrue(window.makeFirstResponder(editor.textView))
+            editor.textView.setSelectedRange(NSRange(location: 2, length: 3))
+
+            for size in [NSSize(width: 1, height: 60), NSSize(width: 100, height: 1), .zero] {
+                editor.setFrameSize(size)
+                editor.layoutSubtreeIfNeeded()
+                XCTAssertEqual(scroll.frame, .zero)
+            }
+            editor.setFrameSize(fullSize)
+            editor.layoutSubtreeIfNeeded()
+            XCTAssertEqual(scroll.frame, original)
+            XCTAssertTrue(window.firstResponder === editor.textView)
+            XCTAssertEqual(editor.textView.string, "First line\nSecond line")
+            XCTAssertEqual(editor.textView.selectedRange(), NSRange(location: 2, length: 3))
+        }
+    }
+
     func testFocusMovingEditorWritesTextAndUsesItsReturnAction() throws {
         var value = ""
         var submissions = 0

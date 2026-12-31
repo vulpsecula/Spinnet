@@ -1347,23 +1347,29 @@ public struct MenuConfiguration: Codable, Equatable {
 public struct HostConfiguration: Codable, Equatable {
     public let actions: [ActionConfiguration]
     public let menu: MenuConfiguration
+    private let actionIndices: [ActionID: Int]
+
+    public func action(with id: ActionID) -> ActionConfiguration? {
+        actionIndices[id].map { actions[$0] }
+    }
 
     public init(actions: [ActionConfiguration], menu: MenuConfiguration) throws {
-        var actionIDs = Set<ActionID>()
-        for action in actions {
-            guard actionIDs.insert(action.id).inserted else {
+        var indices = Dictionary<ActionID, Int>(minimumCapacity: actions.count)
+        for (index, action) in actions.enumerated() {
+            guard indices.updateValue(index, forKey: action.id) == nil else {
                 throw ConfigurationError.invalidAction("Duplicate Action ID \(action.id.rawValue)")
             }
         }
         for item in menu.allItems {
             for actionID in item.boundActionIDs {
-                guard actionIDs.contains(actionID) else {
+                guard indices[actionID] != nil else {
                     throw ConfigurationError.invalidMenu("Menu Item references an unknown Action")
                 }
             }
         }
         self.actions = actions
         self.menu = menu
+        self.actionIndices = indices
     }
 
     public init(from decoder: Decoder) throws {

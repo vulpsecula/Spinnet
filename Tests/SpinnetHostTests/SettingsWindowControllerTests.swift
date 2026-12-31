@@ -550,18 +550,34 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertFalse(runtimeMenu.isOpen)
     }
 
-    func testNewHostFeedbackReplacesThePreviousDismissalTimer() {
-        let presenter = HostFeedbackPresenter(displayDuration: 0.05)
+    func testNewHostFeedbackReplacesThePreviousDismissalTimer() throws {
+        var timers: [() -> Void] = []
+        let presenter = HostFeedbackPresenter(displayDuration: 0.05, schedule: { delay, dismiss in
+            XCTAssertEqual(delay, 0.05)
+            timers.append(dismiss)
+        })
         presenter.showMessage("First")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
-
+        let first = try XCTUnwrap(timers.first)
         presenter.showMessage("Second")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        XCTAssertEqual(timers.count, 2)
 
+        first()
         XCTAssertTrue(presenter.presentationSnapshot.isVisible)
         XCTAssertEqual(presenter.presentationSnapshot.message, "Second")
 
-        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        try XCTUnwrap(timers.last)()
+        XCTAssertFalse(presenter.presentationSnapshot.isVisible)
+    }
+
+    func testHostFeedbackDismissesAfterItsDisplayDuration() {
+        let presenter = HostFeedbackPresenter(displayDuration: 0.05)
+        let dismissed = expectation(description: "Feedback dismissed")
+        presenter.onDismiss = { dismissed.fulfill() }
+        let start = DispatchTime.now()
+        presenter.showMessage("First")
+        XCTAssertTrue(presenter.presentationSnapshot.isVisible)
+        wait(for: [dismissed], timeout: 1)
+        XCTAssertGreaterThanOrEqual(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds, 50_000_000)
         XCTAssertFalse(presenter.presentationSnapshot.isVisible)
     }
 

@@ -166,7 +166,7 @@ final class HostMenuRow: HostView {
 
     override func layout() {
         super.layout()
-        highlight.frame = bounds.insetBy(dx: Self.sideInset, dy: 0)
+        highlight.frame = bounds.insetForFrame(dx: Self.sideInset, dy: 0)
         let start = Self.sideInset + Self.padding
         let end = bounds.width - start
         badge.frame = NSRect(x: start, y: (bounds.height - Self.badgeSide) / 2, width: Self.badgeSide, height: Self.badgeSide)

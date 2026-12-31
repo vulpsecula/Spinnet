@@ -267,7 +267,7 @@ private final class ActivationCodeField: HostView, NSTextViewDelegate {
 
     override func layout() {
         super.layout()
-        scroll.frame = bounds.insetBy(dx: horizontalInset, dy: verticalInset)
+        scroll.frame = bounds.insetForFrame(dx: horizontalInset, dy: verticalInset)
         editor.minSize = scroll.contentSize
         editor.setFrameSize(NSSize(width: scroll.contentSize.width, height: max(editor.frame.height, scroll.contentSize.height)))
         prompt.frame = scroll.frame

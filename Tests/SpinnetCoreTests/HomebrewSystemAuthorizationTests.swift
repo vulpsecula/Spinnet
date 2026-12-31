@@ -35,7 +35,8 @@ final class HomebrewSystemAuthorizationTests: XCTestCase {
     }
 
     func testSigningIdentitiesUseTheHostPrefix() {
-        XCTAssertEqual(HomebrewSystemAuthorization.hostIdentifier, "com.vulpsecula.SpinnetHost.dev")
-        XCTAssertEqual(HomebrewSystemAuthorization.runnerIdentifier, "com.vulpsecula.SpinnetHost.dev.task-runner")
+        let prefix = SpinnetBuildIdentity.current.hostBundleIdentifier
+        XCTAssertEqual(HomebrewSystemAuthorization.hostIdentifier, prefix)
+        XCTAssertEqual(HomebrewSystemAuthorization.runnerIdentifier, prefix + ".task-runner")
     }
 }

@@ -36,6 +36,27 @@ final class RegistryAndStoreTests: XCTestCase {
         XCTAssertEqual(registry.manifests().map(\.id), [manifest.id])
     }
 
+    func testActionLookupSurvivesReorderingAndRoundTripWithoutChangingTheSavedFormat() throws {
+        let command = CommandDeclaration(id: CommandID("fixture.open_url"), title: "Open URL", hostServiceID: "open.url")
+        let actions = try ["b", "a"].map { name in
+            try ActionConfiguration(id: ActionID(name), pluginID: PluginID("com.spinnet.fixture"),
+                                    command: command, input: .string("https://example.com/\(name)"))
+        }
+        let menu = try MenuConfiguration(items: [MenuItemConfiguration(primaryActionID: actions[1].id)])
+        let original = try HostConfiguration(actions: actions, menu: menu)
+        let encoded = try JSONEncoder().encode(original)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["actions", "menu"])
+        let decoded = try JSONDecoder().decode(HostConfiguration.self, from: encoded)
+        XCTAssertEqual(decoded, original)
+        let reordered = try HostConfiguration(actions: actions.reversed(), menu: menu)
+        for value in [original, decoded, reordered] {
+            for action in actions { XCTAssertEqual(value.action(with: action.id), action) }
+            XCTAssertNil(value.action(with: ActionID("absent")))
+        }
+        XCTAssertThrowsError(try HostConfiguration(actions: actions + [actions[1]], menu: menu))
+    }
+
     func testHostConfigurationRejectsMenuActionThatIsNotConfigured() throws {
         let action = try ActionConfiguration(
             id: ActionID("configured"),
@@ -112,6 +133,32 @@ final class RegistryAndStoreTests: XCTestCase {
             registry.availability(for: action),
             .unavailable(.commandMissing)
         )
+    }
+
+    func testLookingUpOnePresetChecksOnlyItsPluginAndUsesCurrentSettings() throws {
+        var checked: [PluginID] = []
+        var complete = false
+        let registry = PluginRegistry(pluginSettingsComplete: { checked.append($0.id); return complete })
+        for name in ["First", "Second"] {
+            let manifest = try PluginManifest(
+                id: PluginID("com.example.\(name)"), name: name, version: "1.0.0",
+                commands: [CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript,
+                                              isConfigurable: false, script: "run.js")],
+                settingsFields: [.init(kind: .text, key: "note")])
+            try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/\(name)"), manifest: manifest))
+        }
+        let id = PluginID("com.example.Second")
+        XCTAssertNil(registry.menuItemPreset(for: PluginID("com.example.missing")))
+        XCTAssertTrue(checked.isEmpty)
+        XCTAssertEqual(registry.menuItemPreset(for: id)?.needsPluginSettings, true)
+        complete = true
+        XCTAssertEqual(registry.menuItemPreset(for: id)?.needsPluginSettings, false)
+        XCTAssertEqual(checked, [id, id])
+        try registry.setEnabled(false, for: id)
+        XCTAssertEqual(registry.menuItemPreset(for: id)?.unavailableReason, .pluginDisabled)
+        let presets = registry.menuItemPresets()
+        XCTAssertEqual(presets.map(\.name), ["First", "Second"])
+        XCTAssertEqual(registry.menuItemPreset(for: id), presets.last)
     }
 
     func testCompatibilityPackageCanStayRegisteredWithoutALibraryPreset() throws {

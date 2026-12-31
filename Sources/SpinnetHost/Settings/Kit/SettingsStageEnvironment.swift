@@ -5,10 +5,19 @@ struct SettingsStageInfo: Equatable {
     var soft = false
 }
 
-extension HostEnvironment {
+@MainActor extension HostEnvironment {
     var settingsStage: SettingsStageInfo {
-        get { self[SettingsStageKey.self] }
-        set { self[SettingsStageKey.self] = newValue }
+        get { self[SettingsStageKey.self]() }
+        set { self[SettingsStageKey.self] = { newValue } }
+    }
+
+    // Glass observes the stage's bounds directly. Reading them on demand
+    // keeps a resize from invalidating every text and model reader.
+    mutating func trackSettingsStage(_ stage: NSView, soft: Bool) {
+        settingsStageSpace = stage
+        self[SettingsStageKey.self] = { [weak stage] in
+            SettingsStageInfo(size: stage?.bounds.size ?? .zero, soft: soft)
+        }
     }
 
     /// The view whose bounds' top-left corner is the stage's top-left
@@ -21,7 +30,7 @@ extension HostEnvironment {
 }
 
 private enum SettingsStageKey: HostEnvironmentKey {
-    static let defaultValue = SettingsStageInfo()
+    static let defaultValue: @MainActor () -> SettingsStageInfo = { SettingsStageInfo() }
 }
 
 private enum SettingsStageSpaceKey: HostEnvironmentKey {

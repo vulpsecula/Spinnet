@@ -18,6 +18,113 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         _ = NSApplication.shared
     }
 
+    func testMenuAndLibraryLookups() throws {
+        let grants = PluginCapabilityGrantStore()
+        let registry = PluginRegistry(grantStore: grants)
+        for package in try packages().values {
+            try registry.register(package)
+            grants.agree(to: package.manifest)
+        }
+        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+            actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))),
+            resourceAvailability: HostResourceAvailability.missingReason)
+        let controller = SettingsWindowController(editor: editor, defaults: TestDefaults.open())
+        defer { controller.close() }
+        let model = controller.model.menuEditor
+        let ids = OfficialPlugin.starterMenu + [OfficialPlugin.smartJump, OfficialPlugin.copySelectedText,
+                                                 OfficialPlugin.paste, PluginID("com.spinnet.coffee"), PluginID("com.spinnet.system-monitor")]
+        let placed = model.fillEmptySlots(withPresetsOf: ids)
+        guard placed == 8 else { throw XCTSkip("The Menu probe needs all eight ready-to-use Presets") }
+        controller.select(page: .menu)
+        let content = try show(controller)
+        let filter = try XCTUnwrap(views(SettingsColumnPopUpButton.self, in: content).first {
+            $0.title == localized("Filter Library by Plugin Tag")
+        })
+        let plugins = editor.installedPlugins.manifests
+        print("PERF Menu: \(plugins.count) Plugins, \(placed) occupied Slots, \(editor.configuration.actions.count) Actions")
+        func time(_ name: String, iterations: Int = 1, _ operation: () -> Int) {
+            let expected = operation()
+            XCTAssertGreaterThan(expected, 0)
+            let samples = (0..<21).map { _ in
+                var count = 0
+                let start = CACurrentMediaTime()
+                for _ in 0..<iterations { count += operation() }
+                let elapsed = (CACurrentMediaTime() - start) * 1000 / Double(iterations)
+                XCTAssertEqual(count, iterations * expected)
+                return elapsed
+            }.sorted()
+            print(String(format: "PERF %@: n=%d median=%.5fms p95=%.5fms", name, samples.count, samples[10], samples[19]))
+        }
+        time("Preset lookups across the Library") {
+            plugins.compactMap { editor.installedPlugins.menuItemPreset($0.id) }.count
+        }
+        time("Library tag menu") { filter.makeMenu().numberOfItems }
+        time("Library search", iterations: 5) { model.libraryPresets(matching: "a").count }
+        func slots() -> [MenuSlotPresentation] {
+            MenuPresentationFactory.makeSlots(configuration: editor.configuration, plugins: editor.installedPlugins)
+        }
+        time("Menu Slot refresh", iterations: 10) { slots().count }
+        var expanded = editor.configuration
+        for number in 1...32 {
+            let app = try XCTUnwrap(AppBundleIdentifier(validating: "com.example.app\(number)"))
+            for index in expanded.menu.slots.indices {
+                expanded = try editor.presentedMenuItem(in: expanded, at: index, alias: "App \(number)", icon: nil, for: app)
+            }
+        }
+        let app = try XCTUnwrap(AppBundleIdentifier(validating: "com.example.app32"))
+        time("Menu refresh with 32 App overrides (\(expanded.actions.count) Actions)", iterations: 10) {
+            MenuPresentationFactory.makeSlots(configuration: expanded, app: app, plugins: editor.installedPlugins).count
+        }
+        let screen = try XCTUnwrap(NSScreen.main)
+        let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let menu = MenuPresentationController(items: slots())
+        menu.onRefresh = { _ in slots() }
+        var openings: [Double] = []
+        for _ in 0..<22 {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+            let start = CACurrentMediaTime()
+            menu.open(at: point)
+            CATransaction.flush()
+            openings.append((CACurrentMediaTime() - start) * 1000)
+            XCTAssertTrue(menu.isOpen)
+            menu.dismiss()
+        }
+        report("Runtime Mode reopening with refresh", Array(openings.dropFirst()))
+    }
+
+    func testLibrarySearchInteraction() throws {
+        let controller = try makeController()
+        defer { controller.close() }
+        let content = try show(controller)
+        let panel = try XCTUnwrap(views(PluginLibraryPanelView.self, in: content).first)
+        let row = panel.searchRow
+        func visibleIDs() -> [PluginID] {
+            views(PluginLibraryRowView.self, in: panel).map { $0.preset.pluginID }
+        }
+        func search(_ text: String) -> Double {
+            measure(content) {
+                row.field.stringValue = text
+                row.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            }
+        }
+        let all = visibleIDs()
+        let query = try XCTUnwrap(views(PluginLibraryRowView.self, in: panel).first?.preset.name)
+        _ = search(query)
+        let matching = visibleIDs()
+        XCTAssertFalse(matching.isEmpty)
+        XCTAssertLessThan(matching.count, all.count)
+        _ = search("")
+        var narrowing: [Double] = [], clearing: [Double] = []
+        for _ in 0..<21 {
+            narrowing.append(search(query))
+            XCTAssertEqual(visibleIDs(), matching)
+            clearing.append(search(""))
+            XCTAssertEqual(visibleIDs(), all)
+        }
+        report("Filter Library including display (\(all.count) cards)", narrowing)
+        report("Clear Library search including display (\(all.count) cards)", clearing)
+    }
+
     func testMenuPageInteractions() throws {
         let controller = try makeController()
         defer { controller.close() }
@@ -131,7 +238,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
                 let menu = try XCTUnwrap(views(RadialMenuView.self, in: content).first { !$0.isHiddenOrHasHiddenAncestor })
                 let window = try XCTUnwrap(content.window), id = try XCTUnwrap(menu.editorSlots.first?.id)
                 let source = menu.editorSlots.count / 2, radius = menu.geometryLayout.outerRadius
-                func point(_ distance: CGFloat) -> NSPoint {
+                @MainActor func point(_ distance: CGFloat) -> NSPoint {
                     window.convertPoint(toScreen: menu.convert(NSPoint(x: menu.bounds.midX, y: menu.bounds.midY - distance), to: nil))
                 }
                 MenuDragGhost.begin(in: window, icon: nil, title: "Slot", at: point(radius * 0.7), followsPointer: false)
@@ -318,7 +425,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         return content
     }
 
-    private func makeController() throws -> SettingsWindowController {
+    private func packages() throws -> [String: PluginPackage] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let folders = [
             URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -335,13 +442,18 @@ final class SettingsPerformanceProbeTests: XCTestCase {
             }
         }
         guard packages.count >= 8 else { throw XCTSkip("The board's Plugins are not installed") }
+        return packages
+    }
+
+    private func makeController() throws -> SettingsWindowController {
+        let packages = try packages()
         let registry = PluginRegistry()
         for package in packages.values.sorted(by: { $0.manifest.id.rawValue < $1.manifest.id.rawValue }) {
             try? registry.register(package)
         }
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
-        let controller = SettingsWindowController(editor: editor)
+        let controller = SettingsWindowController(editor: editor, defaults: TestDefaults.open())
         let ids = packages.keys.sorted().filter { $0 != "com.spinnet.external.spotify" }
         for (index, id) in ids.prefix(8).enumerated() {
             _ = controller.model.menuEditor.placePreset(pluginID: id, at: index)

@@ -245,9 +245,8 @@ final class MenuEditorModel: ObservableObject {
         usingPlugin pluginID: PluginID
     ) -> (defaultSlots: [Int], overrideSlots: [AppBundleIdentifier: [Int]]) {
         let configuration = editor.configuration
-        let pluginActions = Set(configuration.actions.filter { $0.pluginID == pluginID }.map(\.id))
         func uses(_ item: MenuItemConfiguration?) -> Bool {
-            item?.boundActionIDs.contains(where: pluginActions.contains) ?? false
+            item?.boundActionIDs.contains { configuration.action(with: $0)?.pluginID == pluginID } ?? false
         }
         var defaultSlots: [Int] = []
         var overrideSlots: [AppBundleIdentifier: [Int]] = [:]
@@ -285,21 +284,22 @@ final class MenuEditorModel: ObservableObject {
     }
 
     var libraryFilters: [LibraryFilter] {
-        let present = Set(editor.installedPlugins.menuItemPresets.flatMap(\.tags))
+        let present = editor.installedPlugins.libraryTags
         return [.all] + PluginTag.allCases.filter(present.contains).map(LibraryFilter.tag)
     }
 
     func effectiveLibraryFilter(_ filter: LibraryFilter) -> LibraryFilter {
-        libraryFilters.contains(filter) ? filter : .all
+        filter == .all || libraryFilters.contains(filter) ? filter : .all
     }
 
     func libraryPresets(matching query: String, filter: LibraryFilter = .all) -> [MenuItemPreset] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let filter = effectiveLibraryFilter(filter)
-        return editor.installedPlugins.menuItemPresets.filter { preset in
-            filter.includes(preset)
-        }.filter { preset in
-            trimmedQuery.isEmpty
+        let presets = editor.installedPlugins.menuItemPresets
+        if trimmedQuery.isEmpty && filter == .all { return presets }
+        return presets.filter { preset in
+            guard filter.includes(preset) else { return false }
+            return trimmedQuery.isEmpty
                 || preset.name.localizedCaseInsensitiveContains(trimmedQuery)
                 || preset.commands.contains {
                     $0.title.localizedCaseInsensitiveContains(trimmedQuery)

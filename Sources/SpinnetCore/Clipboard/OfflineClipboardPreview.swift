@@ -20,6 +20,7 @@ public enum OfflineClipboardPreview {
     static func boundedPrefix(_ source: String,
                               bytes: Int = ClipboardHistoryBudgets.richTextPreviewBytes,
                               characters: Int = ClipboardHistoryBudgets.maximumPreviewCharacters) -> String {
+        if source.utf8.count <= min(bytes, characters) { return source }
         var end = source.startIndex
         var remainingBytes = bytes, remainingCharacters = characters
         while end < source.endIndex && remainingCharacters > 0 {

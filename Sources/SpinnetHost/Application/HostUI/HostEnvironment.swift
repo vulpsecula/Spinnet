@@ -30,26 +30,38 @@ private enum HostTextSizeKey: HostEnvironmentKey {
 
 @MainActor private var environmentAssociation: UInt8 = 0
 
+// Retain the Swift dictionary without bridging its keys and values through
+// NSDictionary on each ancestor lookup.
+private final class HostEnvironmentOverrides {
+    let values: [ObjectIdentifier: Any]
+
+    init(_ values: [ObjectIdentifier: Any]) { self.values = values }
+}
+
 extension NSView {
     var hostEnvironment: HostEnvironment {
         var inherited: [ObjectIdentifier: Any] = [:]
         var ancestor = superview
         while let view = ancestor {
-            inherited.merge(view.hostEnvironmentOverrides) { nearest, _ in nearest }
+            if let values = view.hostEnvironmentOverrides {
+                if inherited.isEmpty { inherited = values }
+                else { inherited.merge(values) { nearest, _ in nearest } }
+            }
             ancestor = view.superview
         }
-        return HostEnvironment(overrides: hostEnvironmentOverrides, inherited: inherited)
+        return HostEnvironment(overrides: hostEnvironmentOverrides ?? [:], inherited: inherited)
     }
 
     func updateHostEnvironment(_ change: (inout HostEnvironment) -> Void) {
         var environment = hostEnvironment
         change(&environment)
-        objc_setAssociatedObject(self, &environmentAssociation, environment.overrides, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        objc_setAssociatedObject(self, &environmentAssociation, HostEnvironmentOverrides(environment.overrides),
+                                 .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         notifyHostEnvironmentReaders()
     }
 
-    private var hostEnvironmentOverrides: [ObjectIdentifier: Any] {
-        objc_getAssociatedObject(self, &environmentAssociation) as? [ObjectIdentifier: Any] ?? [:]
+    private var hostEnvironmentOverrides: [ObjectIdentifier: Any]? {
+        (objc_getAssociatedObject(self, &environmentAssociation) as? HostEnvironmentOverrides)?.values
     }
 
     func notifyHostEnvironmentReaders() {

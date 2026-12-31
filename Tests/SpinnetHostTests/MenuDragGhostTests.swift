@@ -82,6 +82,16 @@ final class MenuDragGhostTests: XCTestCase {
 
 @MainActor
 final class SlotRemoveWellTests: XCTestCase {
+    func testTheWellHasFiniteGeometryBeforeItGetsItsFullSize() {
+        let well = SlotRemoveWellView()
+        for size in [NSSize.zero, NSSize(width: 10, height: 20), well.intrinsicContentSize] {
+            well.frame.size = size
+            well.layoutSubtreeIfNeeded()
+            XCTAssertFalse(well.capsuleFrame.isNull)
+            XCTAssertEqual(well.subviews.first?.frame, well.capsuleFrame)
+        }
+    }
+
     func testTheHotCapsuleAndItsShadowFitInsideTheWell() {
         let well = SlotRemoveWellView()
         well.frame = NSRect(origin: .zero, size: well.intrinsicContentSize)

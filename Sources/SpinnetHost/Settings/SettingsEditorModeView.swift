@@ -53,6 +53,9 @@ final class SettingsEditorModeView: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func applyModelState() {
+        // AppKit can retain a removed editor while the next one is about
+        // to receive a request for Plugin details. Only init runs offstage.
+        guard page == nil || superview != nil else { return }
         let changedPage = page != model.page
         if changedPage {
             stage?.removeFromSuperview()
@@ -162,15 +165,11 @@ final class SettingsEditorModeView: HostView {
         super.layout()
         let size = bounds.size
         guard size.width > 0, size.height > 0 else { return }
-        if hostEnvironment.settingsStageSpace == nil {
-            updateHostEnvironment {
-                $0.settingsStage = SettingsStageInfo(size: size, soft: false)
-                $0.settingsStageSpace = self
-            }
-        } else if hostEnvironment.settingsStageSpace === self, hostEnvironment.settingsStage.size != size {
-            updateHostEnvironment { $0.settingsStage = SettingsStageInfo(size: size, soft: false) }
+        let inheritedSpace = hostEnvironment.settingsStageSpace
+        if inheritedSpace == nil {
+            updateHostEnvironment { $0.trackSettingsStage(self, soft: false) }
         }
-        let stageSpace = hostEnvironment.settingsStageSpace ?? self
+        let stageSpace = inheritedSpace ?? self
         hint.setStageSpace(stageSpace)
         removeWell.setStageSpace(stageSpace)
 

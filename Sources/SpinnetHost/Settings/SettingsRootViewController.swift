@@ -189,7 +189,6 @@ final class SettingsRootViewController: HostViewController {
 
     private func layoutShell() {
         guard !model.isQuitting, split.view.superview != nil else { return }
-        let size = view.bounds.size
         split.view.frame = view.bounds
         split.view.layoutSubtreeIfNeeded()
         let header = HostStyle.Settings.headerHeight
@@ -211,13 +210,11 @@ final class SettingsRootViewController: HostViewController {
         pageView?.frame = stage.bounds
 
         let scale = CGFloat(model.appearance.textScale)
-        let stageInfo = SettingsStageInfo(size: stage.bounds.size, soft: wallpaper.soft)
         let environment = view.hostEnvironment
-        if environment.textScale != scale || environment.settingsStage != stageInfo || environment.settingsStageSpace !== stage {
+        if environment.textScale != scale || environment.settingsStage.soft != wallpaper.soft || environment.settingsStageSpace !== stage {
             view.updateHostEnvironment {
                 $0.textScale = scale
-                $0.settingsStage = stageInfo
-                $0.settingsStageSpace = stage
+                $0.trackSettingsStage(stage, soft: wallpaper.soft)
             }
         }
         let titleSize = pageTitle.intrinsicContentSize

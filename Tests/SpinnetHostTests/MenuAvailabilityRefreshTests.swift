@@ -44,7 +44,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         menu.onDismiss = { dismissals += 1 }
 
         available = false
-        menu.refresh()
+        XCTAssertEqual(menu.refresh(), makeSlots())
 
         XCTAssertTrue(menu.isOpen)
         XCTAssertEqual(panel.frame, frame)
@@ -56,7 +56,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(menu.makeActionMenu(for: 0)?.items.first).isEnabled)
 
         removed = true
-        menu.refresh()
+        XCTAssertEqual(menu.refresh(), [.empty])
         XCTAssertFalse(menu.isOpen)
         XCTAssertEqual(dismissals, 1, "Configuration replacement keeps its existing dismissal semantics")
     }

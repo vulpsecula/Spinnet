@@ -59,7 +59,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var configurationStore: HostConfigurationStore!
     private var statusItemController: StatusItemController?
     private var triggers: GlobalTriggerController?
-    private var actions: [ActionID: ActionConfiguration] = [:]
     private var currentConfiguration: HostConfiguration?
     private let capabilityGrants = PluginCapabilityGrantStore()
     private let externalAppConnections = HostExternalAppConnections()
@@ -364,9 +363,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             WebsiteIcons.current = websiteIcons
-            applyConfiguration(configuration)
-
-            let menuSlots = makeMenuSlots(from: configuration)
+            let menuSlots = applyConfiguration(configuration)
             menu = MenuPresentationController(
                 items: menuSlots,
                 appearance: MenuAppearanceConfiguration(defaults: .standard),
@@ -598,10 +595,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         triggers?.retryMouseInterceptionIfAuthorized()
         settings?.refreshForApplicationActivation()
-        if let configuration = currentConfiguration {
-            menu?.refresh()
-            prepareIcons(for: configuration)
-        }
+        if let configuration = currentConfiguration { refreshMenu(for: configuration) }
     }
 
     /// A first launch opens an empty Menu. Every Slot is left unbound so the
@@ -634,30 +628,28 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func applyConfiguration(_ configuration: HostConfiguration) {
+    @discardableResult
+    private func applyConfiguration(_ configuration: HostConfiguration) -> [MenuSlotPresentation] {
         currentConfiguration = configuration
-        actions = Dictionary(uniqueKeysWithValues: configuration.actions.map { ($0.id, $0) })
-        if let action = reviewedServicesAction, actions[action.id] != action {
+        if let action = reviewedServicesAction, configuration.action(with: action.id) != action {
             reviewedServicesWindow.close(); statusItemController?.closeServices(); reviewedServicesAction = nil
         }
-        menu?.refresh()
-        prepareIcons(for: configuration)
+        return refreshMenu(for: configuration)
     }
 
-    private func prepareIcons(for configuration: HostConfiguration) {
+    @discardableResult
+    private func refreshMenu(for configuration: HostConfiguration) -> [MenuSlotPresentation] {
+        let slots = menu?.refresh() ?? makeMenuSlots(from: configuration, for: nil)
         let plugins = InstalledPlugins(registry: registry, resourceAvailability: HostResourceAvailability.missingReason)
         WebsiteIcons.current?.prepare(for: plugins.websites(of: configuration.actions))
         LucideLibrary.prepare(Set(configuration.menu.allItems.compactMap { $0.icon?.lucideName }))
-        PackagePictures.warm(makeMenuSlots(from: configuration))
+        PackagePictures.warm(slots)
+        return slots
     }
 
     private static var cachesDirectory: URL {
         (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "SpinnetHost", isDirectory: true) // Not localized: a folder name
-    }
-
-    private func makeMenuSlots(from configuration: HostConfiguration) -> [MenuSlotPresentation] {
-        makeMenuSlots(from: configuration, for: menu?.currentApp)
     }
 
     private func makeMenuSlots(from configuration: HostConfiguration, for currentApp: CurrentApp?) -> [MenuSlotPresentation] {
@@ -782,7 +774,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func invoke(actionID: ActionID) {
-        guard let action = actions[actionID] else { return }
+        guard let action = currentConfiguration?.action(with: actionID) else { return }
         invoke(action)
     }
 
@@ -941,7 +933,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func presentReviewedServices(package: PluginPackage, action: ActionConfiguration, admission: PluginOwnerAdmission, presentation: ReviewedServicesAddition.Presentation) {
-        guard registry.isCurrent(admission, for: package), actions[action.id] == action, let broker = clipboardBroker else { return }
+        guard registry.isCurrent(admission, for: package), currentConfiguration?.action(with: action.id) == action,
+              let broker = clipboardBroker else { return }
         let registry = registry
         do {
             let source = try PluginPageSource(parsing: .object(["id": .string("services"), "perform": .string(ReviewedToolReads.id),

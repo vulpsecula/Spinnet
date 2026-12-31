@@ -6,11 +6,24 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
     private final class Row: NSObject {
         let copy: ClipboardHistoryCopy?
         var hasPreview: Bool
+        private var measurement: (width: CGFloat, locale: Locale, hasPreview: Bool, height: CGFloat)?
 
         init(_ copy: ClipboardHistoryCopy?) {
             self.copy = copy
             hasPreview = copy.flatMap { ClipboardHistoryCopyPresentation(copy: $0).primary?.imagePreview?.thumbnail }
                 .flatMap(NSImage.init(data:)) != nil
+        }
+
+        @MainActor
+        func height(for width: CGFloat) -> CGFloat {
+            guard let copy else { return 36 }
+            let locale = HostLocalization.locale
+            if let measurement, measurement.width == width, measurement.locale == locale, measurement.hasPreview == hasPreview {
+                return measurement.height
+            }
+            let height = ClipboardHistoryCopyCellView.height(for: copy, width: width, hasPreview: hasPreview)
+            measurement = (width, locale, hasPreview, height)
+            return height
         }
     }
 
@@ -186,8 +199,7 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool { (item as? Row)?.copy != nil }
 
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-        guard let row = item as? Row, let copy = row.copy else { return 36 }
-        return ClipboardHistoryCopyCellView.height(for: copy, width: width - 32, hasPreview: row.hasPreview)
+        (item as? Row)?.height(for: width - 32) ?? 36
     }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {

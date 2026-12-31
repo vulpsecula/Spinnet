@@ -257,16 +257,15 @@ struct SpinnetPluginHelperMain {
         }
     }
 
-    /// Deterministic integration fixture for the Host's helper resource
-    /// boundary. Pages are touched so `phys_footprint` reflects the allocation
-    /// instead of lazily reserving virtual address space.
     private static func occupyMemoryUntilTerminated() -> Never {
         let bytes = 80 * 1024 * 1024
         let allocation = UnsafeMutableRawPointer.allocate(
             byteCount: bytes,
             alignment: MemoryLayout<UInt64>.alignment
         )
-        allocation.initializeMemory(as: UInt8.self, repeating: 0xA5, count: bytes)
+        // Release builds can remove unobserved writes. The resource monitor
+        // needs resident pages to measure this fault with phys_footprint.
+        guard memset_s(allocation, bytes, 0xA5, bytes) == 0 else { exit(70) }
         while true { Thread.sleep(forTimeInterval: 1) }
     }
 }

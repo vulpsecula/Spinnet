@@ -297,7 +297,7 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         override func layout() {
             super.layout()
             glyph.frame = bounds
-            spinner.frame = bounds.insetBy(dx: 3, dy: 3)
+            spinner.frame = bounds.insetForFrame(dx: 3, dy: 3)
         }
     }
 }

@@ -1232,13 +1232,16 @@ final class PluginRuntimeTests: XCTestCase {
         )
         let registry = PluginRegistry()
         try registry.register(package)
-        let sampleCount = LockedCounter()
+        let highSampleCount = LockedCounter()
         let supervisor = PluginRuntimeSupervisor(
             helperURL: helperURL,
             helperArguments: ["--fault-memory"],
             resourceSampler: { processID in
-                sampleCount.increment()
-                return PluginHelperResourceSampler.physFootprint(processID: processID)
+                let bytes = PluginHelperResourceSampler.physFootprint(processID: processID)
+                if let bytes, bytes >= ScriptedActionBudgets.helperPhysFootprintBytes {
+                    highSampleCount.increment()
+                }
+                return bytes
             }
         )
         defer { supervisor.shutdown() }
@@ -1253,7 +1256,7 @@ final class PluginRuntimeTests: XCTestCase {
             return XCTFail("A memory-hungry helper must terminate with a failure")
         }
         XCTAssertEqual(failure.category, .helperTerminated)
-        XCTAssertGreaterThanOrEqual(sampleCount.value, 2)
+        XCTAssertGreaterThanOrEqual(highSampleCount.value, 2)
         XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - startedAt, 4.25)
     }
 
@@ -1787,10 +1790,8 @@ final class PluginRuntimeTests: XCTestCase {
             }
         }
 
-        // The helper built beside this test bundle is the one in its build
-        // configuration. The scan below would take whichever it met first,
-        // and a release helper optimizes `--fault-memory`'s untouched
-        // allocation away, as a release build for measurement leaves one.
+        // Multiple build configurations can coexist in .build. Prefer the
+        // helper built with this test bundle before scanning other products.
         let besideTests = Bundle(for: PluginRuntimeTests.self).bundleURL
             .deletingLastPathComponent().appendingPathComponent("SpinnetPluginHelper")
         if FileManager.default.isExecutableFile(atPath: besideTests.path) {

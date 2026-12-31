@@ -51,7 +51,7 @@ final class MenuLayers {
 
     private var pictures: [Part: Picture] = [:]
     private var otherCount: [Part: Picture] = [:]
-    private var drawnFor: (look: RadialMenuView.Look, size: CGSize, scale: CGFloat, space: CGColorSpace?)?
+    private var drawnFor: (look: RadialMenuView.Look, bounds: CGRect, scale: CGFloat, space: CGColorSpace?)?
     private var colours = KeyColours(palette: .make(dark: false, overGlass: false), space: nil)
 
     private enum Turn: Int {
@@ -310,14 +310,37 @@ final class MenuLayers {
     var pixelsPerPoint: CGFloat?
 
     private func dropStalePictures() {
-        let look = view.look, size = view.bounds.size
+        let look = view.look, bounds = view.bounds
         let scale = pixelsPerPoint ?? view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         let space = view.window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
-        if let drawn = drawnFor, drawn.look == look, drawn.size == size, drawn.scale == scale, drawn.space == space { return }
-        drawnFor = (look, size, scale, space)
-        pictures.removeAll(keepingCapacity: true)
+        if let drawn = drawnFor, drawn.look == look, drawn.scale == scale, drawn.space == space {
+            guard drawn.bounds != bounds else { return }
+            recenterPictures(from: drawn.bounds, to: bounds, scale: scale)
+        } else {
+            pictures.removeAll(keepingCapacity: true)
+        }
+        drawnFor = (look, bounds, scale, space)
         otherCount = [:]
         ahead.removeAll()
+    }
+
+    private func recenterPictures(from old: CGRect, to new: CGRect, scale: CGFloat) {
+        let dx = new.midX - old.midX, dy = new.midY - old.midY
+        guard (dx * scale).rounded() == dx * scale, (dy * scale).rounded() == dy * scale else {
+            pictures.removeAll(keepingCapacity: true)
+            return
+        }
+        // A picture meeting the old canvas edge may be clipped. Hints also
+        // choose their position from the available room around the Menu.
+        let interior = old.insetBy(dx: 0.5 / scale, dy: 0.5 / scale)
+        pictures = pictures.reduce(into: [:]) { kept, pair in
+            let (part, picture) = pair
+            if case .hint = part { return }
+            guard self.scale(of: picture) != nil, interior.contains(picture.rect) else { return }
+            let rect = picture.rect.offsetBy(dx: dx, dy: dy)
+            guard new.contains(rect) else { return }
+            kept[part] = Picture(image: picture.image, rect: rect, subject: picture.subject, layout: picture.layout)
+        }
     }
 
     private func keepPicturesOfOtherCount() {

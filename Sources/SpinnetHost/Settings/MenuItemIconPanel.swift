@@ -687,7 +687,7 @@ final class MenuItemIconHint: HostView {
         let height = size.height.rounded(.up) + 2 * Space.s1
         frame = NSRect(x: pixelRounded(min(max(Space.s2, visible.midX - width / 2), superview.bounds.width - Space.s2 - width)),
                        y: pixelRounded(max(Space.s1, visible.minY - Space.s1 - height)), width: width, height: height)
-        label.frame = bounds.insetBy(dx: Space.s2, dy: Space.s1)
+        label.frame = bounds.insetForFrame(dx: Space.s2, dy: Space.s1)
         isHidden = false
     }
 

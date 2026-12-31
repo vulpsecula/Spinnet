@@ -82,6 +82,17 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         Fixture.wait { abs(scroll.magnification - 0.5) < 0.001 }
     }
 
+    func testZoomingAgainDuringADoubleClickAnimationUsesTheNewMagnification() throws {
+        let (fixture, scroll) = try open(image(1200, 800), size: NSSize(width: 616, height: 444))
+        defer { fixture.close() }
+        let pointer = scroll.contentView.convert(NSPoint(x: 300, y: 200), to: nil)
+        scroll.mouseDown(with: try mouse(.leftMouseDown, at: pointer, clicks: 2, in: fixture.window))
+        scroll.zoomIn()
+        XCTAssertEqual(scroll.magnification, 1.25, accuracy: 0.001)
+        RunLoop.main.run(until: Date().addingTimeInterval(HostMotion.settle.response + 0.1))
+        XCTAssertEqual(scroll.magnification, 1.25, accuracy: 0.001)
+    }
+
     func testCommandScrollZoomsAtThePointer() throws {
         let (fixture, scroll) = try open(image(1200, 800), size: NSSize(width: 616, height: 444))
         defer { fixture.close() }

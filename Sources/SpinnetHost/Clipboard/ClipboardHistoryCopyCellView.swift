@@ -234,13 +234,14 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     }
 
     private static let measuring = HostLabel("", style: ClipboardHistoryControls.body)
+    private static let captionHeight = height("X", style: Controls.caption, width: .infinity, limit: 1)
 
     private static func height(_ text: String, style: HostTextStyle, width: CGFloat, limit: Int) -> CGFloat {
         measuring.style = style
         measuring.lineLimit = limit
         measuring.text = text
+        // The shared measuring label must not retain a clipboard preview.
+        defer { measuring.text = "" }
         return measuring.size(forWidth: max(1, width)).height
     }
-
-    private static var captionHeight: CGFloat { height("X", style: Controls.caption, width: .infinity, limit: 1) }
 }

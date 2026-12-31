@@ -5,6 +5,14 @@ import XCTest
 
 @MainActor
 final class HostComponentGeometryTests: XCTestCase {
+    func testFrameInsetsKeepValidOriginsAndNeverUseANullRectangle() {
+        let rect = CGRect(x: 12, y: 23, width: 40, height: 60)
+        XCTAssertEqual(rect.insetForFrame(dx: 4, dy: 6), rect.insetBy(dx: 4, dy: 6))
+        XCTAssertEqual(rect.insetForFrame(dx: 20, dy: 30), rect.insetBy(dx: 20, dy: 30))
+        XCTAssertEqual(rect.insetForFrame(dx: 21, dy: 0), .zero)
+        XCTAssertEqual(rect.insetForFrame(dx: 0, dy: 31), .zero)
+    }
+
     func testConfirmationGeometry() throws {
         let confirmation = HostConfirmation(title: "Delete all retained clipboard entries?",
             message: "This cannot be undone. Collection and Plugin grants do not change.",

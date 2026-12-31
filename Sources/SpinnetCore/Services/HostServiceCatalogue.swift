@@ -114,7 +114,9 @@ public enum HostServiceCatalogue {
            "operation_failures_at_every_entry_point", "screen_capture_preferences", "namespaced_sdk"]
             .map(PluginInterfaceMember.behaviour)
 
-    public static func operation(_ id: String) -> HostServiceDefinition? { operations.first { $0.id == id } }
+    private static let operationsByID = Dictionary(uniqueKeysWithValues: operations.map { ($0.id, $0) })
+
+    public static func operation(_ id: String) -> HostServiceDefinition? { operationsByID[id] }
 
     public static func ids(replacing service: PluginHostService) -> [String] {
         operations.filter { $0.serviceAdapters.contains(service) }.map(\.id)

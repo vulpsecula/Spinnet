@@ -427,29 +427,32 @@ public final class PluginRegistry {
         lock.lock()
         defer { lock.unlock() }
 
-        return packages.values
-            .filter(\.isVisibleInLibrary)
-            .map { package in
-                MenuItemPreset(
-                    pluginID: package.manifest.id,
-                    name: package.manifest.name,
-                    commands: package.manifest.commands,
-                    declaration: package.manifest.preset,
-                    unavailableReason: unavailableReasonForPreset(of: package.manifest),
-                    needsPluginSettings: needsPluginSettings(package.manifest),
-                    icon: package.manifest.identityIcon,
-                    representedApp: package.manifest.representedApp,
-                    packageRoot: package.rootURL,
-                    tags: package.manifest.vocabularyTags
-                )
-            }
-            .sorted { lhs, rhs in
-                lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            }
+        return packages.values.compactMap(makePreset).sorted { lhs, rhs in
+            lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
     }
 
     public func menuItemPreset(for pluginID: PluginID) -> MenuItemPreset? {
-        menuItemPresets().first { $0.pluginID == pluginID }
+        lock.lock()
+        defer { lock.unlock() }
+        return packages[pluginID].flatMap(makePreset)
+    }
+
+    private func makePreset(_ package: PluginPackage) -> MenuItemPreset? {
+        guard package.isVisibleInLibrary else { return nil }
+        let manifest = package.manifest
+        return MenuItemPreset(
+            pluginID: manifest.id,
+            name: manifest.name,
+            commands: manifest.commands,
+            declaration: manifest.preset,
+            unavailableReason: unavailableReasonForPreset(of: manifest),
+            needsPluginSettings: needsPluginSettings(manifest),
+            icon: manifest.identityIcon,
+            representedApp: manifest.representedApp,
+            packageRoot: package.rootURL,
+            tags: manifest.vocabularyTags
+        )
     }
 
     public func command(

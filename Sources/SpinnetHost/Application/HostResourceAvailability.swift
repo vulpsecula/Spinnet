@@ -8,12 +8,13 @@ enum HostResourceAvailability {
 
     static func missingReason(
         for action: ActionConfiguration,
-        screenshotSettings: ScreenshotSettings
+        screenshotSettings: @autoclosure () -> ScreenshotSettings
     ) -> ActionUnavailableReason? {
-        ActionResourceAvailability.missingReason(
+        if ScreenshotSettings.applies(to: action) { return screenshotSettings().unavailableReason }
+        return ActionResourceAvailability.missingReason(
             for: action,
             applicationExists: applicationExists
-        ) ?? screenshotSettings.unavailableReason(for: action)
+        )
     }
 
     static func resourceExists(

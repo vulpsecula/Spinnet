@@ -9,7 +9,10 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     /// Reading at the very moment an entry expires could still find it.
     private static let expiryMargin: TimeInterval = 0.25
 
-    @Published private(set) var snapshot: ClipboardHistorySnapshot?
+    @Published private(set) var snapshot: ClipboardHistorySnapshot? {
+        didSet { copies = snapshot?.copies ?? [] }
+    }
+    private(set) var copies: [ClipboardHistoryCopy] = []
     @Published private(set) var error: String?
     @Published private(set) var isLoading = false
     @Published private(set) var isLoadingMore = false
@@ -34,7 +37,7 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     init(query: @escaping (Int) throws -> ClipboardHistorySnapshot) { self.query = query }
 
     var canLoadMore: Bool {
-        snapshot?.nextOffset != nil && (snapshot?.copies.count ?? 0) < Self.maximumLoadedCopies
+        snapshot?.nextOffset != nil && copies.count < Self.maximumLoadedCopies
     }
 
     func refresh() {

@@ -3,6 +3,141 @@ import XCTest
 @testable import SpinnetCore
 
 final class ClipboardHistoryTests: XCTestCase {
+    func testReadsSkipDirectoryScansUntilRetentionIsDue() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var now = Date()
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { now })
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        try store.observe(changeCount: 1, content: .init(text: "kept", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        let entry = try XCTUnwrap(store.query().entries.first)
+        let copyID = try XCTUnwrap(entry.copyID)
+        let payloads = directory.appendingPathComponent("clipboard-payloads")
+        // Permit access to known payloads, but not listing the directory.
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: payloads.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloads.path) }
+        now.addTimeInterval(86_399)
+        XCTAssertEqual(try store.query().entries, [entry])
+        XCTAssertEqual(try store.readContent(entryID: entry.id, dataTypes: ["text"], offset: 1, length: 2).data, Data("ep".utf8))
+        XCTAssertEqual(try store.restoration(copyID: copyID).first?.representations.first?.data, Data("kept".utf8))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloads.path)
+        now.addTimeInterval(1)
+        XCTAssertThrowsError(try store.restoration(copyID: copyID))
+        XCTAssertThrowsError(try store.readContent(entryID: entry.id, dataTypes: ["text"], offset: 0, length: 1))
+        XCTAssertTrue(try store.query().entries.isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: payloads.path), [])
+    }
+
+    func testReadsStillReclaimStrayPayloadsAndStagedIndexesWhenTheDirectoriesChange() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("history.json")
+        let store = try ClipboardHistoryStore(fileURL: file)
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        try store.observe(changeCount: 1, content: .init(text: "kept", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        let original = try store.query()
+        for stray in [directory.appendingPathComponent("clipboard-payloads/\(UUID().uuidString)"),
+                      file.appendingPathExtension("pending-\(UUID().uuidString)")] {
+            try Data("stray".utf8).write(to: stray)
+            XCTAssertEqual(try store.query(), original)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: stray.path))
+        }
+    }
+
+    func testFailedCleanupDetectedByAReadIsRetriedWithoutAnotherCopy() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        func observe() throws {
+            try store.observe(changeCount: 1, content: .init(text: "kept", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        }
+        try observe()
+        let original = try store.query()
+        let payloads = directory.appendingPathComponent("clipboard-payloads")
+        let stray = payloads.appendingPathComponent(UUID().uuidString)
+        try Data("stray".utf8).write(to: stray)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: payloads.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloads.path) }
+        XCTAssertThrowsError(try store.query())
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloads.path)
+        try observe()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stray.path))
+        XCTAssertEqual(try store.query(), original)
+    }
+
+    func testPagingCountsOnlyMatchingRepresentationsAndKeepsWholeCopiesTogether() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        let limit = ClipboardHistoryBudgets.maximumCopiesPerPage
+        for number in 0...limit {
+            try store.observe(changeCount: number, contents: [
+                .init(text: "last \(number)", type: .text, itemIndex: 1),
+                .init(text: "https://example.org/\(number)", type: .url, itemIndex: 0),
+                .init(text: "first \(number)", type: .text, itemIndex: 0)
+            ], sourceName: "Notes", sourceBundleID: "notes")
+        }
+        let first = try store.query(dataTypes: ["text"], offset: -1)
+        XCTAssertEqual(first.copies.count, limit)
+        XCTAssertEqual(first.entries.count, limit * 2)
+        XCTAssertNil(first.continuingCopyID)
+        let offset = try XCTUnwrap(first.nextOffset)
+        XCTAssertEqual(offset, limit * 2)
+        let last = try store.query(dataTypes: ["text"], offset: offset)
+        XCTAssertEqual(last.entries.map(\.text), ["first 0", "last 0"])
+        XCTAssertNil(last.nextOffset)
+        XCTAssertNil(last.continuingCopyID)
+        XCTAssertNil(try store.query(dataTypes: [], offset: 0).nextOffset)
+        XCTAssertTrue(try store.query(offset: .max).entries.isEmpty)
+    }
+
+    func testPageByteLimitFollowsEntriesWhenANewCopyMovesTheOldOnes() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        let text = (0..<16).map { (index: Int) in
+            ClipboardContent(text: "Note \(index)", type: .text, itemIndex: index)
+        }
+        try store.observe(changeCount: 1, contents: text, sourceName: "Notes", sourceBundleID: "notes")
+        let initial = try store.query()
+        XCTAssertEqual(initial.entries.count, text.count)
+
+        let preview = ClipboardImagePreview(pixelWidth: 128, pixelHeight: 128,
+            thumbnail: Data(repeating: 1, count: ClipboardHistoryBudgets.maximumThumbnailBytes))
+        let images = (0..<16).map { ClipboardContent(text: "Photo", type: .image, data: Data([UInt8($0)]),
+            format: "public.png", imagePreview: preview, itemIndex: $0) }
+        try store.observe(changeCount: 2, contents: images, sourceName: "Photos", sourceBundleID: "photos")
+        let first = try store.query()
+        let copyID = try XCTUnwrap(first.continuingCopyID)
+        let second = try store.query(offset: XCTUnwrap(first.nextOffset))
+        for page in [first, second] {
+            let bytes = try page.entries.reduce(0) { try $0 + JSONEncoder().encode($1).count }
+            XCTAssertLessThanOrEqual(bytes, ClipboardHistoryBudgets.maximumPageBytes)
+        }
+        XCTAssertEqual(try store.query(), first)
+        XCTAssertEqual(first.appending(second).copies.map { $0.representations.count }, [images.count, text.count])
+        XCTAssertEqual(try store.query(dataTypes: ["text", "text", "unknown"]), initial)
+
+        try store.observe(changeCount: 3, content: .init(text: "Newest", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        let head = try store.query()
+        XCTAssertEqual(head.entries.map(\.text), ["Newest"])
+        let newest = try XCTUnwrap(head.copies.first?.id)
+        let shifted = try store.query(offset: XCTUnwrap(head.nextOffset))
+        XCTAssertEqual(shifted.entries, first.entries)
+        XCTAssertEqual(shifted.continuingCopyID, copyID)
+
+        try store.observe(changeCount: 4, contents: images, sourceName: "Photos", sourceBundleID: "photos")
+        let moved = try store.query()
+        XCTAssertEqual(moved.entries.map(\.id), first.entries.map(\.id))
+        XCTAssertEqual(moved.continuingCopyID, copyID)
+        try store.applyControl(.delete(copyIDs: [copyID, newest]))
+        XCTAssertEqual(try store.query(), initial)
+    }
+
     func testCollectionRequiresConsentAndPersistsOnlySubsequentChanges() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

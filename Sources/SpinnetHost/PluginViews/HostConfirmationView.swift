@@ -566,7 +566,7 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
 
         override func layout() {
             super.layout()
-            paging?.frame = bounds.insetBy(dx: 0, dy: 4)
+            paging?.frame = bounds.insetForFrame(dx: 0, dy: 4)
             guard let title else { return }
             let versionWidth = min(versions?.intrinsicContentSize.width ?? 0, bounds.width * 0.5)
             let titleWidth = max(0, bounds.width - versionWidth - (versionWidth > 0 ? 8 : 0))

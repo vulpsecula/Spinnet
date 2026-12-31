@@ -325,7 +325,7 @@ private final class WelcomeGuideCopies: HostView {
         for (index, row) in rows.enumerated() {
             place(row, in: Self.header + CGFloat(index) * Self.rowHeight, height: Self.rowHeight)
         }
-        selection.frame = chosenRow.insetBy(dx: HostStyle.Settings.Space.s2, dy: 0)
+        selection.frame = chosenRow.insetForFrame(dx: HostStyle.Settings.Space.s2, dy: 0)
     }
 }
 

@@ -65,7 +65,7 @@ public final class HostConfigurationEditor {
     }
 
     public func availability(for actionID: ActionID) -> ActionAvailability? {
-        guard let action = action(with: actionID) else { return nil }
+        guard let action = configuration.action(with: actionID) else { return nil }
         return registry.availability(
             for: action,
             resourceAvailability: resourceAvailability
@@ -180,11 +180,10 @@ public final class HostConfigurationEditor {
         guard let app, base.menu.slots.indices.contains(index) else { return (base, [:]) }
         let slot = base.menu.slots[index]
         guard slot.appOverrides[app] == nil, let item = slot.item else { return (base, [:]) }
-        let actions = Dictionary(uniqueKeysWithValues: base.actions.map { ($0.id, $0) })
         var copiedIDs: [ActionID: ActionID] = [:]
         var copies: [ActionConfiguration] = []
         for actionID in item.boundActionIDs {
-            guard let action = actions[actionID] else { continue }
+            guard let action = base.action(with: actionID) else { continue }
             let copy = try action.with(id: ActionID(UUID().uuidString))
             copiedIDs[actionID] = copy.id
             copies.append(copy)
@@ -230,8 +229,8 @@ public final class HostConfigurationEditor {
         guard item.alias == other.alias, item.icon == other.icon, item.iconColor == other.iconColor, ids.count == otherIDs.count else { return false }
         var mapping: [ActionID: ActionID] = [:]
         for (id, otherID) in zip(ids, otherIDs) {
-            guard let action = configuration.actions.first(where: { $0.id == id }),
-                  let otherAction = otherConfiguration.actions.first(where: { $0.id == otherID }),
+            guard let action = configuration.action(with: id),
+                  let otherAction = otherConfiguration.action(with: otherID),
                   action.doesTheSame(as: otherAction) else { return false }
             mapping[id] = otherID
         }
@@ -645,10 +644,6 @@ public final class HostConfigurationEditor {
             throw ConfigurationError.invalidMenu("Slot order must contain each existing Slot exactly once")
         }
         try replaceConfiguration(actions: configuration.actions, arrangedSlots: order.map { slots[$0] })
-    }
-
-    private func action(with id: ActionID) -> ActionConfiguration? {
-        configuration.actions.first { $0.id == id }
     }
 
     private func makeAvailableAction(

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 @testable import SpinnetCore
 import SpinnetTestSupport
 import XCTest
@@ -471,6 +471,14 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertTrue(settings.menuEditor.placePreset(pluginID: OfficialPlugin.paste.rawValue, at: 0))
         XCTAssertTrue(settings.addToMenuInWelcomeGuide(OfficialPlugin.smartJump))
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [OfficialPlugin.paste.rawValue, OfficialPlugin.smartJump.rawValue])
+    }
+
+    @MainActor
+    func testTheGuideCanLoadItsSymbolsOnThisMac() {
+        for plugin in OfficialPlugin.all {
+            guard let symbol = plugin.symbolName else { continue }
+            XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), plugin.name)
+        }
     }
 
     func testTheGuideShowsEachPluginAsItsPackageDoes() throws {

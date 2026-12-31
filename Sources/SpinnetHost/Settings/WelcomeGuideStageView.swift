@@ -153,11 +153,8 @@ final class WelcomeGuideStageView: HostView {
     override func layout() {
         super.layout()
         guard bounds.width > 0, bounds.height > 0 else { return }
-        if hostEnvironment.settingsStageSpace !== self || hostEnvironment.settingsStage.size != bounds.size {
-            updateHostEnvironment {
-                $0.settingsStage = SettingsStageInfo(size: bounds.size, soft: false)
-                $0.settingsStageSpace = self
-            }
+        if hostEnvironment.settingsStageSpace !== self {
+            updateHostEnvironment { $0.trackSettingsStage(self, soft: false) }
         }
         chip.setStageSpace(self)
         wallpaper.frame = bounds

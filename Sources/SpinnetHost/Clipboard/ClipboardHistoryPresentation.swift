@@ -173,10 +173,9 @@ struct ClipboardHistoryBrowsing: Equatable {
         return ids
     }
 
-    func matches(_ copy: ClipboardHistoryCopy) -> Bool {
+    private func matches(_ copy: ClipboardHistoryCopy, query: String) -> Bool {
         if kind != .all, Self.kind(of: copy) != kind { return false }
         if let application, Self.application(of: copy) != application { return false }
-        let query = text.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return true }
         let presentation = ClipboardHistoryCopyPresentation(copy: copy)
         return copy.representations.contains {
@@ -186,21 +185,19 @@ struct ClipboardHistoryBrowsing: Equatable {
     }
 
     func apply(to copies: [ClipboardHistoryCopy]) -> [ClipboardHistoryCopy] {
-        let shown = copies.filter(matches)
+        let query = text.trimmingCharacters(in: .whitespaces)
+        let shown = query.isEmpty && kind == .all && application == nil
+            ? copies : copies.filter { matches($0, query: query) }
         switch sort {
         case .newest: return shown
         case .oldest: return shown.reversed()
         case .application:
-            return shown.enumerated().sorted { lhs, rhs in
-                let order = Self.application(of: lhs.element).localizedStandardCompare(Self.application(of: rhs.element))
-                return order == .orderedSame ? lhs.offset < rhs.offset : order == .orderedAscending
-            }.map(\.element)
+            return shown.map { (copy: $0, name: Self.application(of: $0)) }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                .map(\.copy)
         case .type:
-            let rank = Dictionary(uniqueKeysWithValues: Kind.allCases.enumerated().map { ($1, $0) })
-            return shown.enumerated().sorted { lhs, rhs in
-                let l = rank[Self.kind(of: lhs.element)] ?? 0, r = rank[Self.kind(of: rhs.element)] ?? 0
-                return l == r ? lhs.offset < rhs.offset : l < r
-            }.map(\.element)
+            let groups = Dictionary(grouping: shown, by: Self.kind(of:))
+            return Kind.allCases.flatMap { groups[$0] ?? [] }
         }
     }
 }

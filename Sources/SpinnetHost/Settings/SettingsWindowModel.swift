@@ -430,7 +430,7 @@ final class SettingsWindowModel: ObservableObject {
 
     func allowAccess(forSlotAt index: Int) {
         guard menuEditor.menuSlots.indices.contains(index), let missing = menuEditor.menuSlots[index].item?.missingAccess,
-              let action = editor.configuration.actions.first(where: { $0.id == missing.action }) else { return }
+              let action = editor.configuration.action(with: missing.action) else { return }
         switch missing.reason {
         case .systemPermissionDenied: privacy.performAction(for: .accessibility, openURL: openURL)
         case .screenRecordingDenied: privacy.performAction(for: .screenRecording, openURL: openURL)

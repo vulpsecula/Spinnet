@@ -121,7 +121,10 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = HostMotion.settle.response
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                animator().setMagnification(clamped(scale), centeredAt: point)
+                // Commit the target now so another gesture starts there while
+                // AppKit animates the clip view's bounds.
+                context.allowsImplicitAnimation = true
+                setMagnification(clamped(scale), centeredAt: point)
             } completionHandler: { [weak self] in
                 MainActor.assumeIsolated { self.map { $0.window?.invalidateCursorRects(for: $0) } }
             }

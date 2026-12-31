@@ -159,16 +159,18 @@ final class MenuPresentationController {
     /// Call after anything the Menu shows may have changed. An open Menu
     /// that still holds the same Menu Items is redrawn in place, with its
     /// selection; only a changed composition closes it.
-    func refresh() {
-        guard let onRefresh else { return }
+    @discardableResult
+    func refresh() -> [MenuSlotPresentation] {
+        guard let onRefresh else { return slots }
         let refreshedSlots = onRefresh(currentApp)
         guard slots.map({ $0.item?.configuration }) == refreshedSlots.map({ $0.item?.configuration }) else {
             // A changed composition must not retarget a gesture already in progress.
             reload(items: refreshedSlots)
-            return
+            return refreshedSlots
         }
         slots = refreshedSlots
         menuView.redraw(slots: refreshedSlots)
+        return refreshedSlots
     }
 
     func applyAppearance(_ appearance: MenuAppearanceConfiguration) {
