@@ -1019,6 +1019,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }, openPluginSettings: showsPluginSettings
             ? { [weak self] in self?.settings.showPluginSettings(package.manifest.id) } : nil,
         openIgnoredApplications: { [weak self] in self?.settings.showClipboardIgnoredApplications() },
+        entryCount: { [weak self] in self?.clipboardStore.copyCount ?? 0 },
         clearHistory: { [weak self] completion in
             guard let self else { completion(localized("Host closed")); return }
             self.settings.clearClipboardHistory(completion: completion)

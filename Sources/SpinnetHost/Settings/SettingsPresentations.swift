@@ -8,7 +8,7 @@ final class SettingsPresentations {
     private enum Sheet: Equatable {
         case agreement(PluginManifest), pluginSettings(PluginManifest), installation(PendingPluginInstallation)
         case removal(PendingPluginRemoval), addRepository, repositoryReview(PendingPluginInstallation)
-        case updateReview(PluginUpdatesModel.Confirmation), collection, welcomeGuide, slot
+        case updateReview(PluginUpdatesModel.Confirmation), collection, clearing(Int), welcomeGuide, slot
         case configurationImport(PendingConfigurationImport)
     }
 
@@ -75,6 +75,7 @@ final class SettingsPresentations {
         if isVisible, let confirmation = model.pluginUpdates.pendingConfirmation { return .updateReview(confirmation) }
         if let pending = model.configurationTransfer.pendingImport { return .configurationImport(pending) }
         if model.clipboardHistory.asksBeforeCollecting { return .collection }
+        if let count = model.clipboardHistory.clearingCount { return .clearing(count) }
         if model.welcomeGuide.isPresented { return .welcomeGuide }
         if model.menuEditor.editingMenuIndex != nil { return .slot }
         return nil
@@ -90,6 +91,7 @@ final class SettingsPresentations {
         case .repositoryReview(let review): model.pluginRepositories.pendingReview == review
         case .updateReview(let confirmation): model.pluginUpdates.pendingConfirmation?.id == confirmation.id
         case .collection: model.clipboardHistory.asksBeforeCollecting
+        case .clearing(let count): model.clipboardHistory.clearingCount == count
         // On a new Mac the guide is open when a configuration file is.
         case .welcomeGuide: model.welcomeGuide.isPresented && model.configurationTransfer.pendingImport == nil
         case .configurationImport(let pending): model.configurationTransfer.pendingImport == pending
@@ -135,6 +137,11 @@ final class SettingsPresentations {
                                                 onDecline: { [model] in model.pluginUpdates.declineConfirmation(confirmation.id) },
                                                 onUpdate: { [model] in model.pluginUpdates.confirmUpdate(confirmation.id) })
             case .collection: ClipboardCollectionSheetViewController(model: model.clipboardHistory)
+            case .clearing(let count):
+                ClipboardHistoryClearSheetViewController(count: count) { [model] answer in
+                    if answer == .confirmed { model.clipboardHistory.confirmClearing() }
+                    else { model.clipboardHistory.cancelClearing() }
+                }
             case .welcomeGuide: WelcomeGuideSheetViewController(model: model, openURL: openURL,
                                                               openAccessibilitySettings: openAccessibilitySettings)
             case .slot: SlotConfigurationSheetViewController(model: model)
@@ -158,6 +165,7 @@ final class SettingsPresentations {
         case .repositoryReview: model.pluginRepositories.cancelReview()
         case .updateReview(let confirmation): model.pluginUpdates.declineConfirmation(confirmation.id)
         case .collection: model.clipboardHistory.cancelCollecting()
+        case .clearing: model.clipboardHistory.cancelClearing()
         case .welcomeGuide: model.welcomeGuide.skip()
         case .configurationImport: model.configurationTransfer.cancelImport()
         case .slot:

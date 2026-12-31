@@ -191,6 +191,66 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: payloads.path), [])
     }
 
+    func testAskingAndCancellingKeepsAnOfferedUndoAndAsksNothingWhenEmpty() throws {
+        let store = try makeStore()
+        let undo = HostUndoPresenter()
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        model.undo = undo
+        model.askBeforeClearing()
+        XCTAssertNil(model.clearingCount, "Nothing to clear, nothing to ask")
+
+        model.collectionEnabled = true
+        settle(model)
+        func copy(_ text: String, _ change: Int) throws {
+            try store.observe(changeCount: change, content: .init(text: text, type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        }
+        try copy("one", 1)
+        model.askBeforeClearing()
+        model.confirmClearing()
+        settle(model)
+        XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
+
+        try copy("two", 2)
+        model.askBeforeClearing()
+        XCTAssertEqual(model.clearingCount, 1)
+        model.cancelClearing()
+        XCTAssertEqual(store.copyCount, 1)
+        XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
+        let restored = expectation(description: "restored")
+        model.onChange = { restored.fulfill() }
+        undo.undo()
+        wait(for: [restored], timeout: 3)
+        XCTAssertEqual(store.copyCount, 2)
+    }
+
+    func testClearingCountsAndDeletesPinnedEntriesAndUndoKeepsThemPinned() throws {
+        let store = try makeStore()
+        let undo = HostUndoPresenter()
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        model.undo = undo
+        model.collectionEnabled = true
+        settle(model)
+        for (index, text) in ["one", "two"].enumerated() {
+            try store.observe(changeCount: index + 1, content: .init(text: text, type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        }
+        let pinned = try XCTUnwrap(store.queryForWindow().copies.last?.id)
+        try store.applyControl(.setPinned(true, copyIDs: [pinned]))
+
+        model.askBeforeClearing()
+        XCTAssertEqual(model.clearingCount, 2)
+        model.confirmClearing()
+        settle(model)
+        XCTAssertEqual(store.copyCount, 0)
+        XCTAssertEqual(undo.shown?.title, "Cleared 2 entries")
+
+        let restored = expectation(description: "restored")
+        model.onChange = { restored.fulfill() }
+        undo.undo()
+        wait(for: [restored], timeout: 3)
+        XCTAssertEqual(store.copyCount, 2)
+        XCTAssertEqual(try store.queryForWindow().copies.filter(\.isPinned).map(\.id), [pinned])
+    }
+
     func testAVetoFromOnWillChangeBlocksTheSubmission() throws {
         struct Refused: LocalizedError {
             var errorDescription: String? { "Baseline could not be reset" }

@@ -248,10 +248,12 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertEqual(clear.role, .destructiveLink)
         XCTAssertEqual(clear.textStyle, HostStyle.Settings.Font.bodyStrong)
         clear.performClick(nil)
-        XCTAssertNil(harness.window.window.attachedSheet)
+        XCTAssertEqual(harness.calls.more, ["ask"], "Nothing is cleared before the answer")
+        XCTAssertTrue(clear.isEnabled, "Cancel leaves the list as it was")
+        harness.calls.confirmed?()
         XCTAssertFalse(clear.isEnabled)
         for index in [3, 4] { send(menu.items[index]) }
-        XCTAssertEqual(harness.calls.more, ["clear", "ignored", "plugin"])
+        XCTAssertEqual(harness.calls.more, ["ask", "clear", "ignored", "plugin"])
         harness.calls.clearCompletion?(nil)
         Fixture.wait { harness.model.snapshot != nil && clear.isEnabled }
     }
@@ -439,6 +441,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         var deleted: [Set<UUID>] = []
         var pins: [(pinned: Bool, ids: Set<UUID>)] = []
         var more: [String] = []
+        var confirmed: (() -> Void)?
         var clearCompletion: ((String?) -> Void)?
         var queries: [Int] { lock.withLock { offsets } }
 
@@ -457,7 +460,10 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         let model = ClipboardHistoryWindowModel(query: query)
         let controller = ClipboardHistoryViewController(model: model, actions: .init(
             turnOnCollection: { calls.more.append("turn on") }, openPluginSettings: { calls.more.append("plugin") },
-            openIgnoredApplications: { calls.more.append("ignored") }, clearHistory: { completion in
+            openIgnoredApplications: { calls.more.append("ignored") }, confirmClearing: { clear in
+                calls.more.append("ask")
+                calls.confirmed = clear
+            }, clearHistory: { completion in
                 calls.more.append("clear")
                 if delayClear { calls.clearCompletion = completion } else { completion(nil) }
             }, restore: { calls.restored.append(($0, $1)) }, open: { calls.opened.append($0.id) },

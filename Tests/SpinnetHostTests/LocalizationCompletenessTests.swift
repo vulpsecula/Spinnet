@@ -397,6 +397,18 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    func testTheQuestionBeforeClearingClipboardHistoryUsesSimplifiedChinese() {
+        HostLocalization.withLanguage(.simplifiedChinese) {
+            let confirmation = ClipboardHistoryClearSheetViewController.confirmation(count: 128)
+            XCTAssertEqual(confirmation.title, "清除剪贴板历史？")
+            XCTAssertEqual(confirmation.message, "将删除全部 128 个条目。8 秒内可以撤销。")
+            XCTAssertEqual(confirmation.confirmTitle, "清除历史")
+            XCTAssertEqual(ClipboardHistoryClearSheetViewController.confirmation(count: 1).message, "将删除 1 个条目。8 秒内可以撤销。")
+        }
+        XCTAssertEqual(ClipboardHistoryClearSheetViewController.confirmation(count: 1).message,
+                       "1 entry will be deleted. You can undo this for 8 seconds.")
+    }
+
     func testTheClipboardHistoryWindowOpensWithItsTitleInSimplifiedChinese() throws {
         _ = NSApplication.shared
         try HostLocalization.withLanguage(.simplifiedChinese) {
@@ -409,7 +421,7 @@ final class LocalizationCompletenessTests: XCTestCase {
                 pluginID: PluginID("com.example.history"),
                 query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { _ in [] },
                 turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-                clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
+                entryCount: { 0 }, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
             defer { controller.close() }
             controller.present()
             let deadline = Date().addingTimeInterval(3)

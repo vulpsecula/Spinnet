@@ -33,6 +33,8 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     @Published var error: String?
     @Published private(set) var asksBeforeCollecting = false
+    /// How many entries the question before clearing names, while it is asked.
+    @Published private(set) var clearingCount: Int?
     @Published private(set) var entryCount = 0
     var undo: HostUndoPresenter?
     @Published var exclusionsFocus: UUID?
@@ -94,6 +96,20 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     func removeExcludedApplication(bundleID: String) {
         setExcludedApplications(excludedApplications.filter { $0 != bundleID })
+    }
+
+    func askBeforeClearing() {
+        guard clearingCount == nil else { return }
+        refreshEntryCount()
+        if entryCount > 0 { clearingCount = entryCount }
+    }
+
+    func cancelClearing() { clearingCount = nil }
+
+    func confirmClearing() {
+        guard clearingCount != nil else { return }
+        clearingCount = nil
+        clear()
     }
 
     func clear(completion: ((String?) -> Void)? = nil) {

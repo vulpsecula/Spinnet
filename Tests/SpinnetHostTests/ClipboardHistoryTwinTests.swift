@@ -110,7 +110,7 @@ final class ClipboardHistoryTwinTests: XCTestCase {
                                 delete: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) })
         -> ClipboardHistoryViewController {
         ClipboardHistoryViewController(model: model, actions: .init(turnOnCollection: {}, openPluginSettings: {},
-            openIgnoredApplications: {}, clearHistory: { $0(nil) }, deleteCopies: delete))
+            openIgnoredApplications: {}, confirmClearing: { $0() }, clearHistory: { $0(nil) }, deleteCopies: delete))
     }
 
     private func compareHistory(_ name: String, model: ClipboardHistoryWindowModel, width: CGFloat = 560,

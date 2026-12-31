@@ -310,8 +310,9 @@ Settings.
 - Scrolling to the end loads more.
 - Collection off → a banner ("Collection is off. Retained entries remain
   readable until they expire.") with "Open Privacy Settings".
-- Clear History clears at once; a toast says how many entries went and offers
-  Undo for 8 seconds.
+- Clear History, here and in Settings, asks first in a sheet that names how
+  many entries go. Cancel or Esc keeps them, Return does nothing. After
+  Clear History a toast says how many entries went and offers Undo for 8 seconds.
 
 ### Errors and repair routes
 

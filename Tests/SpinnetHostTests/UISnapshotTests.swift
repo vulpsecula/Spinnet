@@ -975,9 +975,7 @@ final class UISnapshotTests: XCTestCase {
                               message: "Homebrew runs as you. If macOS needs your password, it asks for it directly; Spinnet never sees it.",
                               confirmTitle: "Upgrade", isDestructive: false, details: details),
              .init(name: "Homebrew", icon: .init(symbolName: "shippingbox")), nil),
-            ("clear", .init(title: "Delete all retained clipboard entries?",
-                            message: "This cannot be undone. Collection and Plugin grants do not change.",
-                            confirmTitle: "Clear History", isDestructive: true), nil, "Clipboard History")
+            ("clear", ClipboardHistoryClearSheetViewController.confirmation(count: 128), nil, localized("Clipboard History"))
         ]
         try eachAppearance { appearance in
             for (name, confirmation, requester, hostName) in cases {
@@ -1220,7 +1218,7 @@ final class UISnapshotTests: XCTestCase {
                 pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
                 query: { _ in snapshot }, restoration: { _ in [] },
                 turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-                clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
+                entryCount: { 0 }, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
             controller.present()
             let deadline = Date().addingTimeInterval(2)
             while controller.model.snapshot == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
@@ -1251,7 +1249,7 @@ final class UISnapshotTests: XCTestCase {
                     pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
                     query: state.query, restoration: { _ in [] },
                     turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-                    clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
+                    entryCount: { 0 }, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
                 controller.present()
                 defer { controller.close() }
                 restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 640))

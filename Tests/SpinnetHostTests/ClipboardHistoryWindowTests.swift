@@ -20,7 +20,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
             pluginID: PluginID("com.example.history"),
             query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
             restoration: { _ in [] }, turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-            clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
+            entryCount: { 0 }, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
         )
         let window = try XCTUnwrap(controller.window)
         defer { controller.close() }
@@ -337,7 +337,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
             },
             restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
             turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-            clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
+            entryCount: { 0 }, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
         )
         defer { controller.close() }
         let window = try XCTUnwrap(controller.window)
@@ -376,8 +376,84 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertTrue(detailIsVisible(), "Space opens the selected copy after refresh")
     }
 
+    @MainActor
+    func testClearHistoryAsksInASheetThatLeavesTheWindowOpen() throws {
+        for pinned in [false, true] {
+            var clears = 0
+            let (controller, _) = try makeWindow(texts: ["alpha", "beta"], clearHistory: { clears += 1; $0(nil) })
+            defer { controller.close() }
+            let window = try XCTUnwrap(controller.window)
+            controller.model.isPinned = pinned
+            let clear = try XCTUnwrap(Self.button("Clear History", in: try XCTUnwrap(window.contentView)))
+            func sheets() -> [NSWindow] { NSApp.windows.filter { $0.sheetParent === window && $0.isVisible } }
+            func ask() throws -> NSWindow {
+                clear.performClick(nil)
+                pump { !sheets().isEmpty }
+                return try XCTUnwrap(sheets().first)
+            }
+
+            var sheet = try ask()
+            XCTAssertTrue(sheet.styleMask.contains(.nonactivatingPanel))
+            XCTAssertEqual(sheet.accessibilityLabel(), "Clear Clipboard History?")
+            XCTAssertTrue(Self.texts(in: try XCTUnwrap(sheet.contentView))
+                .contains("All 2 entries will be deleted. You can undo this for 8 seconds."))
+            clear.performClick(nil)
+            pump()
+            XCTAssertEqual(sheets().count, 1, "Pressing again adds no second sheet")
+            XCTAssertTrue(window.isVisible, "pinned: \(pinned)")
+
+            try key(kVK_Return, "\r", in: sheet)
+            pump()
+            XCTAssertEqual(sheets().count, 1, "Return does nothing")
+            try key(kVK_Escape, "\u{1B}", in: sheet)
+            pump { sheets().isEmpty }
+            XCTAssertTrue(sheets().isEmpty)
+            XCTAssertEqual(clears, 0)
+            XCTAssertTrue(window.isVisible, "Esc closes the sheet alone")
+
+            sheet = try ask()
+            try XCTUnwrap(Self.button("Cancel", in: try XCTUnwrap(sheet.contentView))).performClick(nil)
+            pump { sheets().isEmpty }
+            XCTAssertEqual(clears, 0)
+
+            sheet = try ask()
+            try XCTUnwrap(Self.button("Clear History", in: try XCTUnwrap(sheet.contentView))).performClick(nil)
+            pump { sheets().isEmpty }
+            XCTAssertEqual(clears, 1)
+            XCTAssertTrue(window.isVisible)
+
+            sheet = try ask()
+            controller.close()
+            pump()
+            XCTAssertFalse(sheet.isVisible, "The sheet closes with its window")
+            XCTAssertEqual(clears, 1)
+        }
+    }
+
+    @MainActor
+    func testClearHistoryAsksNothingWhenEmpty() throws {
+        var clears = 0
+        let (controller, _) = try makeWindow(texts: [], clearHistory: { clears += 1; $0(nil) })
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        try XCTUnwrap(Self.button("Clear History", in: try XCTUnwrap(window.contentView))).performClick(nil)
+        pump()
+        XCTAssertFalse(NSApp.windows.contains { $0.sheetParent === window && $0.isVisible })
+        XCTAssertEqual(clears, 0)
+    }
+
+    private static func button(_ title: String, in view: NSView) -> NSButton? {
+        if let button = view as? NSButton, button.title == title { return button }
+        return view.subviews.lazy.compactMap { Self.button(title, in: $0) }.first
+    }
+
+    private static func texts(in view: NSView) -> [String] {
+        ((view as? HostLabel).map { [$0.text] } ?? []) + view.subviews.flatMap(texts)
+    }
+
     private func makeWindow(texts: [String], pins: PluginViewPins = PluginViewPins(defaults: nil),
                             paster: ClipboardHistoryPaster = ClipboardHistoryPaster(), present: Bool = true,
+                            clearHistory: @escaping (@escaping (String?) -> Void) -> Void = { $0(nil) },
                             deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) })
         throws -> (ClipboardHistoryWindow, ClipboardHistoryStore) {
         _ = NSApplication.shared
@@ -398,7 +474,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
             query: { offset in try store.queryForWindow(offset: offset) },
             restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
             turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
-            clearHistory: { $0(nil) }, deleteCopies: deleteCopies,
+            entryCount: { store.copyCount }, clearHistory: clearHistory, deleteCopies: deleteCopies,
             setPinned: settings.setPinned, notify: { _ in }, paster: paster
         )
         if present {

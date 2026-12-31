@@ -291,7 +291,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   at the bottom centre of the screen says what happened and offers Undo for 8 s;
   a new one ends the one before. That place holds for every page, the stage
   pages included. A question comes first only when nothing can put it back, or when there is a real choice, such as keeping a Plugin's data;
-  a Plugin that keeps nothing is removed without one.
+  a Plugin that keeps nothing is removed without one. Clearing the whole
+  Clipboard History is the one exception: a sheet asks first, and the toast
+  still offers Undo. Deleting chosen entries asks nothing.
 - **Notices stand where they are settled**, never in an alert: a Menu Item
   whose access is missing carries a warning mark on its icon, with the way to
   allow it first in its menu, and placing one says so once in a toast with that
@@ -339,8 +341,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   field, have none.
 - **Sheets** (Host Confirmation, the Configuration Sheet): 20 in, a
   `pageTitle` title, then two buttons 8 apart with Cancel on the left. The confirming button is filled: the accent, or
-  `refused` when the action cannot be undone. Return presses the filled
-  button unless the action cannot be undone; Esc always cancels. A sheet is as
+  `refused` when the action cannot be undone or clears the whole Clipboard
+  History. Return presses an accent button and never a `refused` one; Esc
+  always cancels. A sheet is as
   tall as what it holds; what does not fit scrolls between the title and the
   buttons, which stay in place.
 - **Scrolling content** fades at the top and the foot while more lies beyond
