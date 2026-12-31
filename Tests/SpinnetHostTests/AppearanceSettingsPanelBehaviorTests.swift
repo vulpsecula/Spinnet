@@ -171,6 +171,39 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
         }
     }
 
+    func testRepeatedArrowKeysSnapToLargeInOneUndoStep() throws {
+        try withAppearanceModels { appearance, trigger in
+            appearance.menuSize = "135"
+            let panel = makePanel(appearance, trigger)
+            let window = mount(panel)
+            defer { window.close() }
+            window.makeKeyAndOrderFront(nil)
+            let slider = try control(MenuSizeSliderView.self, in: panel).nativeSlider
+            slider.scrollToVisible(slider.bounds)
+            XCTAssertTrue(window.makeFirstResponder(slider))
+            @MainActor func rightArrow(_ type: NSEvent.EventType, repeated: Bool = false) throws -> NSEvent {
+                try XCTUnwrap(NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [.numericPad, .function], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "\u{F703}",
+                    charactersIgnoringModifiers: "\u{F703}", isARepeat: repeated, keyCode: 124))
+            }
+
+            slider.keyDown(with: try rightArrow(.keyDown))
+            let first = slider.doubleValue
+            slider.keyDown(with: try rightArrow(.keyDown, repeated: true))
+            XCTAssertGreaterThan(first, 135)
+            XCTAssertGreaterThan(slider.doubleValue, first)
+            XCTAssertEqual(appearance.menuSize, "135")
+            slider.keyUp(with: try rightArrow(.keyUp))
+            XCTAssertEqual(appearance.menuSize, "Large")
+            appearance.undo()
+            XCTAssertEqual(appearance.menuSize, "135")
+            appearance.undo()
+            XCTAssertEqual(appearance.menuSize, "Medium")
+            XCTAssertFalse(appearance.canUndo)
+        }
+    }
+
     func testPressingTheSliderWithoutMovingItMakesNoUndoStep() throws {
         try withAppearanceModels { appearance, trigger in
             appearance.menuSize = "100"

@@ -36,26 +36,34 @@ extension XCTestCase {
 
     @MainActor
     func drag(_ slider: NSSlider, to x: CGFloat) throws {
-        waitForMouseRelease()
         let window = try XCTUnwrap(slider.window)
-        window.makeKeyAndOrderFront(nil)
         window.contentView?.layoutSubtreeIfNeeded()
         slider.scrollToVisible(slider.bounds)
-        let knob = try XCTUnwrap(slider.cell as? NSSliderCell).knobRect(flipped: slider.isFlipped)
-        guard !knob.isEmpty else { return XCTFail("The native thumb has not been laid out") }
-        let drag = [knob.midX, x].map { NSPoint(x: $0, y: knob.midY) }
-        guard drag.allSatisfy({ slider.visibleRect.contains($0) }) else {
-            return XCTFail("The entire drag must be visible in the slider")
+
+        let original = try XCTUnwrap(slider.cell as? NSSliderCell)
+        let cell = SliderDragCell()
+        cell.minValue = original.minValue
+        cell.maxValue = original.maxValue
+        cell.doubleValue = original.doubleValue
+        cell.numberOfTickMarks = original.numberOfTickMarks
+        cell.isContinuous = original.isContinuous
+        cell.target = original.target
+        cell.action = original.action
+        cell.endX = x
+        slider.cell = cell
+        defer {
+            original.doubleValue = cell.doubleValue
+            slider.cell = original
         }
-        let points = drag.map { slider.convert($0, to: nil) }
-        // Let the native slider track its own drag even when the panel is inactive.
-        try deliverPress(points, in: window) { event in
-            if event.type == .leftMouseDown {
-                slider.mouseDown(with: event)
-            } else {
-                window.sendEvent(event)
-            }
-        }
+        let knob = cell.knobRect(flipped: slider.isFlipped)
+        XCTAssertFalse(knob.isEmpty, "The native thumb must have a frame")
+        let start = NSPoint(x: knob.midX, y: knob.midY)
+        XCTAssertTrue(slider.visibleRect.contains(start))
+        XCTAssertTrue(slider.visibleRect.contains(NSPoint(x: x, y: start.y)))
+        slider.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: slider.convert(start, to: nil), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1)))
     }
 
     @MainActor
@@ -94,6 +102,22 @@ extension XCTestCase {
               next.windowNumber == window.windowNumber, next.eventNumber == number {
             send(try XCTUnwrap(NSApp.nextEvent(matching: mask, until: Date(), inMode: .default, dequeue: true)))
         }
+    }
+}
+
+// Keep mouseDown and AppKit's thumb tracking, without depending on the
+// background window's event queue to deliver a drag before the release.
+private final class SliderDragCell: NSSliderCell {
+    var endX: CGFloat = 0
+
+    override func trackMouse(with event: NSEvent, in cellFrame: NSRect,
+                             of controlView: NSView, untilMouseUp flag: Bool) -> Bool {
+        let start = controlView.convert(event.locationInWindow, from: nil)
+        let end = NSPoint(x: endX, y: start.y)
+        guard let slider = controlView as? NSSlider, startTracking(at: start, in: slider) else { return false }
+        defer { stopTracking(last: start, current: end, in: slider, mouseIsUp: true) }
+        guard continueTracking(last: start, current: end, in: slider) else { return false }
+        return slider.sendAction(slider.action, to: slider.target)
     }
 }
 

@@ -5,6 +5,20 @@ import SpinnetWindowing
 
 @MainActor
 final class SettingsPageKitBehaviorTests: XCTestCase {
+    func testDividerReservesOnePixelWhenMovingBetweenScreens() {
+        let window = DividerTestWindow(contentRect: NSRect(x: 0, y: 0, width: 208, height: 24),
+                                       styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let divider = SettingsRowDividerView()
+        window.contentView?.addSubview(divider)
+        for scale: CGFloat in [1, 2, 1] {
+            window.displayScale = scale
+            divider.viewDidChangeBackingProperties()
+            XCTAssertEqual(divider.intrinsicContentSize.height * scale, 1)
+        }
+    }
+
     func testStageGlassRedrawsAfterScrolling() throws {
         let fixture = makeStage()
         defer { fixture.window.close() }
@@ -168,6 +182,11 @@ final class SettingsPageKitBehaviorTests: XCTestCase {
         let action = try XCTUnwrap(item.action)
         XCTAssertTrue(NSApp.sendAction(action, to: item.target, from: item))
     }
+}
+
+private final class DividerTestWindow: HostWindow {
+    var displayScale: CGFloat = 1
+    override var backingScaleFactor: CGFloat { displayScale }
 }
 
 private final class PlacementTestCanvas: HostView {
