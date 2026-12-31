@@ -43,6 +43,7 @@ struct LucideIcon: Hashable {
     static let chevronDown = LucideIcon("chevron-down", "m6 9 6 6 6-6")
     static let chevronLeft = LucideIcon("chevron-left", "m15 18-6-6 6-6")
     static let chevronRight = LucideIcon("chevron-right", "m9 18 6-6-6-6")
+    static let chevronUp = LucideIcon("chevron-up", "m18 15-6-6-6 6")
     static let chevronsUpDown = LucideIcon("chevrons-up-down", "m7 15 5 5 5-5", "m7 9 5-5 5 5")
     static let circle = LucideIcon("circle", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z")
     static let circleAlert = LucideIcon("circle-alert", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M12 8L12 12", "M12 16L12.01 16")

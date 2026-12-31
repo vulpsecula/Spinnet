@@ -120,6 +120,33 @@ final class MenuAppearanceModelTests: XCTestCase {
         withExtendedLifetime(subscriptions) {}
     }
 
+    func testHubSizePreviewsWithoutSavingUntilReleaseAndTravelsWithAppearance() {
+        let model = MenuAppearanceModel(defaults: defaults)
+        let key = MenuAppearanceConfiguration.hubSizeDefaultsKey
+        var preview: [Double] = [], committed: [Double] = []
+        let subscription = model.menuSizeDrags.sink { preview.append($0.hubSize) }
+        model.onChange = { committed.append($0.hubSize) }
+        XCTAssertEqual(model.hubSize, 100)
+        model.beginMenuSizeAdjustment()
+        for size in [80.0, 80, 125] { model.dragHubSize(to: size) }
+        XCTAssertEqual(preview, [80, 125])
+        XCTAssertEqual(defaults.double(forKey: key), 100)
+        XCTAssertTrue(committed.isEmpty)
+        model.endMenuSizeAdjustment()
+        XCTAssertEqual(committed, [125])
+        XCTAssertEqual(MenuAppearanceModel(defaults: defaults).hubSize, 125)
+        XCTAssertNotNil(SavedPreferences.travelling[key])
+        model.undo()
+        XCTAssertEqual(model.hubSize, 100)
+        XCTAssertFalse(model.canUndo)
+        model.redo()
+        XCTAssertEqual(model.hubSize, 125)
+        model.reset()
+        XCTAssertFalse(model.canReset)
+        XCTAssertEqual(model.hubSize, 100)
+        withExtendedLifetime(subscription) {}
+    }
+
     func testADragBackToWhereItStartedLeavesTheMenuThere() {
         let model = MenuAppearanceModel(defaults: defaults)
         var followed: [String] = []

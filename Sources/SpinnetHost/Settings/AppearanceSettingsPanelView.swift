@@ -9,7 +9,6 @@ final class AppearanceSettingsPanelView: HostView {
     private var shortcutMonitor: Any?
 
     private let theme: AppearanceThemeTiles
-    private let size: MenuSizeControlView
     private let names: AppearanceSegmentGroup
     private let typeface: AppearanceMenuCapsuleButton
     private let typefaces: [String]
@@ -29,7 +28,8 @@ final class AppearanceSettingsPanelView: HostView {
 
         let themes = MenuAppearanceConfiguration.themeOptions
         theme = AppearanceThemeTiles(titles: themes.map { localized(key: $0) }) { appearance.theme = themes[$0] }
-        size = MenuSizeControlView(appearance: appearance)
+        let size = MenuSizeControlView(appearance: appearance)
+        let hub = MenuSizeControlView(appearance: appearance, dimension: .hub)
         let nameOptions = MenuAppearanceConfiguration.menuItemNamesOptions
         names = Self.segments(localized("Menu Item Names"), options: nameOptions, value: appearance.menuItemNames,
                               title: { localized(key: $0) }) { appearance.menuItemNames = $0 }
@@ -74,6 +74,7 @@ final class AppearanceSettingsPanelView: HostView {
         document.insets.bottom = HostStyle.Settings.Space.s2
         let menu = SettingsGroupedRowsView([
             Self.inset(size, horizontal: HostStyle.Settings.Space.s4, vertical: HostStyle.Settings.Space.s2),
+            Self.inset(hub, horizontal: HostStyle.Settings.Space.s4, vertical: HostStyle.Settings.Space.s2),
             AppearanceControlRow(localized("Menu Item Names"), control: names, preferredWidth: 210),
             AppearanceControlRow(localized("Alternate Actions"), control: alternateActions, preferredWidth: 210)
         ])

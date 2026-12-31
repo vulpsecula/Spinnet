@@ -154,6 +154,8 @@ final class RadialMenuView: NSView {
     private let previewScale: CGFloat
     private let previewCanvasDiameter: CGFloat?
     private let drawsAtMenuSize: Bool
+    private var previewScreen: CGRect?
+    private var previewRingSlot: Int?
     var previewRoom: CGFloat? {
         didSet {
             guard previewRoom != oldValue else { return }
@@ -701,6 +703,9 @@ final class RadialMenuView: NSView {
     }
 
     private func previewLayout(for appearance: MenuAppearanceConfiguration) -> RadialMenuLayout {
+        if let previewScreen {
+            return appearance.layout(slotCount: slots.count, alternateActionMode: alternateActionMode, in: previewScreen)
+        }
         let baseLayout = appearance.layout(slotCount: slots.count)
         let fittingScale = previewFittingScale(for: appearance, baseLayout: baseLayout)
         guard fittingScale != 1 else { return baseLayout }
@@ -1285,13 +1290,14 @@ final class RadialMenuView: NSView {
 
     private func slotIndex(at point: CGPoint) -> Int? {
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        guard hypot(point.x - center.x, point.y - center.y) > hubRadius else { return nil }
         return layout.hitTest(point: point, center: center)
     }
 
     private func makeEditorContextMenu(for index: Int) -> NSMenu {
         let slot = slots[index]
-        let menu = NSMenu(title: localized("Slot \(index + 1)"))
-        menu.autoenablesItems = false
+        let menu = HostRowMenu()
+        menu.title = localized("Slot \(index + 1)")
 
         // A menu can deliver its action after the editor has switched Apps or renumbered Slots.
         let app = editedAppID, original = editorSlots
@@ -1471,7 +1477,7 @@ final class RadialMenuView: NSView {
         } else {
             closeAlternateRing()
         }
-        selectedIndex = layout.hitTest(point: point, center: center)
+        selectedIndex = slotIndex(at: point)
         updateAccessibilityValue()
     }
 
@@ -1507,7 +1513,7 @@ final class RadialMenuView: NSView {
     func containsRuntimeAction(at point: CGPoint) -> Bool {
         guard presentationMode == .runtime else { return false }
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        if layout.hitTest(point: point, center: center) != nil { return true }
+        if slotIndex(at: point) != nil { return true }
         guard let itemIndex = alternateRingItemIndex,
               let actions = slots[itemIndex].item?.alternateActions,
               let ring = layout.alternateRing(itemIndex: itemIndex, actionCount: actions.count) else { return false }
@@ -1524,9 +1530,68 @@ final class RadialMenuView: NSView {
         pressedIndex = pressed ? selectedIndex : nil
     }
 
+    func previewAtActualSize(in screen: CGRect, mode: AlternateActionMode, ringSlot next: Int?) {
+        guard isPreview else { return }
+        if previewScreen != screen || alternateActionMode != mode {
+            previewScreen = screen
+            alternateActionMode = mode
+            layout = previewLayout(for: appearanceConfiguration)
+            needsDisplay = true
+        }
+        guard previewRingSlot != next || (next != nil && selectedIndex == nil) else { return }
+        previewRingSlot = next
+        closeAlternateRing()
+        if let next {
+            openAlternateRing(for: next)
+        } else {
+            selectedIndex = hoveredIndex
+            updateAccessibilityValue()
+        }
+        needsDisplay = true
+    }
+
+    // The stage is flipped. Include every configured arc so hovering cannot shift a panned preview.
+    var previewExtent: CGRect {
+        let radius = layout.outerRadius
+        var extent = CGRect(x: -radius, y: -radius, width: 2 * radius, height: 2 * radius)
+        if previewRingSlot != nil {
+            for index in slots.indices {
+                guard let ring = alternateRing(of: index) else { continue }
+                let arc = CGMutablePath()
+                let angle = ring.centerAngle - .pi / 2
+                arc.addArc(center: .zero, radius: ring.outerRadius, startAngle: angle - ring.span / 2,
+                           endAngle: angle + ring.span / 2, clockwise: false)
+                extent = extent.union(arc.boundingBoxOfPath)
+            }
+        }
+        let padding = RadialMenuLayout.defaultOverlayPadding
+        return extent.insetBy(dx: -padding, dy: -padding)
+    }
+
     private func updateHover(at point: CGPoint?) {
         guard !isDemonstration else { return }
         let nextIndex = point.flatMap(slotIndex(at:))
+        if let fallback = previewRingSlot {
+            if let point, let index = alternateRingItemIndex, let ring = alternateRing(of: index),
+               let action = ring.hitTest(point: point, center: CGPoint(x: bounds.midX, y: bounds.midY)) {
+                guard selectedAlternateIndex != action else { return }
+                selectedAlternateIndex = action
+                updateAccessibilityValue()
+                needsDisplay = true
+                return
+            }
+            let index = nextIndex ?? fallback
+            hoveredIndex = nextIndex
+            guard selectedIndex != index || selectedAlternateIndex != nil else { return }
+            if alternateRing(of: index) != nil {
+                openAlternateRing(for: index)
+            } else {
+                closeAlternateRing()
+                selectedIndex = index
+                updateAccessibilityValue()
+            }
+            return
+        }
         guard hoveredIndex != nextIndex else { return }
         hoveredIndex = nextIndex
         needsDisplay = true
@@ -1558,7 +1623,7 @@ final class RadialMenuView: NSView {
     private func syncHoverWithPointer() {
         guard presentationMode == .editor, let window, dragOriginalSlots == nil, incomingBaseSlots == nil else { return }
         let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        let over = bounds.contains(point) ? slotIndex(at: point) : nil
+        let over = bounds.contains(point) && visibleRect.contains(point) ? slotIndex(at: point) : nil
         if hoveredIndex != over {
             updateHover(at: over == nil ? nil : point)
         }
@@ -1978,7 +2043,9 @@ final class RadialMenuView: NSView {
 
     static func unit(_ menuLayout: RadialMenuLayout) -> CGFloat { menuLayout.outerRadius / 213 }
 
-    static func hubRadius(_ menuLayout: RadialMenuLayout) -> CGFloat { menuLayout.outerRadius * 63 / 213 }
+    static func hubRadius(_ menuLayout: RadialMenuLayout) -> CGFloat {
+        menuLayout.innerRadius + MenuAppearanceConfiguration.hubOverlap * unit(menuLayout)
+    }
 
     private static func alternateRingVisibleInnerRadius(_ menuLayout: RadialMenuLayout) -> CGFloat {
         menuLayout.outerRadius * 241 / 213
@@ -2923,14 +2990,17 @@ final class RadialMenuView: NSView {
 
     static func largestEditorHubIconSide(canvasDiameter: CGFloat) -> CGFloat {
         let outerRadius = max((canvasDiameter - 2 * RadialMenuLayout.defaultOverlayPadding) / 2, 1)
-        let scale = outerRadius / 142
-        let layout = RadialMenuLayout(itemCount: 1, innerRadius: 38 * scale, outerRadius: outerRadius,
-                                      itemCenterRadius: MenuAppearanceConfiguration.itemCenterRadiusRatio * 142 * scale)
-        return hubIconSquare(using: layout, in: .zero).width
+        let largest = MenuAppearanceConfiguration(hubSize: MenuAppearanceConfiguration.hubSizeRange.upperBound)
+        let layout = largest.layout(slotCount: 1)
+        return hubIconSide(radius: hubRadius(layout) * outerRadius / layout.outerRadius)
+    }
+
+    private static func hubIconSide(radius: CGFloat) -> CGFloat {
+        (radius * 1.4).rounded(.down)
     }
 
     private static func hubIconSquare(using menuLayout: RadialMenuLayout, in canvas: NSRect) -> NSRect {
-        let side = (hubCircle(using: menuLayout, in: canvas).width / 2 * 1.4).rounded(.down)
+        let side = hubIconSide(radius: hubRadius(menuLayout))
         return NSRect(x: canvas.midX - side / 2, y: canvas.midY - side / 2, width: side, height: side)
     }
 

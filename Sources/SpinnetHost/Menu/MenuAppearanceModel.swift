@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// During a menu-size drag the sizes on the way reach only `menuSizeDrags`; the
+/// During a Menu or Hub drag the sizes on the way reach only `menuSizeDrags`. The
 /// value itself, its saving, its one undo entry and `onChange` wait for
 /// `endMenuSizeAdjustment()`.
 final class MenuAppearanceModel: ObservableObject {
@@ -12,6 +12,10 @@ final class MenuAppearanceModel: ObservableObject {
     @Published var menuSize: String {
         willSet { recordWillChange() }
         didSet { commit(menuSize, forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey) }
+    }
+    @Published private(set) var hubSize: Double {
+        willSet { recordWillChange() }
+        didSet { commit(hubSize, forKey: MenuAppearanceConfiguration.hubSizeDefaultsKey) }
     }
     @Published var menuItemNames: String {
         willSet { recordWillChange() }
@@ -53,12 +57,13 @@ final class MenuAppearanceModel: ObservableObject {
 
     var onChange: ((MenuAppearanceConfiguration) -> Void)?
 
-    var configuration: MenuAppearanceConfiguration { configuration(menuSize: menuSize) }
+    var configuration: MenuAppearanceConfiguration { configuration(menuSize: menuSize, hubSize: hubSize) }
 
-    private func configuration(menuSize: String) -> MenuAppearanceConfiguration {
+    private func configuration(menuSize: String, hubSize: Double) -> MenuAppearanceConfiguration {
         MenuAppearanceConfiguration(
             theme: theme,
             menuSize: menuSize,
+            hubSize: hubSize,
             menuItemNames: menuItemNames,
             font: font,
             fontWeight: fontWeight,
@@ -85,6 +90,7 @@ final class MenuAppearanceModel: ObservableObject {
         saved.save(to: defaults)
         theme = saved.theme
         menuSize = saved.menuSize
+        hubSize = saved.hubSize
         menuItemNames = saved.menuItemNames
         font = saved.font
         fontWeight = saved.fontWeight
@@ -95,12 +101,24 @@ final class MenuAppearanceModel: ObservableObject {
 
     let menuSizeDrags = PassthroughSubject<MenuAppearanceConfiguration, Never>()
     private(set) var draggedMenuSize: String?
+    private(set) var draggedHubSize: Double?
 
     func dragMenuSize(to value: String) {
-        guard menuSizeAdjustmentBefore != nil else { return menuSize = value }
+        guard menuSizeAdjustmentBefore != nil else {
+            if !MenuAppearanceConfiguration.isSameMenuSize(menuSize, value) { menuSize = value }
+            return
+        }
         guard value != draggedMenuSize ?? menuSize else { return }
         draggedMenuSize = value
-        menuSizeDrags.send(configuration(menuSize: value))
+        menuSizeDrags.send(configuration(menuSize: value, hubSize: hubSize))
+    }
+
+    func dragHubSize(to percentage: Double) {
+        let value = MenuAppearanceConfiguration.normalizedHubSize(percentage)
+        guard value != draggedHubSize ?? hubSize else { return }
+        guard menuSizeAdjustmentBefore != nil else { return hubSize = value }
+        draggedHubSize = value
+        menuSizeDrags.send(configuration(menuSize: menuSize, hubSize: value))
     }
 
     func beginMenuSizeAdjustment() {
@@ -114,6 +132,11 @@ final class MenuAppearanceModel: ObservableObject {
         if let dragged = draggedMenuSize {
             draggedMenuSize = nil
             if !MenuAppearanceConfiguration.isSameMenuSize(menuSize, dragged) { menuSize = dragged }
+            menuSizeDrags.send(configuration)
+        }
+        if let dragged = draggedHubSize {
+            draggedHubSize = nil
+            if hubSize != dragged { hubSize = dragged }
             menuSizeDrags.send(configuration)
         }
         menuSizeAdjustmentBefore = nil
@@ -143,7 +166,7 @@ final class MenuAppearanceModel: ObservableObject {
         resetOffer = undoPresenter?.offer(localized("Appearance reset"), HostUndoSteps(undo: { [weak self] in self?.undo() }))
     }
 
-    private func commit(_ value: String, forKey key: String) {
+    private func commit(_ value: Any, forKey key: String) {
         defaults.set(value, forKey: key)
         recordDidChange()
         if !suppressNotifications { onChange?(configuration) }
@@ -185,6 +208,7 @@ final class MenuAppearanceModel: ObservableObject {
         applyingHistory = true
         theme = appearance.theme
         menuSize = appearance.menuSize
+        hubSize = appearance.hubSize
         menuItemNames = appearance.menuItemNames
         font = appearance.font
         fontWeight = appearance.fontWeight

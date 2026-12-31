@@ -1,8 +1,12 @@
 import AppKit
 import XCTest
+@testable import SpinnetHost
 
 extension XCTestCase {
     func assertFollowsTheIconRule(_ menu: NSMenu, file: StaticString = #filePath, line: UInt = #line) {
+        for item in menu.items where item.title.hasPrefix("Remove") || item.title.hasPrefix("Delete") {
+            XCTAssertEqual((item.view as? HostMenuActionRow)?.kind, .removal, "\(item.title) uses the removal style", file: file, line: line)
+        }
         let groups = menu.items.split { $0.isSeparatorItem }.map { group in
             group.filter { item in
                 if #available(macOS 14.0, *), item.isSectionHeader { return false }

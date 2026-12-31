@@ -279,6 +279,10 @@ enum HostStyle {
         static let tertiary = NSColor.tertiaryLabelColor
         static let refused = dynamic(light: 0xC01F2F, dark: 0xFF6B76)
         static let refusedText = dynamic(light: 0x9B1C28, dark: 0xFF8A93)
+        static func removalFill(highlighted: Bool, pressed: Bool) -> NSColor? {
+            guard highlighted else { return nil }
+            return refused.withAlphaComponent(pressed ? 0.24 : 0.18)
+        }
         static func glass(_ opacity: Double) -> NSColor {
             dynamic(light: 0xFFFFFF, dark: 0x2A2C34, lightAlpha: opacity, darkAlpha: min(1, opacity + 0.06))
         }

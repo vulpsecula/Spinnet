@@ -68,6 +68,37 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
         }
     }
 
+    func testHubSizeSnapsOnlyOnReleaseAndAcceptsPreciseInputIndependently() throws {
+        try withAppearanceModels { appearance, trigger in
+            let panel = makePanel(appearance, trigger)
+            let field = try control(NSTextField.self, label: "Hub Size Percentage", in: panel)
+            let slider = try control(MenuSizeSliderView.self, in: XCTUnwrap(field.superview))
+            XCTAssertEqual(slider.nativeSlider.minValue, 60)
+            XCTAssertEqual(slider.nativeSlider.maxValue, 140)
+            XCTAssertTrue(slider.nativeSlider.accessibilityPerformIncrement())
+            XCTAssertEqual(appearance.hubSize, 105)
+            XCTAssertTrue(slider.nativeSlider.accessibilityPerformDecrement())
+            XCTAssertEqual(appearance.hubSize, 100)
+            for (drag, expected) in [(64.0, 60.0), (95, 95), (96, 100), (136, 140)] {
+                slider.onEditingChanged?(true)
+                slider.onValueChanged?(drag)
+                XCTAssertEqual(appearance.draggedHubSize, drag)
+                XCTAssertEqual(field.stringValue, String(Int(drag)))
+                slider.onEditingChanged?(false)
+                XCTAssertEqual(appearance.hubSize, expected)
+            }
+            for (input, expected) in [("101.5", 101.5), ("nan", 101.5), ("42", 60), ("201", 140)] {
+                field.stringValue = input
+                XCTAssertTrue(field.sendAction(field.action, to: field.target))
+                XCTAssertEqual(appearance.hubSize, expected)
+            }
+            XCTAssertEqual(appearance.menuSize, "Medium")
+            let menu = try control(MenuSizeSliderView.self, in: panel)
+            XCTAssertTrue(menu.nativeSlider.accessibilityPerformIncrement())
+            XCTAssertEqual(appearance.menuSize, "105")
+        }
+    }
+
     func testSliderActionsCoalesceAndSnapAtTheEndOfTracking() throws {
         try withAppearanceModels { appearance, trigger in
             let panel = makePanel(appearance, trigger)

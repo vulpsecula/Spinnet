@@ -85,6 +85,10 @@ struct MenuAppearanceConfiguration: Equatable {
     static let menuSizeOptions = Size.allCases.map(\.rawValue)
     static let menuSizeMinimumPercentage = 50.0
     static let menuSizeMaximumPercentage = 150.0
+    static let hubSizeRange = 60.0...140.0
+    static let hubSizeSnapDistance = 4.0
+    static let mediumHubRadius: CGFloat = 63
+    static let hubOverlap: CGFloat = 6
     static let mediumGeometryScale: CGFloat = 1.5
     static let mediumOuterRadius = 142 * mediumGeometryScale
     static let largestOuterRadius = mediumOuterRadius * menuSizeMaximumPercentage / 100
@@ -106,6 +110,7 @@ struct MenuAppearanceConfiguration: Equatable {
     /// accent, the macOS accent colour; launch removes the old value.
     static let retiredAccentDefaultsKey = "appearance.accent"
     static let menuSizeDefaultsKey = "appearance.menu-size"
+    static let hubSizeDefaultsKey = "appearance.hub-size"
     static let menuItemNamesDefaultsKey = "appearance.menu-item-names"
     static let menuItemNamesOptions = MenuItemNames.allCases.map(\.rawValue)
     static let fontDefaultsKey = "appearance.font"
@@ -116,6 +121,7 @@ struct MenuAppearanceConfiguration: Equatable {
 
     let theme: String
     let menuSize: String
+    let hubSize: Double
     let menuItemNames: String
     let font: String
     let fontWeight: String
@@ -124,6 +130,7 @@ struct MenuAppearanceConfiguration: Equatable {
     init(
         theme: String = Theme.system.rawValue,
         menuSize: String = Size.medium.rawValue,
+        hubSize: Double = 100,
         menuItemNames: String = MenuItemNames.iconAndName.rawValue,
         font: String = MenuFont.system.rawValue,
         fontWeight: String = MenuFontWeight.semibold.rawValue,
@@ -131,10 +138,16 @@ struct MenuAppearanceConfiguration: Equatable {
     ) {
         self.theme = Theme(rawValue: theme)?.rawValue ?? Theme.system.rawValue
         self.menuSize = Self.normalizedMenuSize(menuSize)
+        self.hubSize = Self.normalizedHubSize(hubSize)
         self.menuItemNames = MenuItemNames(rawValue: menuItemNames)?.rawValue ?? MenuItemNames.iconAndName.rawValue
         self.font = Self.normalizedFontFamily(font)
         self.fontWeight = MenuFontWeight(rawValue: fontWeight)?.rawValue ?? MenuFontWeight.semibold.rawValue
         self.fontSize = String(Self.normalizedFontSize(fontSize))
+    }
+
+    static func normalizedHubSize(_ value: Double) -> Double {
+        guard value.isFinite else { return 100 }
+        return min(max(value, hubSizeRange.lowerBound), hubSizeRange.upperBound)
     }
 
     static func normalizedFontSize(_ value: String) -> Int {
@@ -245,6 +258,7 @@ struct MenuAppearanceConfiguration: Equatable {
         self.init(
             theme: defaults.string(forKey: Self.themeDefaultsKey) ?? Theme.system.rawValue,
             menuSize: defaults.string(forKey: Self.menuSizeDefaultsKey) ?? Size.medium.rawValue,
+            hubSize: defaults.object(forKey: Self.hubSizeDefaultsKey) as? Double ?? 100,
             menuItemNames: defaults.string(forKey: Self.menuItemNamesDefaultsKey) ?? MenuItemNames.iconAndName.rawValue,
             font: defaults.string(forKey: Self.fontDefaultsKey) ?? MenuFont.system.rawValue,
             fontWeight: defaults.string(forKey: Self.fontWeightDefaultsKey) ?? MenuFontWeight.semibold.rawValue,
@@ -256,6 +270,7 @@ struct MenuAppearanceConfiguration: Equatable {
         defaults.set(theme, forKey: Self.themeDefaultsKey)
         defaults.removeObject(forKey: Self.retiredAccentDefaultsKey)
         defaults.set(menuSize, forKey: Self.menuSizeDefaultsKey)
+        defaults.set(hubSize, forKey: Self.hubSizeDefaultsKey)
         defaults.set(menuItemNames, forKey: Self.menuItemNamesDefaultsKey)
         defaults.set(font, forKey: Self.fontDefaultsKey)
         defaults.set(fontWeight, forKey: Self.fontWeightDefaultsKey)
@@ -323,16 +338,24 @@ struct MenuAppearanceConfiguration: Equatable {
     }
 
     var atMediumSize: MenuAppearanceConfiguration {
-        MenuAppearanceConfiguration(theme: theme, menuSize: Size.medium.rawValue, menuItemNames: menuItemNames,
+        MenuAppearanceConfiguration(theme: theme, menuSize: Size.medium.rawValue, hubSize: hubSize, menuItemNames: menuItemNames,
                                     font: font, fontWeight: fontWeight, fontSize: fontSize)
     }
 
     func layout(slotCount: Int) -> RadialMenuLayout {
-        RadialMenuLayout(
+        let unit = scale / Self.mediumGeometryScale
+        let hubRadius = Self.mediumHubRadius * hubSize / 100
+        let shift = (hubRadius - Self.mediumHubRadius) / 2
+        return RadialMenuLayout(
             itemCount: max(slotCount, 1),
-            innerRadius: 38 * scale,
-            outerRadius: 142 * scale,
-            itemCenterRadius: Self.itemCenterRadiusRatio * 142 * scale
+            innerRadius: (hubRadius - Self.hubOverlap) * unit,
+            outerRadius: Self.mediumOuterRadius * unit,
+            itemCenterRadius: (Self.itemCenterRadiusRatio * Self.mediumOuterRadius + shift) * unit
         )
+    }
+
+    func layout(slotCount: Int, alternateActionMode: AlternateActionMode, in usableFrame: CGRect) -> RadialMenuLayout {
+        let menu = layout(slotCount: slotCount)
+        return alternateActionMode == .alternateRing ? menu.fittingAlternateRing(in: usableFrame) : menu
     }
 }

@@ -20,6 +20,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         var recentUpdates: RecentPluginUpdates.Actions {
             .init(icon: { [editor] in
                 let installed = editor.installedPlugins
+                if let preset = installed.menuItemPreset($0) { return MenuItemIcon(preset: preset) }
                 return installed.manifest($0).map { MenuItemIcon(manifest: $0, packageRoot: installed.packageRoot($0.id)) }
             }, open: openDetails)
         }

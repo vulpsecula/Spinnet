@@ -234,13 +234,15 @@ final class SettingsTextLinkButton: HostFeedbackButton, HostEnvironmentReading {
 }
 
 final class PluginCardIconWell: PluginLibraryLayout {
-    private let icon: MenuItemIconImageView
+    static let side = HostStyle.Settings.Control.sm
+    let icon: MenuItemIconImageView
+    var isHighlighted = false { didSet { refreshLayerColors() } }
 
-    init(_ icon: MenuItemIconImageView) {
-        self.icon = icon
+    init(_ artwork: MenuItemIcon) {
+        icon = MenuItemIconImageView(icon: artwork, side: Self.side, symbolPointSize: 17, tint: .controlAccentColor)
         super.init()
         addSubview(icon)
-        layer?.cornerRadius = HostStyle.Settings.Radius.iconWell
+        layer?.cornerRadius = Self.side / 4
         layer?.cornerCurve = .continuous
         refreshLayerColors()
     }
@@ -248,13 +250,20 @@ final class PluginCardIconWell: PluginLibraryLayout {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func measure(width: CGFloat) -> NSSize {
-        NSSize(width: HostStyle.Settings.Control.sm, height: HostStyle.Settings.Control.sm)
+        NSSize(width: Self.side, height: Self.side)
+    }
+
+    override func hostEnvironmentDidChange() {
+        super.hostEnvironmentDidChange()
+        icon.symbolPointSize = 17 * hostEnvironment.textScale
     }
 
     override func placeContent() { icon.frame = bounds }
 
     override func updateLayerColors() {
-        layer?.backgroundColor = icon.icon.picture?.isTemplate == false ? nil : HostStyle.Settings.fill.cgColor
+        // Keep an accent-coloured symbol legible on the menu selection.
+        let fill = isHighlighted ? NSColor.controlBackgroundColor : HostStyle.Settings.fill
+        layer?.backgroundColor = icon.icon.picture?.isTemplate == false ? nil : fill.cgColor
     }
 }
 

@@ -241,10 +241,7 @@ final class MenuPresentationController {
         showCurrentApp(currentApp, backingScale: screen?.backingScaleFactor ?? 2)
         guard let screen else { return }
         let usable = screen.usableFrame
-        layout = appearanceConfiguration.layout(slotCount: slots.count)
-        if alternateActionMode == .alternateRing {
-            layout = layout.fittingAlternateRing(in: usable)
-        }
+        layout = appearanceConfiguration.layout(slotCount: slots.count, alternateActionMode: alternateActionMode, in: usable)
         menuView.setRuntimeLayout(layout)
         let padding = alternateActionMode == .alternateRing ? layout.alternateRingPadding : RadialMenuLayout.defaultOverlayPadding
         let center = layout.constrainedCenter(for: pointer, in: usable, padding: padding)

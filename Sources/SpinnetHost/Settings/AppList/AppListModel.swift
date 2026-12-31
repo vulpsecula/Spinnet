@@ -46,6 +46,7 @@ final class AppListModel {
     }
 
     enum Highlight: Equatable {
+        case none
         case row(Int)
         case finder
         case removal
@@ -104,7 +105,7 @@ final class AppListModel {
     func moveHighlight(by step: Int) {
         var stops = rows.indices.filter { rows[$0].app != nil }.map(Highlight.row) + [.finder]
         if content.removal != nil { stops.append(.removal) }
-        let current = stops.firstIndex(of: highlight) ?? 0
+        let current = stops.firstIndex(of: highlight) ?? (step > 0 ? -1 : stops.count)
         highlight = stops[min(max(0, current + step), stops.count - 1)]
     }
 

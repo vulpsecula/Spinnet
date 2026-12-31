@@ -1,7 +1,7 @@
 import AppKit
 import SpinnetCore
 
-final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestureRecognizerDelegate, NSViewToolTipOwner, NSMenuDelegate {
+final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestureRecognizerDelegate, NSViewToolTipOwner {
     let preset: MenuItemPreset
     private let onFill: () -> Void
     private let onDetails: (() -> Void)?
@@ -45,8 +45,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         self.onRemove = onRemove
         let awaitsAgreement = preset.unavailableReason == .capabilityDenied
         unavailableOpacity = preset.isAvailable || awaitsAgreement ? 1 : 0.45
-        let icon = MenuItemIconImageView(icon: MenuItemIcon(preset: preset), side: HostStyle.Settings.Control.sm, symbolPointSize: 17, tint: .controlAccentColor)
-        self.icon = icon
+        let well = PluginCardIconWell(MenuItemIcon(preset: preset))
+        icon = well.icon
         let status = updates?.status(for: preset.pluginID)
         let warning = (status == .failed || status == .refused) ? updates?.message(for: preset.pluginID) : nil
         let helpText = preset.localizedUnavailableReason ?? help
@@ -78,7 +78,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         helpWarning = warning
         more = PluginLibraryMoreButton(icon: .ellipsis, label: localized("More Actions for \(preset.name)"),
                                        size: HostStyle.Settings.Control.sm)
-        let well = PluginCardIconWell(icon)
         body = PluginCardBody(icon: well, trailing: trailing, more: more, name: name,
                               locator: PluginSlotLocatorView(slotCount: slotCount, litSlots: slots),
                               place: detail, version: versionLabel)
@@ -114,7 +113,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func hostEnvironmentDidChange() {
-        icon.symbolPointSize = 17 * hostEnvironment.textScale
         updateVersionLabel()
         needsLayout = true
     }
@@ -144,12 +142,10 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = contextMenu()
-        menu.delegate = self
+        menu.onOpen = { [weak self] in self?.isMenuOpen = true }
+        menu.onClose = { [weak self] in self?.isMenuOpen = false }
         return menu
     }
-
-    func menuWillOpen(_ menu: NSMenu) { isMenuOpen = true }
-    func menuDidClose(_ menu: NSMenu) { isMenuOpen = false }
 
     override func accessibilityPerformShowMenu() -> Bool {
         showMenu()
@@ -214,9 +210,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
     @objc private func openDetails() { onDetails?() }
 
-    func contextMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
+    func contextMenu() -> HostRowMenu {
+        let menu = HostRowMenu()
         for item in Self.menuItems(preset, updates: updates, onFill: canFillSelectedSlot ? onFill : nil, onDetails: onDetails,
                                    onSettings: onSettings, onRemove: onRemove) { menu.addItem(item) }
         return menu

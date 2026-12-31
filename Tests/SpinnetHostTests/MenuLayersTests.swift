@@ -522,6 +522,22 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
+    func testHubSizeRedrawsTheCapEvenWhenTheMenusOuterRadiusIsUnchanged() throws {
+        let look = MenuPictures.Look()
+        let view = try MenuPictures.view(look)
+        view.updateEditorSlots(try editorSlots(8), appearance: MenuAppearanceConfiguration(theme: look.theme))
+        display(view)
+        settle(view)
+        let radius = view.geometryLayout.outerRadius
+        for size in [60.0, 140, 100] {
+            view.showMenuSize(of: MenuAppearanceConfiguration(theme: look.theme, hubSize: size))
+            view.updateLayer()
+            settle(view)
+            XCTAssertEqual(view.geometryLayout.outerRadius, radius)
+            try check(view, look, "Hub at \(size)", largest: 32, pixels: 600, mean: 0.4)
+        }
+    }
+
     func testADragOnMenuSizeEndsWithTheMenuDrawnAtThatSize() throws {
         for look in [MenuPictures.Look(), .init(theme: "Dark")] {
             let view = try MenuPictures.view(look), slots = try editorSlots(8)

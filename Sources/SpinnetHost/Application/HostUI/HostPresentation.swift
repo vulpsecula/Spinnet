@@ -223,12 +223,17 @@ final class HostMenuItem: NSMenuItem {
         super.init(title: title, action: #selector(performHostAction), keyEquivalent: keyEquivalent)
         target = self
         if let icon { showIcon(icon) }
+        if icon == .trash2 { view = HostMenuActionRow(item: self, kind: .removal) }
     }
 
     required init(coder: NSCoder) { fatalError("Not supported") }
 
+    override var isEnabled: Bool {
+        didSet { (view as? HostMenuActionRow)?.updateEnabledState() }
+    }
+
     @objc private func performHostAction() {
-        run()
+        if isEnabled { run() }
     }
 }
 

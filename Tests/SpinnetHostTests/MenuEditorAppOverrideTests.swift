@@ -585,7 +585,8 @@ final class MenuEditorAppOverrideTests: XCTestCase {
             slots: [.empty, .empty, .empty], mode: .editor,
             previewScale: MenuEditorModel.previewScale, previewCanvasDiameter: MenuEditorModel.previewCanvasDiameter
         )
-        view.applyAppearance(MenuAppearanceConfiguration(menuSize: "200"))
+        view.applyAppearance(MenuAppearanceConfiguration(menuSize: MenuAppearanceConfiguration.Size.large.rawValue,
+                                                         hubSize: MenuAppearanceConfiguration.hubSizeRange.upperBound))
         view.showEditorCentre(MenuEditorCentre(appName: "Safari", appIcon: NSImage(size: NSSize(width: 8, height: 8))))
         let drawn = try XCTUnwrap(view.hubIconRect)
         let backing = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2

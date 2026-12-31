@@ -270,6 +270,31 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         return try XCTUnwrap(menu.menu(for: event))
     }
 
+    func testHubSizeFollowsTheSliderLiveAndStaysInTheMenuEditor() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
+        model.appearance.menuSize = "Large"
+        let (window, page) = mount(model)
+        defer { window.close() }
+        page.layoutSubtreeIfNeeded()
+        let preview = try XCTUnwrap(page.stage?.menuView)
+        let radius = preview.geometryLayout.outerRadius, hub = preview.hubRadius
+        let slider = try XCTUnwrap(findAll(MenuSizeSliderView.self, in: page.column).first {
+            $0.nativeSlider.accessibilityLabel() == "Hub Size"
+        })
+        slider.onEditingChanged?(true)
+        slider.onValueChanged?(125)
+        XCTAssertEqual(preview.hubRadius, hub * 1.25, accuracy: 0.01)
+        XCTAssertEqual(preview.geometryLayout.outerRadius, radius)
+        XCTAssertEqual(model.appearance.hubSize, 100)
+        slider.onEditingChanged?(false)
+        XCTAssertEqual(model.appearance.hubSize, 125)
+        model.selectPage(.menu)
+        page.layoutSubtreeIfNeeded()
+        let editor = try XCTUnwrap(page.stage?.menuView)
+        XCTAssertEqual(editor.hubRadius / editor.geometryLayout.outerRadius, 63 * 1.25 / 213, accuracy: 0.001)
+    }
+
     func testADragOnMenuSizeLaysOutNothingButTheMenu() throws {
         let model = try makeEditorModeTestModel()
         model.selectPage(.appearance)
@@ -280,8 +305,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let field = try XCTUnwrap(find(MenuSizeControlView.self, in: page.column)?.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable })
         let radius = menu.geometryLayout.outerRadius
 
-        let largest = try XCTUnwrap(menu.previewRoom) / 2
-        func shown(_ percentage: CGFloat) -> CGFloat { radius + (largest - radius) * (percentage - 100) / 50 }
+        func shown(_ percentage: CGFloat) -> CGFloat { radius * percentage / 100 }
 
         slider.onEditingChanged?(true)
         for size in [120.0, 140] {
@@ -468,24 +492,157 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertNil(model.undo.shown, "Another change takes the offer away")
     }
 
-    func testTheAppearancePreviewShowsTheWholeMenuAtEverySize() throws {
+    func testAppearancePreviewsOnlyConfiguredAlternatesAndNeverRunsThem() throws {
         let model = try makeEditorModeTestModel()
         model.selectPage(.appearance)
         let (window, page) = mount(model)
         defer { window.close() }
-        for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 738), NSSize(width: 1_142, height: 1_038)] {
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        model.trigger.alternateActionMode = .alternateRing
+        page.layoutSubtreeIfNeeded()
+        XCTAssertNil(menu.alternateRingItemIndex)
+        let hint = try XCTUnwrap(find(StageHintChipView.self, in: page))
+        XCTAssertEqual(hint.text, "Add Alternate Actions to a Slot to preview the ring.")
+        let editor = model.menuEditor
+        for index in [1, 2] {
+            XCTAssertTrue(editor.placePreset(pluginID: "com.spinnet.fixture", at: index))
+            editor.editingMenuIndex = nil
+        }
+        editor.selectMenuItem(at: 0)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(menu.alternateRingItemIndex, 1)
+        XCTAssertFalse(hint.text.contains("Add Alternate Actions"))
+        XCTAssertEqual(menu.alternateKeyPaths.count, 1)
+        menu.onPrimarySelection = { _ in XCTFail("A preview cannot run the Primary Action") }
+        menu.onAlternateActionSelection = { _, _ in XCTFail("A preview cannot run an Alternate Action") }
+        func event(_ point: CGPoint, _ type: NSEvent.EventType = .mouseMoved) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: menu.convert(point, to: nil), modifierFlags: [],
+                timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        }
+        for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 778)] {
             page.frame.size = size
             var previous: CGFloat = 0
-            for percentage in stride(from: 50, through: 150, by: 10) {
-                model.appearance.menuSize = "\(percentage)"
+            for percentage in [50, 100, 150] {
+                model.appearance.menuSize = String(percentage)
                 page.layoutSubtreeIfNeeded()
-                let stage = try XCTUnwrap(page.stage)
-                let radius = stage.menuView.geometryLayout.outerRadius
-                XCTAssertGreaterThan(radius, previous, "\(percentage)% in \(size)")
-                XCTAssertLessThanOrEqual(radius, stage.bounds.width / 2, "\(percentage)% in \(size)")
-                XCTAssertTrue(page.bounds.contains(stage.frame), "\(percentage)% in \(size): \(stage.frame) in \(page.bounds)")
-                previous = radius
+                let layout = menu.geometryLayout
+                XCTAssertGreaterThan(layout.outerRadius, previous)
+                previous = layout.outerRadius
+                let centre = CGPoint(x: menu.bounds.midX, y: menu.bounds.midY)
+                menu.mouseMoved(with: try event(layout.itemCenter(index: 2, center: centre)))
+                XCTAssertEqual(menu.alternateRingItemIndex, 2)
+                let ring = try XCTUnwrap(layout.alternateRing(itemIndex: 2, actionCount: 1))
+                let point = ring.actionCenter(index: 0, center: centre)
+                menu.mouseMoved(with: try event(point))
+                XCTAssertEqual(menu.selectedAlternateIndex, 0)
+                XCTAssertTrue(menu.bounds.contains(menu.glassShape.boundingBoxOfPath))
+                menu.mouseDown(with: try event(point, .leftMouseDown))
+                menu.mouseUp(with: try event(point, .leftMouseUp))
+                menu.mouseMoved(with: try event(layout.itemCenter(index: 0, center: centre)))
+                XCTAssertNil(menu.alternateRingItemIndex)
+                menu.mouseExited(with: try event(.zero))
+                XCTAssertEqual(menu.alternateRingItemIndex, 1)
+                XCTAssertNil(menu.selectedAlternateIndex)
+                XCTAssertEqual(editor.selectedMenuIndex, 0)
             }
+        }
+        model.trigger.alternateActionMode = .rightClick
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(menu.alternateKeyPaths.isEmpty)
+        model.trigger.alternateActionMode = .alternateRing
+        editor.selectMenuItem(at: 2)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(menu.alternateRingItemIndex, 2)
+        model.selectPage(.menu)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertNil(try XCTUnwrap(page.stage?.menuView).alternateRingItemIndex)
+    }
+
+    func testAppearanceUsesTheRuntimeGeometryIndependentlyOfWindowSize() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let screen = try XCTUnwrap(window.screen ?? NSScreen.main).usableFrame
+        XCTAssertTrue(model.menuEditor.placePreset(pluginID: "com.spinnet.fixture", at: 2))
+        model.menuEditor.editingMenuIndex = nil
+        for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 738), NSSize(width: 1_142, height: 1_038)] {
+            page.frame.size = size
+            for mode in AlternateActionMode.allCases {
+                model.trigger.alternateActionMode = mode
+                for percentage in [50, 85.5, 100, 118, 140, 150] {
+                    model.appearance.menuSize = "\(percentage)"
+                    page.layoutSubtreeIfNeeded()
+                    let layout = model.appearance.configuration.layout(slotCount: menu.slots.count)
+                    let expected = mode == .alternateRing ? layout.fittingAlternateRing(in: screen) : layout
+                    XCTAssertEqual(menu.geometryLayout, expected, "\(percentage)% in \(size), \(mode)")
+                    XCTAssertEqual(menu.convert(menu.discPath.boundingBoxOfPath, to: page).width, 2 * expected.outerRadius, accuracy: 0.01)
+                    XCTAssertEqual(menu.hubRadius, RadialMenuView.hubRadius(expected), accuracy: 0.01)
+                }
+            }
+        }
+    }
+
+    func testAppearancePansOnlyOverflowAndRecentresWhenTheMenuFits() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
+        model.appearance.menuSize = "150"
+        let (window, page) = mount(model)
+        defer { window.close() }
+        page.frame.size = NSSize(width: 622, height: 658)
+        page.layoutSubtreeIfNeeded()
+        let stage = try XCTUnwrap(page.stage)
+        let viewport = try XCTUnwrap(stage.superview as? MenuStageViewport)
+        let original = stage.frame
+        let layout = stage.menuView.geometryLayout
+        XCTAssertEqual(layout.outerRadius, 319.5, accuracy: 0.01)
+        XCTAssertTrue(viewport.canPan)
+        XCTAssertEqual(find(StageHintChipView.self, in: page)?.text, "Actual size · Drag to see more")
+        let centre = NSPoint(x: viewport.bounds.midX, y: viewport.bounds.midY)
+        let hit = try XCTUnwrap(viewport.hitTest(centre))
+        XCTAssertTrue(hit === viewport)
+        func mouse(_ type: NSEvent.EventType, dx: CGFloat, dy: CGFloat) throws -> NSEvent {
+            let location = viewport.convert(NSPoint(x: centre.x + dx, y: centre.y + dy), to: nil)
+            return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        }
+        hit.mouseDown(with: try mouse(.leftMouseDown, dx: 0, dy: 0))
+        hit.mouseDragged(with: try mouse(.leftMouseDragged, dx: 12, dy: -20))
+        XCTAssertEqual(stage.frame, original.offsetBy(dx: 12, dy: -20))
+        hit.mouseDragged(with: try mouse(.leftMouseDragged, dx: 500, dy: 500))
+        XCTAssertEqual(stage.frame.minX, 0, accuracy: 0.5)
+        XCTAssertEqual(stage.frame.minY, 0, accuracy: 0.5)
+        hit.mouseDragged(with: try mouse(.leftMouseDragged, dx: -500, dy: -500))
+        hit.mouseUp(with: try mouse(.leftMouseUp, dx: -500, dy: -500))
+        XCTAssertEqual(stage.frame.maxX, viewport.bounds.maxX, accuracy: 0.5)
+        XCTAssertEqual(stage.frame.maxY, viewport.bounds.maxY - 52, accuracy: 0.5)
+        XCTAssertEqual(stage.menuView.geometryLayout, layout)
+        XCTAssertEqual(stage.backdrop?.origin.x, -stage.frame.minX)
+        page.frame.size = NSSize(width: 960, height: 900)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertFalse(viewport.canPan)
+        XCTAssertEqual(stage.frame.midX, viewport.bounds.midX, accuracy: 0.5)
+        XCTAssertEqual(stage.frame.midY, viewport.bounds.midY + 18, accuracy: 0.5)
+        XCTAssertEqual(stage.menuView.geometryLayout, layout)
+        XCTAssertEqual(find(StageHintChipView.self, in: page)?.text, "Preview in Editor Mode")
+    }
+
+    func testRingPreviewTracksScreenLimitsEvenWithNoAlternates() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
+        model.appearance.menuSize = "150"
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let nominal = model.appearance.configuration.layout(slotCount: menu.slots.count)
+        for height: CGFloat in [720, 1_200, 860] {
+            let screen = CGRect(x: 100, y: 30, width: 1_440, height: height)
+            menu.previewAtActualSize(in: screen, mode: .alternateRing, ringSlot: nil)
+            XCTAssertEqual(menu.geometryLayout, nominal.fittingAlternateRing(in: screen))
+            XCTAssertNil(menu.alternateRingItemIndex)
+            menu.previewAtActualSize(in: screen, mode: .rightClick, ringSlot: nil)
+            XCTAssertEqual(menu.geometryLayout, nominal)
         }
     }
 

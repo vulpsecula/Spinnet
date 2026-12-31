@@ -41,6 +41,7 @@ struct SavedPreferences {
     static let travelling: [String: Kind] = [
         MenuAppearanceConfiguration.themeDefaultsKey: .string,
         MenuAppearanceConfiguration.menuSizeDefaultsKey: .string,
+        MenuAppearanceConfiguration.hubSizeDefaultsKey: .number,
         MenuAppearanceConfiguration.menuSizeScaleDefaultsKey: .number,
         MenuAppearanceConfiguration.menuItemNamesDefaultsKey: .string,
         MenuAppearanceConfiguration.fontDefaultsKey: .string,

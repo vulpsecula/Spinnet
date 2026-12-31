@@ -94,6 +94,13 @@ trigger changes save automatically.
   single-colour icon can take one of nine colours. Spinnet copies chosen
   pictures and removes unused copies on the next launch.
 
+In **Settings → Appearance**, **Menu Size** scales the whole Menu.
+The preview matches the size the Menu opens at on the same display.
+If an edge is out of view, drag the preview to see it. The Menu centres
+itself again when it fits. Use
+**Hub Size** to resize just the centre and its App icon. Drag the slider or
+enter a percentage from 60% to 140%. The default is 100%.
+
 To run a Primary Action, open the Menu outside Settings and click its Menu
 Item. **Settings → Appearance → Alternate Actions** offers two ways to
 reach additional Actions.
@@ -103,7 +110,8 @@ reach additional Actions.
   beyond the Menu Item's outer edge. Click an Action or release over it
   during Click & Drag. Move back inside the Menu or press Esc to close the
   ring. Unavailable Actions stay disabled. Only items with Alternate Actions
-  have a ring.
+  have a ring. In Appearance, choose Alternate Ring to preview it. Move
+  over a Slot to see its Alternate Actions without running them.
 
 ### App Overrides
 
@@ -179,8 +187,9 @@ explain refusals, connection failures and GitHub rate limits. For a retired
 App interface, install the current package from the Marketplace.
 
 The Library summary persists until opened or dismissed. Its options include
-**Show Summary After Updates** and **Recent Updates**. The latter lists the
-last 20 applied updates and failures.
+**Show Summary After Updates** and **Recent Updates**. Recent Updates shows
+the latest five updates or failures. Choose **Show All** to scroll through
+up to 20 records and **Show Fewer** to return to the latest five.
 
 ### Removing Plugins and clearing data
 

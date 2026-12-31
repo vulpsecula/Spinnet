@@ -479,7 +479,8 @@ final class MenuLayers {
     private func isRight(_ picture: Picture?, for part: Part) -> Bool {
         guard let picture else { return false }
         let drawn = picture.layout, now = view.layout
-        guard drawn == now || !part.dependsOnCount && drawn.outerRadius == now.outerRadius else { return false }
+        guard drawn == now || !part.dependsOnCount && drawn.outerRadius == now.outerRadius
+                && drawn.innerRadius == now.innerRadius else { return false }
         return picture.subject == view.subject(of: part)
     }
 

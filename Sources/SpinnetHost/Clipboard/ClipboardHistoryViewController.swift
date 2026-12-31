@@ -252,8 +252,7 @@ final class ClipboardHistoryViewController: HostViewController {
 
     private func menu(for ids: Set<UUID>) -> NSMenu? {
         guard !ids.isEmpty else { return nil }
-        let menu = NSMenu()
-        menu.autoenablesItems = false
+        let menu = HostRowMenu()
         if ids.count == 1, let id = ids.first {
             if let copy = shown.first(where: { $0.id == id }), ClipboardHistoryDetail.opens(copy) {
                 let isImage = ClipboardHistoryDetail.opensImage(copy)

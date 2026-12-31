@@ -3,19 +3,19 @@ import AppKit
 final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     private let appearanceModel: MenuAppearanceModel
     private let slider: MenuSizeSliderView
-    private let titleLabel = HostLabel(localized("Menu Size"), style: HostStyle.Settings.Font.body)
+    private let dimension: MenuSizeSliderView.Dimension
+    private let titleLabel: HostLabel
     private let fieldWell = CALayer()
     private let field = MenuSizePercentageField()
     private let percent = HostLabel("%", style: HostTextStyle(size: 13), color: HostStyle.Chrome.secondary)
     private var isEditingInput = false
     private var isAdjustingSize = false
 
-    init(appearance: MenuAppearanceModel) {
+    init(appearance: MenuAppearanceModel, dimension: MenuSizeSliderView.Dimension = .menu) {
         appearanceModel = appearance
-        slider = MenuSizeSliderView(
-            value: MenuAppearanceConfiguration.menuSizePercentage(from: appearance.menuSize),
-            range: MenuAppearanceConfiguration.menuSizeMinimumPercentage...MenuAppearanceConfiguration.menuSizeMaximumPercentage
-        )
+        self.dimension = dimension
+        titleLabel = HostLabel(dimension.title, style: HostStyle.Settings.Font.body)
+        slider = MenuSizeSliderView(value: dimension.percentage(in: appearance), range: dimension.range, dimension: dimension)
         super.init()
         fieldWell.cornerRadius = HostStyle.Settings.Radius.xs
         fieldWell.cornerCurve = .continuous
@@ -27,7 +27,8 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
         field.alignment = .right
         field.textColor = .textColor
         field.placeholderString = "100"
-        let fieldLabel = localized("Menu Size Percentage")
+        let fieldLabel = dimension.fieldLabel
+        field.fieldLabel = fieldLabel
         field.setAccessibilityLabel(fieldLabel)
         field.cell?.setAccessibilityLabel(fieldLabel)
         field.setAccessibilityTitle(fieldLabel)
@@ -38,7 +39,11 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
 
         slider.onValueChanged = { [weak self] percentage in
             guard let self else { return }
-            appearanceModel.dragMenuSize(to: MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: percentage))
+            if dimension == .hub {
+                appearanceModel.dragHubSize(to: percentage.rounded())
+            } else {
+                appearanceModel.dragMenuSize(to: MenuAppearanceConfiguration.menuSizeValue(forPercentage: percentage))
+            }
             showSize()
         }
         slider.onEditingChanged = { [weak self] in self?.sliderEditingChanged($0) }
@@ -122,7 +127,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     }
 
     private var currentPercentage: Double {
-        MenuAppearanceConfiguration.menuSizePercentage(from: appearanceModel.draggedMenuSize ?? appearanceModel.menuSize)
+        dimension.percentage(in: appearanceModel)
     }
 
     private func sliderEditingChanged(_ editing: Bool) {
@@ -131,8 +136,11 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
         if editing {
             appearanceModel.beginMenuSizeAdjustment()
         } else {
-            let snapped = MenuAppearanceConfiguration.snappedMenuSizePercentage(currentPercentage)
-            appearanceModel.dragMenuSize(to: MenuAppearanceConfiguration.menuSizeValue(forPercentage: snapped))
+            if dimension == .hub {
+                appearanceModel.dragHubSize(to: slider.snappedValue(currentPercentage))
+            } else {
+                appearanceModel.dragMenuSize(to: MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: currentPercentage))
+            }
             appearanceModel.endMenuSizeAdjustment()
             showSize()
         }
@@ -146,8 +154,12 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     @objc private func commitInput() {
         let input = field.currentEditor()?.string ?? field.stringValue
         if let percentage = Double(input.trimmingCharacters(in: .whitespacesAndNewlines)), percentage.isFinite {
-            let value = MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: percentage)
-            if !MenuAppearanceConfiguration.isSameMenuSize(appearanceModel.menuSize, value) { appearanceModel.menuSize = value }
+            if dimension == .hub {
+                appearanceModel.dragHubSize(to: percentage)
+            } else {
+                let value = MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: percentage)
+                if !MenuAppearanceConfiguration.isSameMenuSize(appearanceModel.menuSize, value) { appearanceModel.menuSize = value }
+            }
         }
         syncInput()
         if let editor = field.currentEditor(), editor.string != field.stringValue {
@@ -158,6 +170,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
 
 private final class MenuSizePercentageField: HostPlainTextField {
     var wellFrame: NSRect = .zero
+    var fieldLabel = ""
 
     override func draw(_ dirtyRect: NSRect) {
         guard hostEnvironment.textScale != 1, let context = NSGraphicsContext.current?.cgContext else {
@@ -170,7 +183,7 @@ private final class MenuSizePercentageField: HostPlainTextField {
         context.restoreGState()
     }
 
-    override func accessibilityLabel() -> String? { localized("Menu Size Percentage") }
+    override func accessibilityLabel() -> String? { fieldLabel }
 
     override func accessibilityFrame() -> NSRect {
         guard let window, let superview else { return .zero }

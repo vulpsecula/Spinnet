@@ -86,6 +86,10 @@ setting of Spinnet's own. It marks exactly these things:
 **Status colours report state** as a dot (in a status pill or beside a word)
 or as a stage glyph (a check, a warning sign); the words stay Label or
 Secondary. Destructive titles (Clear History, Remove) use `refusedText`.
+In pop-up and context menus, Remove and Delete use `refusedText` for the
+trash icon and title on a clear background. The pointer or keyboard selection
+adds a `refused` fill at 18% opacity, rising to 24% when pressed. Disabled
+commands use the system disabled text colour on a clear background.
 
 **Icons bring their own colour.** An App icon, a Finder icon, a website's icon
 or a full-colour Plugin Icon is shown as it is. A website's icon is a tile of
@@ -191,6 +195,11 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     badge, count, Plugins, Update All) → search, the Plugin Tags pop-up (All
     Plugins, Updates, each tag in use), Check All for Updates, Library options
     → Plugin cards two to a row, On the Menu then Not on the Menu.
+    Recent Updates shows the latest five records grouped by day. Each row
+    uses the Library card's 28 pt Plugin Icon, even when highlighted. Show
+    All expands the list in place to a maximum height of 300 pt. Show Fewer
+    stays below the scrolling history. A failure anywhere in the history
+    that still needs a retry marks Recent Updates.
   - **The Marketplace**, top down: the repository pop-up, Refresh,
     Repositories → search, the filter pop-up (All Plugins at first, Not
     Installed, Installed) → Published Plugins as a list, one a row, under a
@@ -213,8 +222,20 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   - **Appearance**: the page title is the column's title, and Reset sits
     beside Undo | Redo. The column holds Menu Theme as Visual Choice Tiles,
     then Menu, Menu Font and Settings Window as group cards. The Menu on the
-    stage is whole at every Menu Size: as large as it opens up to Medium, and
-    above that growing towards the stage's edges.
+    stage has the size it opens at on the display containing Settings.
+    Only the display's usable area can limit the Alternate Ring. When the
+    Menu extends beyond the stage, the hint invites dragging to see the
+    rest. The Menu returns to the centre when it fits. In Alternate Ring mode,
+    Appearance previews the selected Slot's Alternate Actions or the first
+    Slot that has them. All configured arcs are within dragging reach.
+    Moving between Slots keeps the Menu in place. A Slot without Alternate Actions
+    shows no ring. If no Slot has Alternate Actions, the stage hint explains
+    how to add them.
+    Hub Size sits below Menu Size. It scales the Hub and the App icon from
+    60% to 140%, with 100% as the default. At Medium the default Hub has a
+    63 pt radius. Slot centres move by half the change in radius so that the
+    Menu's outer edge stays in place. On release the slider snaps within
+    four percentage points of Small, Default or Large. Typed values stay exact.
 - **The Welcome Guide** is a sheet laid out as a stage page: stage left, column
   right, at the same insets. The stage and the footer stay while the column's
   content and what stands on the stage change with the step. The stage shows the

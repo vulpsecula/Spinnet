@@ -48,8 +48,7 @@ class PluginLibraryButton: HostFeedbackButton, HostEnvironmentReading {
     }
 
     func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
+        let menu = HostRowMenu()
         menu.minimumWidth = minimumMenuWidth
         for item in menuItems?() ?? [] { menu.addItem(item) }
         return menu

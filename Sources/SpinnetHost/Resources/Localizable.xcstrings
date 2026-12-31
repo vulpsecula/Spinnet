@@ -304,6 +304,8 @@
     "1 update": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个更新"}}}},
     "Plugin Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件更新"}}}},
     "Preview in Editor Mode": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在编辑模式中预览"}}}},
+    "Actual size · Drag to see more": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "实际大小 · 拖动查看更多"}}}},
+    "Add Alternate Actions to a Slot to preview the ring.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "给槽位添加备选动作，即可预览备选环。"}}}},
     "Update failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新失败"}}}},
     "Needs setup": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "需设置"}}}},
     "More Actions for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 的更多动作"}}}},
@@ -3960,6 +3962,8 @@
         }
       }
     },
+    "Hub Size": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "中心圆大小"}}}},
+    "Hub Size Percentage": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "中心圆大小百分比"}}}},
     "Menu Size": {
       "localizations": {
         "zh-Hans": {

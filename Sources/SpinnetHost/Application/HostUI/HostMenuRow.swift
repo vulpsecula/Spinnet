@@ -1,5 +1,9 @@
 import AppKit
 
+@MainActor protocol HostMenuHighlighting: AnyObject {
+    var isHighlighted: Bool { get set }
+}
+
 class HostRowMenu: NSMenu, NSMenuDelegate {
     var onOpen: () -> Void = {}
     var onClose: () -> Void = {}
@@ -14,12 +18,12 @@ class HostRowMenu: NSMenu, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) { onOpen() }
     func menuDidClose(_ menu: NSMenu) {
-        items.forEach { ($0.view as? HostMenuRow)?.isHighlighted = false }
+        items.forEach { ($0.view as? HostMenuHighlighting)?.isHighlighted = false }
         onClose()
     }
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        for other in items { (other.view as? HostMenuRow)?.isHighlighted = other === item && other.isEnabled }
+        for other in items { (other.view as? HostMenuHighlighting)?.isHighlighted = other === item && other.isEnabled }
     }
 
     func addHeader(_ title: String) {
@@ -37,12 +41,14 @@ class HostRowMenu: NSMenu, NSMenuDelegate {
             ?? NSMenuItem(title: content.title, action: nil, keyEquivalent: "")
         item.isEnabled = perform != nil
         item.setAccessibilityLabel(content.spokenText)
-        item.view = HostMenuRow(content)
+        let row = HostMenuRow(content)
+        if content.usesLibraryIcon { row.setAvailable(perform != nil) }
+        item.view = row
         addItem(item)
     }
 }
 
-final class HostMenuRow: HostView {
+final class HostMenuRow: HostView, HostMenuHighlighting {
     struct Content {
         enum Trailing {
             case none
@@ -58,6 +64,7 @@ final class HostMenuRow: HostView {
         var help: String?
         var trailing = Trailing.none
         var opensOnClick = true
+        var usesLibraryIcon = false
 
         var spokenText: String {
             guard case .text(let text) = trailing else { return [title, news].joined(separator: ", ") }
@@ -74,10 +81,13 @@ final class HostMenuRow: HostView {
     static let maximumWidth: CGFloat = 340
 
     let content: Content
+    var onChoose: (() -> Bool)?
+    private(set) var isAvailable = true
     var isHighlighted = false { didSet { if isHighlighted != oldValue { showHighlight() } } }
 
     private let highlight = HostView()
-    private let badge: PluginBadgeView
+    private let badge: NSView
+    private var iconSide: CGFloat { content.usesLibraryIcon ? PluginCardIconWell.side : Self.badgeSide }
     private let title: HostLabel
     private let news: HostLabel
     private let dot = HostView()
@@ -87,7 +97,11 @@ final class HostMenuRow: HostView {
 
     init(_ content: Content) {
         self.content = content
-        badge = PluginBadgeView(side: Self.badgeSide, icon: content.icon)
+        if content.usesLibraryIcon {
+            badge = PluginCardIconWell(content.icon ?? .neutral)
+        } else {
+            badge = PluginBadgeView(side: Self.badgeSide, icon: content.icon)
+        }
         title = HostLabel(content.title, style: HostStyle.Settings.Font.body)
         news = HostLabel(content.news, style: HostTextStyle(size: 11, monospacedDigit: true), color: HostStyle.Chrome.secondary)
         super.init()
@@ -136,9 +150,9 @@ final class HostMenuRow: HostView {
     private var fittingWidth: CGFloat {
         let text = max(title.intrinsicContentSize.width, news.intrinsicContentSize.width + dotSpace)
         let tail = trailingWidth
-        let width = 2 * (Self.sideInset + Self.padding) + Self.badgeSide + HostStyle.Settings.Space.s2 + text
+        let width = 2 * (Self.sideInset + Self.padding) + iconSide + HostStyle.Settings.Space.s2 + text
             + (tail > 0 ? HostStyle.Settings.Space.s4 + tail : 0)
-        return min(Self.maximumWidth, max(Self.minimumWidth, ceil(width)))
+        return min(Self.maximumWidth, max(content.usesLibraryIcon ? 272 : Self.minimumWidth, ceil(width)))
     }
 
     private var dotSpace: CGFloat { dot.isHidden ? 0 : 6 + HostStyle.Settings.glyphGap }
@@ -149,13 +163,20 @@ final class HostMenuRow: HostView {
         return lock.isHidden ? 0 : lock.size
     }
 
+    func setAvailable(_ available: Bool) {
+        isAvailable = available
+        setAccessibilityEnabled(available)
+        alphaValue = available ? 1 : 0.45
+    }
+
     private func showHighlight() {
         highlight.isHidden = !isHighlighted
         let onAccent = NSColor.alternateSelectedControlTextColor
         title.textColor = isHighlighted ? onAccent : .labelColor
         for label in [news, time] { label.textColor = isHighlighted ? onAccent : HostStyle.Chrome.secondary }
         lock.color = isHighlighted ? onAccent : HostStyle.Chrome.secondary
-        badge.isHighlighted = isHighlighted
+        (badge as? PluginBadgeView)?.isHighlighted = isHighlighted
+        (badge as? PluginCardIconWell)?.isHighlighted = isHighlighted
         refreshLayerColors()
     }
 
@@ -169,7 +190,7 @@ final class HostMenuRow: HostView {
         highlight.frame = bounds.insetForFrame(dx: Self.sideInset, dy: 0)
         let start = Self.sideInset + Self.padding
         let end = bounds.width - start
-        badge.frame = NSRect(x: start, y: (bounds.height - Self.badgeSide) / 2, width: Self.badgeSide, height: Self.badgeSide)
+        badge.frame = NSRect(x: start, y: (bounds.height - iconSide) / 2, width: iconSide, height: iconSide)
         let tail = trailingWidth
         if let button {
             let height = button.intrinsicContentSize.height
@@ -196,6 +217,8 @@ final class HostMenuRow: HostView {
     override func accessibilityChildren() -> [Any]? { button.map { [$0] } ?? [] }
 
     private func choose() -> Bool {
+        guard isAvailable else { return false }
+        if let onChoose { return onChoose() }
         guard let item = enclosingMenuItem, item.isEnabled, let menu = item.menu else { return false }
         menu.cancelTracking()
         menu.performActionForItem(at: menu.index(of: item))

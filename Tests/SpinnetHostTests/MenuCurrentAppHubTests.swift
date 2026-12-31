@@ -64,6 +64,24 @@ final class MenuCurrentAppHubTests: XCTestCase {
         }
     }
 
+    func testResizingTheHubMovesSlotCentresAndHitTargetsWithoutResizingTheMenu() throws {
+        let view = RadialMenuView(slots: Array(repeating: .empty, count: 8))
+        view.showCurrentApp(Self.safari, icon: Self.redIcon())
+        for size in [60.0, 100, 125, 140] {
+            let appearance = MenuAppearanceConfiguration(menuSize: "Large", hubSize: size)
+            XCTAssertEqual(appearance.atMediumSize.hubSize, size)
+            view.applyAppearance(appearance)
+            let hub = 63 * size / 100
+            XCTAssertEqual(view.geometryLayout.outerRadius, 213 * 1.5, accuracy: 0.01)
+            XCTAssertEqual(view.hubRadius, hub * 1.5, accuracy: 0.01)
+            XCTAssertEqual(view.geometryLayout.itemCenterRadius, (148 + (hub - 63) / 2) * 1.5, accuracy: 0.01)
+            XCTAssertEqual(try XCTUnwrap(view.hubIconRect).width, floor(view.hubRadius * 1.4))
+            let edge = CGPoint(x: view.bounds.midX + view.hubRadius, y: view.bounds.midY)
+            XCTAssertFalse(view.containsRuntimeAction(at: CGPoint(x: edge.x - 1, y: edge.y)))
+            XCTAssertTrue(view.containsRuntimeAction(at: CGPoint(x: edge.x + 8, y: edge.y)))
+        }
+    }
+
     func testTheCentreNamesTheCurrentAppToVoiceOver() {
         let view = RadialMenuView(slots: [.empty, .empty])
         XCTAssertEqual(view.accessibilityLabel(), "Spinnet Menu")

@@ -850,6 +850,22 @@ final class EditorModeMenuTests: XCTestCase {
         assertFollowsTheIconRule(menu)
         let deleteItem = try XCTUnwrap(menu.items.first { $0.title == "Delete Slot" })
         XCTAssertTrue(deleteItem.isEnabled)
+        let row = try XCTUnwrap(deleteItem.view as? HostMenuActionRow)
+        let title = try XCTUnwrap(row.subviews.compactMap { $0 as? HostLabel }.first)
+        let icon = try XCTUnwrap(row.subviews.compactMap { $0 as? HostIconView }.first)
+        let background = try XCTUnwrap(row.subviews.compactMap { $0 as? HostView }.first?.layer)
+        XCTAssertEqual(title.textColor, HostStyle.Chrome.refusedText)
+        XCTAssertEqual(icon.color, title.textColor)
+        XCTAssertNil(background.backgroundColor)
+        menu.delegate?.menu?(menu, willHighlight: deleteItem)
+        XCTAssertEqual(try XCTUnwrap(background.backgroundColor).alpha, 0.18, accuracy: 0.001)
+        row.pointerFeedback?.pressed = true
+        XCTAssertEqual(try XCTUnwrap(background.backgroundColor).alpha, 0.24, accuracy: 0.001)
+        menu.delegate?.menu?(menu, willHighlight: nil)
+        XCTAssertNil(background.backgroundColor)
+        XCTAssertEqual(title.textColor, HostStyle.Chrome.refusedText)
+        XCTAssertEqual(icon.color, title.textColor)
+        XCTAssertNil(menu.item(withTitle: "Edit Slot")?.view)
 
         _ = NSApp.sendAction(
             try XCTUnwrap(deleteItem.action),
@@ -885,6 +901,9 @@ final class EditorModeMenuTests: XCTestCase {
                                appearance: MenuAppearanceConfiguration(), editedAppID: AppBundleIdentifier(validating: "com.apple.Safari"))
         let last = try XCTUnwrap(view.menu(for: event)?.item(withTitle: "Delete Slot"))
         XCTAssertFalse(last.isEnabled)
+        let disabled = try XCTUnwrap(last.view as? HostMenuActionRow)
+        XCTAssertFalse(disabled.accessibilityPerformPress())
+        XCTAssertEqual(disabled.subviews.compactMap { $0 as? HostLabel }.first?.textColor, .disabledControlTextColor)
         XCTAssertEqual(last.toolTip, "A Menu must contain at least one Slot")
     }
 

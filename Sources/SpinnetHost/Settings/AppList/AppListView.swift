@@ -44,6 +44,10 @@ final class AppListView: HostView, NSTextFieldDelegate {
         for view in [search, scroll, empty, finderLine, finder, removalLine, removal] as [NSView] { addSubview(view) }
         wire(finder, .finder) { [weak self] in self?.onFinder() }
         wire(removal, .removal) { [weak self] in self?.onRemoval() }
+        removal.onLeave = { [weak self] in
+            guard let self, model.highlight == .removal else { return }
+            highlight(.none)
+        }
         reload(scrolls: true)
     }
 
@@ -151,6 +155,7 @@ final class AppListView: HostView, NSTextFieldDelegate {
 
     func chooseHighlighted() {
         switch model.highlight {
+        case .none: return
         case .row(let index):
             guard model.rows.indices.contains(index), let app = model.rows[index].app else { return }
             choose(app, mark: model.rows[index].mark)
@@ -183,6 +188,7 @@ final class AppListView: HostView, NSTextFieldDelegate {
         showHighlight(scrolls: true)
         let name: String
         switch model.highlight {
+        case .none: return
         case .row: name = model.highlightedApp?.name ?? ""
         case .finder: name = localized("Choose in Finder")
         case .removal: name = model.content.removal?.title ?? ""
@@ -220,6 +226,7 @@ final class AppListRowView: HostView {
     private static let iconSide: CGFloat = 20
 
     var onPoint: () -> Void = {}
+    var onLeave: () -> Void = {}
     var onChoose: () -> Void = {}
     var isHighlighted = false { didSet { if isHighlighted != oldValue { showHighlight() } } }
 
@@ -229,6 +236,7 @@ final class AppListRowView: HostView {
     private let detail = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private var mark: HostIconView?
     private let isDestructive: Bool
+    private var isPressed = false { didSet { if isDestructive { refreshLayerColors() } } }
 
     convenience init(app: ListedApp, row: AppListModel.Row) {
         self.init(title: app.name, detail: row.detail)
@@ -267,6 +275,7 @@ final class AppListRowView: HostView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(title)
+        refreshLayerColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -281,16 +290,22 @@ final class AppListRowView: HostView {
     private var markColor: NSColor?
 
     private func showHighlight() {
+        if isDestructive {
+            refreshLayerColors()
+            return
+        }
         let onAccent = NSColor.alternateSelectedControlTextColor
-        title.textColor = isHighlighted ? onAccent : isDestructive ? HostStyle.Chrome.refusedText : .labelColor
+        title.textColor = isHighlighted ? onAccent : .labelColor
         detail.textColor = isHighlighted ? onAccent : HostStyle.Chrome.secondary
-        glyph?.color = isHighlighted ? onAccent : isDestructive ? HostStyle.Chrome.refusedText : HostStyle.Chrome.label
+        glyph?.color = isHighlighted ? onAccent : HostStyle.Chrome.label
         if let markColor { mark?.color = isHighlighted ? onAccent : markColor }
         refreshLayerColors()
     }
 
     override func updateLayerColors() {
-        layer?.backgroundColor = isHighlighted ? HostStyle.accent.cgColor : nil
+        layer?.backgroundColor = isDestructive
+            ? HostStyle.Chrome.removalFill(highlighted: isHighlighted, pressed: isPressed)?.cgColor
+            : isHighlighted ? HostStyle.accent.cgColor : nil
     }
 
     override func layout() {
@@ -322,10 +337,24 @@ final class AppListRowView: HostView {
         trackPointer(.mouseMoved)
     }
 
-    override func mouseEntered(with event: NSEvent) {}
+    override func mouseEntered(with event: NSEvent) {
+        if isDestructive { onPoint() }
+    }
+    override func mouseExited(with event: NSEvent) {
+        isPressed = false
+        onLeave()
+    }
     override func mouseMoved(with event: NSEvent) { onPoint() }
-    override func mouseDown(with event: NSEvent) { onPoint() }
+    override func mouseDown(with event: NSEvent) {
+        isPressed = true
+        onPoint()
+    }
+    override func mouseDragged(with event: NSEvent) {
+        isPressed = bounds.contains(convert(event.locationInWindow, from: nil))
+        if isDestructive { isPressed ? onPoint() : onLeave() }
+    }
     override func mouseUp(with event: NSEvent) {
+        isPressed = false
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onChoose() }
     }
 

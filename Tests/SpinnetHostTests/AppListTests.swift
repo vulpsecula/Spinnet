@@ -57,6 +57,28 @@ final class AppListTests: XCTestCase {
         XCTAssertEqual(names(refusing), [])
     }
 
+    func testRemovalLosesOnlyItsFillWhenThePointerLeaves() throws {
+        let title = "Remove Safari’s Menu"
+        let model = AppListModel(catalog: catalog()) { AppListContent(removal: .init(title: title, perform: {})) }
+        let view = AppListView(model: model, listHeight: 208)
+        var removed = false
+        view.onRemoval = { removed = true }
+        let row = try XCTUnwrap(view.subviews.compactMap { $0 as? AppListRowView }.first { $0.accessibilityLabel() == title })
+        let layer = try XCTUnwrap(row.layer)
+        XCTAssertNil(layer.backgroundColor)
+        row.mouseEntered(with: NSEvent())
+        XCTAssertEqual(try XCTUnwrap(layer.backgroundColor).alpha, 0.18, accuracy: 0.001)
+        row.mouseExited(with: NSEvent())
+        XCTAssertNil(layer.backgroundColor)
+        XCTAssertEqual(row.subviews.compactMap { $0 as? HostLabel }.first?.textColor, HostStyle.Chrome.refusedText)
+        XCTAssertEqual(row.subviews.compactMap { $0 as? HostIconView }.first?.color, HostStyle.Chrome.refusedText)
+        view.chooseHighlighted()
+        XCTAssertFalse(removed)
+        _ = view.control(view.search.field, textView: NSTextView(), doCommandBy: #selector(NSResponder.moveUp(_:)))
+        XCTAssertEqual(model.highlight, .removal)
+        XCTAssertEqual(try XCTUnwrap(layer.backgroundColor).alpha, 0.18, accuracy: 0.001)
+    }
+
     func testArrowsVisitTheAppsThenFinderThenTheRemoval() {
         let model = AppListModel(catalog: catalog(running: [safari], installed: [notes])) {
             AppListContent(removal: .init(title: "Remove", perform: {}))

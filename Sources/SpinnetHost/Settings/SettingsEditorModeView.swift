@@ -13,7 +13,8 @@ final class SettingsEditorModeView: HostView {
     private var stageIsDirty = true
     private(set) var stage: MenuEditorStageView?
 
-    private let stageGroup = PluginLibraryLayout()
+    private let stageGroup = MenuStageViewport()
+    private var previewScreen: CGRect?
     let column = PluginLibraryLayout()
     private let hint = StageHintChipView()
     private let removeWell = SlotRemoveWellView()
@@ -30,6 +31,7 @@ final class SettingsEditorModeView: HostView {
         super.init()
         setAccessibilityElement(false)
         stageGroup.group(localized("Editor Mode"))
+        stageGroup.clipsToBounds = true
         for view in [stageGroup, hint, removeWell] { addSubview(view) }
         removeWell.isHidden = true
 
@@ -46,6 +48,7 @@ final class SettingsEditorModeView: HostView {
         menuSizeDrags = model.appearance.menuSizeDrags.sink { [weak self] appearance in
             guard let self, page == .appearance else { return }
             stage?.menuView.showMenuSize(of: appearance)
+            placeAppearancePreview()
         }
         applyModelState()
     }
@@ -58,6 +61,7 @@ final class SettingsEditorModeView: HostView {
         guard page == nil || superview != nil else { return }
         let changedPage = page != model.page
         if changedPage {
+            stageGroup.clearPreview()
             stage?.removeFromSuperview()
             stage = nil
             panel?.removeFromSuperview()
@@ -133,11 +137,17 @@ final class SettingsEditorModeView: HostView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        let centre = NotificationCenter.default
+        centre.removeObserver(self, name: NSWindow.didChangeScreenNotification, object: nil)
+        centre.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        previewScreen = nil
         if let shortcutMonitor {
             NSEvent.removeMonitor(shortcutMonitor)
             self.shortcutMonitor = nil
         }
-        if window != nil {
+        if let window {
+            centre.addObserver(self, selector: #selector(screenChanged), name: NSWindow.didChangeScreenNotification, object: window)
+            centre.addObserver(self, selector: #selector(screenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
             // Route Slot history before the main menu's text editing shortcuts.
             shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, let window = self.window, window.isKeyWindow, event.window === window,
@@ -147,6 +157,11 @@ final class SettingsEditorModeView: HostView {
             if page == .menu { refreshLibraryPermissions() }
             updateDragViews(animated: false)
         }
+    }
+
+    @objc private func screenChanged() {
+        previewScreen = nil
+        if page == .appearance { needsLayout = true }
     }
 
     deinit {
@@ -177,17 +192,21 @@ final class SettingsEditorModeView: HostView {
         let centre = CGPoint(x: pixelRounded(size.width / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))
         let canvas = max(1, min(Self.largestCanvas, 2 * min(centre.x, size.width - centre.x, centre.y, size.height - centre.y)))
-        let menuRoom = isMenuPage ? RadialMenuView.roomForHint(in: canvas)
-            : max(1, min(canvas - 2 * RadialMenuLayout.defaultOverlayPadding, 2 * (size.height - centre.y - 52)))
-        let backdrop = MenuEditorStageView.Backdrop(size: size,
-            origin: CGPoint(x: canvas / 2 - centre.x, y: canvas / 2 - centre.y),
-            dark: effectiveAppearance.isDark)
-        updateStage(canvas: canvas, backdrop: backdrop, editing: isMenuPage)
-        stage?.menuView.previewRoom = menuRoom
-        stageGroup.frame = centred(NSSize(width: canvas, height: canvas), at: centre)
-        stage?.frame = stageGroup.bounds
-
-        hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - (isMenuPage ? 33.5 : 30)))
+        updateStage(canvas: canvas, editing: isMenuPage)
+        if isMenuPage {
+            stage?.menuView.previewRoom = RadialMenuView.roomForHint(in: canvas)
+            stageGroup.frame = centred(NSSize(width: canvas, height: canvas), at: centre)
+            stage?.frame = stageGroup.bounds
+            stage?.backdrop = .init(size: size, origin: CGPoint(x: canvas / 2 - centre.x, y: canvas / 2 - centre.y),
+                                    dark: effectiveAppearance.isDark)
+            hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 33.5))
+        } else {
+            stageGroup.frame = bounds
+            if previewScreen == nil { previewScreen = (window?.screen ?? NSScreen.main)?.usableFrame }
+            stage?.menuView.previewAtActualSize(in: previewScreen ?? .infinite, mode: model.trigger.alternateActionMode,
+                                                ringSlot: ringPreviewSlot)
+            placeAppearancePreview()
+        }
         removeWell.frame = centred(removeWell.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 14 - 22))
         let inset = HostStyle.Settings.Space.s2
         if let tools {
@@ -208,8 +227,16 @@ final class SettingsEditorModeView: HostView {
                width: size.width, height: size.height)
     }
 
-    private func updateStage(canvas: CGFloat, backdrop: MenuEditorStageView.Backdrop, editing: Bool) {
-        guard stageIsDirty || stage?.backdrop != backdrop else { return }
+    private func placeAppearancePreview() {
+        guard let stage else { return }
+        let centre = CGPoint(x: pixelRounded(bounds.midX), y: pixelRounded(bounds.midY + 18))
+        stageGroup.showPreview(stage, centredAt: centre, aboveHint: bounds.height - 52)
+        hint.text = stageHint
+        hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: bounds.height - 30))
+    }
+
+    private func updateStage(canvas: CGFloat, editing: Bool) {
+        guard stageIsDirty else { return }
         stageIsDirty = false
         let slots = editor.editorSlots
         let appID = editor.editedAppID
@@ -231,7 +258,7 @@ final class SettingsEditorModeView: HostView {
             previewScale: MenuEditorModel.previewScale,
             previewCanvasDiameter: canvas,
             drawsAtMenuSize: true,
-            backdrop: backdrop,
+            backdrop: stage?.backdrop,
             onSelection: editor.menuDidSelect,
             onEdit: slotCommand(editor.requestEdit),
             onSlotDuplicate: slotCommand { [editor] in editor.duplicateSlot(at: $0) },
@@ -261,8 +288,20 @@ final class SettingsEditorModeView: HostView {
         }
     }
 
+    private var ringPreviewSlot: Int? {
+        guard model.trigger.alternateActionMode == .alternateRing else { return nil }
+        let slots = editor.menuSlots
+        let selected = editor.selectedMenuIndex
+        if slots.indices.contains(selected), slots[selected].item?.alternateActions.isEmpty == false { return selected }
+        return slots.firstIndex { $0.item?.alternateActions.isEmpty == false }
+    }
+
     private var stageHint: String {
         guard page == .menu else {
+            if stageGroup.canPan { return localized("Actual size · Drag to see more") }
+            if model.trigger.alternateActionMode == .alternateRing, ringPreviewSlot == nil {
+                return localized("Add Alternate Actions to a Slot to preview the ring.")
+            }
             return localized("Preview in Editor Mode")
         }
         if editor.editedApp != nil {

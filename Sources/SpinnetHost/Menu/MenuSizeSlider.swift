@@ -1,6 +1,22 @@
 import AppKit
 
 final class MenuSizeSliderView: NSView {
+    enum Dimension {
+        case menu, hub
+
+        var title: String { self == .hub ? localized("Hub Size") : localized("Menu Size") }
+        var fieldLabel: String { self == .hub ? localized("Hub Size Percentage") : localized("Menu Size Percentage") }
+        var range: ClosedRange<Double> {
+            if self == .hub { return MenuAppearanceConfiguration.hubSizeRange }
+            return MenuAppearanceConfiguration.menuSizeMinimumPercentage...MenuAppearanceConfiguration.menuSizeMaximumPercentage
+        }
+
+        func percentage(in model: MenuAppearanceModel) -> Double {
+            if self == .hub { return model.draggedHubSize ?? model.hubSize }
+            return MenuAppearanceConfiguration.menuSizePercentage(from: model.draggedMenuSize ?? model.menuSize)
+        }
+    }
+
     private final class TrackingSlider: NSSlider {
         var onEditingChanged: ((Bool) -> Void)?
 
@@ -19,6 +35,11 @@ final class MenuSizeSliderView: NSView {
         }
 
         override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 {
+                doubleValue = 100
+                sendAction(action, to: target)
+                return
+            }
             beginEditing()
             // NSSlider tracks through the release inside mouseDown.
             defer { endEditing() }
@@ -26,25 +47,26 @@ final class MenuSizeSliderView: NSView {
         }
 
         override func keyDown(with event: NSEvent) {
-            beginEditing()
-            super.keyDown(with: event)
+            switch event.specialKey {
+            case .leftArrow, .downArrow: step(by: -5)
+            case .rightArrow, .upArrow: step(by: 5)
+            default: super.keyDown(with: event)
+            }
         }
 
-        override func keyUp(with event: NSEvent) {
-            super.keyUp(with: event)
-            endEditing()
+        private func step(by delta: Double) {
+            doubleValue = min(maxValue, max(minValue, doubleValue + delta))
+            sendAction(action, to: target)
         }
 
         override func accessibilityPerformIncrement() -> Bool {
-            beginEditing()
-            defer { endEditing() }
-            return super.accessibilityPerformIncrement()
+            step(by: 5)
+            return true
         }
 
         override func accessibilityPerformDecrement() -> Bool {
-            beginEditing()
-            defer { endEditing() }
-            return super.accessibilityPerformDecrement()
+            step(by: -5)
+            return true
         }
     }
 
@@ -72,6 +94,7 @@ final class MenuSizeSliderView: NSView {
     private static let horizontalInset: CGFloat = 0
 
     private let slider: TrackingSlider
+    private let dimension: Dimension
     private let sizes = MenuAppearanceConfiguration.Size.allCases
     private let range: ClosedRange<Double>
     private var cachedNativeThumbTravel: ClosedRange<CGFloat>?
@@ -94,9 +117,11 @@ final class MenuSizeSliderView: NSView {
     init(
         value: Double,
         range: ClosedRange<Double>,
+        dimension: Dimension = .menu,
         accentColor: NSColor = .controlAccentColor
     ) {
         self.range = range
+        self.dimension = dimension
         self.accentColor = accentColor
         self.slider = TrackingSlider(frame: .zero)
         super.init(frame: .zero)
@@ -112,8 +137,8 @@ final class MenuSizeSliderView: NSView {
         slider.allowsTickMarkValuesOnly = false
         slider.target = self
         slider.action = #selector(sliderValueChanged(_:))
-        slider.setAccessibilityLabel(localized("Menu Size"))
-        slider.cell?.setAccessibilityLabel(localized("Menu Size"))
+        slider.setAccessibilityLabel(dimension.title)
+        slider.cell?.setAccessibilityLabel(dimension.title)
         slider.setAccessibilityValue(
             localized("\(MenuAppearanceConfiguration.menuSizePercentageText(forPercentage: value)) percent")
         )
@@ -152,13 +177,13 @@ final class MenuSizeSliderView: NSView {
         guard thumbTravel.upperBound > thumbTravel.lowerBound else { return }
 
         let activeSize = activeSnapPoint
-        let approachingSize = MenuAppearanceConfiguration.menuSizeSnapPoint(near: slider.doubleValue)
+        let approachingSize = snapPoint(near: slider.doubleValue)
         for (index, size) in sizes.enumerated() {
             let isActive = activeSize == size
             let isApproaching = approachingSize == size && !isActive
             let x = thumbTravel.lowerBound
-                + (thumbTravel.upperBound - thumbTravel.lowerBound) * normalizedValue(for: size.percentage)
-            let title = localized(key: size.rawValue)
+                + (thumbTravel.upperBound - thumbTravel.lowerBound) * normalizedValue(for: percentage(at: size))
+            let title = dimension == .hub && size == .medium ? localized("Default") : localized(key: size.rawValue)
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 11 * textScale, weight: isActive ? .semibold : .regular),
                 .foregroundColor: isActive ? accentColor
@@ -210,7 +235,7 @@ final class MenuSizeSliderView: NSView {
         return sizes.map { size in
             travel.lowerBound
                 + (travel.upperBound - travel.lowerBound)
-                    * normalizedValue(for: size.percentage)
+                    * normalizedValue(for: percentage(at: size))
         }
     }
 
@@ -220,7 +245,33 @@ final class MenuSizeSliderView: NSView {
 
     var activeSnapPoint: MenuAppearanceConfiguration.Size? {
         sizes.first {
-            abs($0.percentage - slider.doubleValue) < 0.000001
+            abs(percentage(at: $0) - slider.doubleValue) < 0.000001
+        }
+    }
+
+    private func percentage(at size: MenuAppearanceConfiguration.Size) -> Double {
+        switch size {
+        case .small: return range.lowerBound
+        case .medium: return 100
+        case .large: return range.upperBound
+        }
+    }
+
+    private func snapPoint(near value: Double) -> MenuAppearanceConfiguration.Size? {
+        if dimension == .menu { return MenuAppearanceConfiguration.menuSizeSnapPoint(near: value) }
+        return sizes.first { abs(percentage(at: $0) - value) <= MenuAppearanceConfiguration.hubSizeSnapDistance }
+    }
+
+    func snappedValue(_ value: Double) -> Double {
+        snapPoint(near: value).map(percentage(at:)) ?? value
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard bounds.contains(point), point.y >= Self.sliderHeight else { return }
+        for (size, x) in zip(sizes, snapPointXPositions) where abs(point.x - x) <= 32 * textScale {
+            onValueChanged?(percentage(at: size))
+            return
         }
     }
 

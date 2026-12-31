@@ -24,26 +24,25 @@ enum RecentPluginUpdates {
     }
 
     static func menu(_ updates: PluginUpdatesModel, actions: Actions) -> HostRowMenu {
-        let menu = HostRowMenu()
         var day: Date?
         let calendar = Calendar.current
-        for record in updates.history {
+        let now = updates.now()
+        let entries = updates.history.map { record in
             let start = calendar.startOfDay(for: record.date)
-            if start != day {
-                day = start
-                menu.addHeader(dayTitle(start, now: updates.now(), calendar: calendar))
-            }
+            let heading = start == day ? nil : dayTitle(start, now: now, calendar: calendar)
+            day = start
             let plugin = updates.plugin(for: record)
             let open = plugin.map { plugin in { actions.open(plugin.id) } }
-            menu.addRow(row(record, plugin: plugin, updates: updates, actions: actions), perform: open)
+            return RecentUpdatesMenu.Entry(heading: heading, content: row(record, plugin: plugin, updates: updates, actions: actions),
+                                           open: open)
         }
-        return menu
+        return RecentUpdatesMenu(entries)
     }
 
     private static func row(_ record: PluginUpdatesModel.Record, plugin: InstalledPlugin?, updates: PluginUpdatesModel,
                             actions: Actions) -> HostMenuRow.Content {
         var content = HostMenuRow.Content(icon: plugin.flatMap { actions.icon($0.id) }, title: record.pluginName,
-                                          news: record.toVersion ?? "")
+                                          news: record.toVersion ?? "", usesLibraryIcon: true)
         let time = record.date.formatted(.dateTime.hour().minute().locale(HostLocalization.locale))
         content.trailing = .text(time)
         if let failure = record.failure, record.isInstalled == true {
