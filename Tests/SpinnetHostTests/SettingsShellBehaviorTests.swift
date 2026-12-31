@@ -1,5 +1,6 @@
 import SpinnetTestSupport
 import AppKit
+import AVFoundation
 import SpinnetCore
 import XCTest
 @testable import SpinnetHost
@@ -95,6 +96,55 @@ final class SettingsShellBehaviorTests: XCTestCase {
         controller.select(page: .menu)
         XCTAssertFalse(try hostedPage() === editor)
         XCTAssertNotNil(findRadialMenu(in: root))
+    }
+
+    func testResizingTheMenuKeepsTheWallpaperFrameOnScreen() throws {
+        try XCTSkipIf(FlowingStageLayerView.isStill, "Motion is disabled")
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let root = try XCTUnwrap(window.contentView)
+        let wallpaper = try XCTUnwrap(descendants(of: root).compactMap { $0 as? SettingsStageView }.first)
+        let flow = try XCTUnwrap(wallpaper.subviews.compactMap { $0 as? FlowingStageLayerView }.first)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            window.appearance = NSAppearance(named: appearance)
+            root.layoutSubtreeIfNeeded()
+            let original = try videoLayer(in: flow)
+            let player = try XCTUnwrap(original.player)
+            XCTAssertTrue(player === StageVideo.shared(dark: appearance == .darkAqua).player)
+            for size in [CGSize(width: 1137, height: 810), CGSize(width: 1302, height: 718)] {
+                let previous = wallpaper.bounds.size
+                window.setContentSize(size)
+                root.layoutSubtreeIfNeeded()
+                XCTAssertNotEqual(wallpaper.bounds.size, previous)
+                let video = try videoLayer(in: flow)
+                XCTAssertTrue(video === original, "Replacing the layer discards the displayed frame")
+                XCTAssertTrue(video.player === player)
+                XCTAssertEqual(video.superlayer?.frame, wallpaper.bounds)
+                XCTAssertEqual(video.frame, StageVideo.frame(in: wallpaper.bounds.size, picture: StageVideo.pictureSize))
+            }
+        }
+    }
+
+    func testStageGlassUpdatesItsFiltersWithoutDroppingTheVideo() throws {
+        try XCTSkipIf(FlowingStageLayerView.isStill, "Motion is disabled")
+        let flow = FlowingStageLayerView(frame: NSRect(x: 0, y: 0, width: 540, height: 680))
+        flow.stage = .init(size: flow.bounds.size, dark: false, blur: 24, saturation: 1.7)
+        let video = try videoLayer(in: flow)
+        let content = try XCTUnwrap(video.superlayer)
+        XCTAssertEqual(content.filters?.count, 2)
+        flow.stage?.blur = 0
+        XCTAssertEqual(content.filters?.count, 1)
+        flow.stage?.saturation = 1
+        XCTAssertTrue(content.filters?.isEmpty ?? true)
+        XCTAssertTrue(try videoLayer(in: flow) === video)
+        flow.stage = nil
+        XCTAssertNil(video.superlayer)
+    }
+
+    private func videoLayer(in flow: FlowingStageLayerView) throws -> AVPlayerLayer {
+        let layers = flow.layer?.sublayers?.flatMap { $0.sublayers ?? [] }
+        return try XCTUnwrap(layers?.compactMap { $0 as? AVPlayerLayer }.first)
     }
 
     func testResizingTheStageKeepsItsSizeLiveWithoutRefreshingUnrelatedReaders() throws {

@@ -70,12 +70,30 @@ final class FlowingStageLayerView: NSView {
         var dark: Bool
         var blur: CGFloat = 0
         var saturation: Double = 1
+
+        var videoFrame: CGRect { StageVideo.frame(in: size, picture: StageVideo.pictureSize) }
     }
 
     @MainActor static var isStill: Bool { HostStyle.reduceMotion || FlowingStageLayerView.isFrozen }
 
-    var stage: Stage? { didSet { if stage != oldValue { rebuild() } } }
+    var stage: Stage? {
+        didSet {
+            guard stage != oldValue else { return }
+            guard let video, let stage, !Self.isStill, stage.dark == oldValue?.dark else {
+                rebuild()
+                return
+            }
+            // A new player layer has no frame to display until the decoder catches up.
+            withoutLayerActions {
+                video.frame = stage.videoFrame
+                if stage.blur != oldValue?.blur || stage.saturation != oldValue?.saturation {
+                    updateFilters(for: stage)
+                }
+            }
+        }
+    }
     private let content = CALayer()
+    private var video: AVPlayerLayer?
     private var stillImage: CGImage?
     private var windowObservers: [NSObjectProtocol] = []
     private var motionObservers: [NSObjectProtocol] = []
@@ -116,10 +134,7 @@ final class FlowingStageLayerView: NSView {
 
     override func layout() {
         super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        content.frame = bounds
-        CATransaction.commit()
+        withoutLayerActions { content.frame = bounds }
     }
 
     private func rebuild() {
@@ -129,27 +144,30 @@ final class FlowingStageLayerView: NSView {
             CATransaction.commit()
             updatePlayback()
         }
-        content.sublayers?.forEach { $0.removeFromSuperlayer() }
+        video?.removeFromSuperlayer()
+        video = nil
         content.filters = nil
         content.frame = bounds
-        guard let stage else { return }
-        let size = stage.size
-        let screenScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         stillImage = nil
         needsDisplay = true
+        guard let stage else { return }
         if Self.isStill {
             // Drawn, not set as layer contents: off-screen renders, as tests
             // and snapshots take, draw a view the way the screen does.
-            stillImage = SettingsStagePainter.image(size: size, scale: screenScale, dark: stage.dark, blur: stage.blur,
+            let screenScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+            stillImage = SettingsStagePainter.image(size: stage.size, scale: screenScale, dark: stage.dark, blur: stage.blur,
                                                     saturation: CGFloat(stage.saturation))
             return
         }
-        // This view's layer runs y up; the video's frame is placed the same
-        // either way up, as it is centred.
         let video = AVPlayerLayer(player: StageVideo.shared(dark: stage.dark).player)
         video.videoGravity = .resize
-        video.frame = StageVideo.frame(in: size, picture: StageVideo.pictureSize)
+        video.frame = stage.videoFrame
+        self.video = video
         content.addSublayer(video)
+        updateFilters(for: stage)
+    }
+
+    private func updateFilters(for stage: Stage) {
         var filters: [CIFilter] = []
         if stage.blur > 0, let blur = CIFilter(name: "CIGaussianBlur") { // Not localized: a filter name
             blur.setDefaults()
