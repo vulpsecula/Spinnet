@@ -337,6 +337,13 @@
     "Press the shortcut: hold any of ⌃ ⌥ ⇧ ⌘, then press a key.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按下快捷键：按住 ⌃ ⌥ ⇧ ⌘ 中的任意键，再按一个键。"}}}},
     "Hold any of ⌃ ⌥ ⇧ ⌘ and press a key. Esc stops.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按住 ⌃ ⌥ ⇧ ⌘ 中的任意键，再按一个键。按 Esc 停止。"}}}},
     "Remove Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移除槽位"}}}},
+    "Copy this Menu Item to a new Slot beside it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "将此菜单项复制到旁边的新槽位"}}}},
+    "Drag to swap Slots · Drag off the Menu to remove": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拖动交换槽位 · 拖出菜单移除"}}}},
+    "Duplicate Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "复制槽位"}}}},
+    "Duplicated Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已复制槽位 %lld"}}}},
+    "Duplicated Slot %lld for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已为 %2$@ 复制槽位 %1$lld"}}}},
+    "Removed Slot %lld for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已为 %2$@ 移除槽位 %1$lld"}}}},
+    "Swap with Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "与槽位 %lld 交换"}}}},
     "Move to Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移到槽位 %lld"}}}},
     "Removed Slot %lld and its App Overrides for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %1$lld 及其在 %2$@ 中的 App 覆盖"}}}},
     "Removed Slot %lld, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %1$lld：%2$@"}}}},
@@ -2863,12 +2870,12 @@
         }
       }
     },
-    "Edit the default Menu, or what one App shows in its Slots": {
+    "Edit the default Menu or customize the Menu for one App": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "编辑默认菜单，或某个 App 在其槽位中显示的内容"
+            "value": "编辑默认菜单，或为某个 App 自定义菜单"
           }
         }
       }
@@ -6013,26 +6020,6 @@
         }
       }
     },
-    "Slots are added, moved and deleted in the default Menu.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "槽位在默认菜单中添加、移动和删除。"
-          }
-        }
-      }
-    },
-    "Slots are deleted in the default Menu": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "槽位在默认菜单中删除"
-          }
-        }
-      }
-    },
     "Small": {
       "localizations": {
         "zh-Hans": {
@@ -7852,16 +7839,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "连按槽位可编辑 · 拖出菜单可移除 · ⌘Z 撤销"
-          }
-        }
-      }
-    },
-    "Editing %@ · Default Slots follow the default Menu · Right-click a Slot to reset it": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在编辑 %@ · 默认槽位跟随默认菜单 · 右键点按槽位可将其恢复"
           }
         }
       }

@@ -126,19 +126,178 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(model.switcherApps, [MenuEditorApp(bundleIdentifier: safari, name: "Safari")])
     }
 
-    func testSlotsAreArrangedOnlyInTheDefaultMenu() throws {
+    func testAddingAndDeletingSlotsOnlyResizesTheChosenAppsMenu() throws {
         let model = try makeModel()
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         let before = model.editor.configuration
+        let originalIDs = model.slotIDs
 
         model.addEmptySlot()
-        XCTAssertFalse(model.deleteSlot(at: 1))
-        XCTAssertFalse(model.insertPreset(pluginID: fixture, at: 1))
-        XCTAssertFalse(model.moveSlot(from: 0, to: 1))
+        XCTAssertEqual(model.menuSlots.count, 4)
+        XCTAssertEqual(model.selectedMenuIndex, 3)
+        XCTAssertTrue(model.placePreset(pluginID: other, at: 3))
+        XCTAssertTrue(model.deleteSlot(at: 0))
+        XCTAssertEqual(model.menuSlots.map { $0.item?.title }, [nil, nil, "Other"])
+        XCTAssertTrue(model.insertPreset(pluginID: fixture, at: 1))
+        XCTAssertEqual(model.menuSlots.map { $0.item?.title }, [nil, "Fixture", nil, "Other"])
+        let appIDs = model.slotIDs
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots)
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: finder), before.menu.slots)
+        XCTAssertEqual(model.editor.configuration.action(with: ActionID("open-url")), before.actions.first)
 
-        XCTAssertEqual(model.editor.configuration, before)
+        model.editApp(nil)
+        XCTAssertEqual(model.slotIDs, originalIDs)
+        model.editApp(finder)
         XCTAssertEqual(model.menuSlots.count, 3)
-        XCTAssertFalse(model.canArrangeSlots)
+        model.editApp(safari)
+        XCTAssertEqual(model.slotIDs, appIDs)
+        XCTAssertEqual(model.menuSlots.count, 4)
+        model.undoSlotEdit()
+        XCTAssertEqual(model.menuSlots.map { $0.item?.title }, [nil, nil, "Other"])
+        model.redoSlotEdit()
+        XCTAssertEqual(model.slotIDs, appIDs)
+        model.removeEditedApp()
+        XCTAssertEqual(model.slotIDs, originalIDs)
+        XCTAssertEqual(model.editor.configuration, before)
+        model.undoSlotEdit()
+        XCTAssertEqual(model.editedAppID, safari)
+        XCTAssertEqual(model.slotIDs, appIDs)
+    }
+
+    func testAppDuplicateAlwaysInsertsBesideTheSourceEvenWhenEverySlotIsOccupied() throws {
+        let model = try makeModel()
+        model.editApp(safari)
+        XCTAssertTrue(model.placePreset(pluginID: other, at: 1))
+        XCTAssertTrue(model.placePreset(pluginID: fixture, at: 2))
+        let before = model.editor.configuration, ids = model.slotIDs
+        XCTAssertTrue(model.duplicateSlot(at: 1))
+        XCTAssertEqual(model.menuSlots.map { $0.item?.title }, ["Fixture", "Other", "Other", "Fixture"])
+        XCTAssertEqual(model.selectedMenuIndex, 2)
+        XCTAssertEqual(model.slotIDs.enumerated().filter { $0.offset != 2 }.map(\.element), ids)
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots(for: nil))
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: finder), before.menu.slots(for: finder))
+        model.undoSlotEdit()
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertEqual(model.slotIDs, ids)
+    }
+
+    func testIndependentSlotsRemainAttachedToTheirAppAcrossDefaultEditsAndUndo() throws {
+        let model = try makeModel()
+        let original = model.editor.configuration
+        model.editApp(safari)
+        XCTAssertTrue(model.deleteSlot(at: 2))
+        let smaller = model.slotIDs
+        model.editApp(finder)
+        XCTAssertTrue(model.duplicateSlot(at: 0))
+        let larger = model.slotIDs
+        model.editApp(nil)
+        XCTAssertTrue(model.deleteSlot(at: 2))
+        model.editApp(safari)
+        model.emptySlot(at: 0)
+        model.editApp(nil)
+        model.addEmptySlot()
+        XCTAssertEqual(model.slotIDs.count, 3)
+        model.editApp(safari)
+        XCTAssertEqual(model.slotIDs, smaller)
+        XCTAssertEqual(model.editorSlots.count, 2)
+        XCTAssertTrue(model.menuSlots[0].isEmpty)
+        model.editApp(finder)
+        XCTAssertEqual(model.slotIDs, larger)
+        XCTAssertEqual(model.editorSlots.count, 4)
+        XCTAssertEqual(model.menuSlots[1].appOverride, .added)
+        for _ in 0..<5 { model.undoSlotEdit() }
+        XCTAssertEqual(model.editor.configuration, original)
+        XCTAssertEqual(model.editedAppID, safari)
+        for _ in 0..<5 { model.redoSlotEdit() }
+        XCTAssertNil(model.editedAppID)
+        model.editApp(safari)
+        XCTAssertEqual(model.slotIDs, smaller)
+        model.editApp(finder)
+        XCTAssertEqual(model.slotIDs, larger)
+    }
+
+    func testAnAppSwapsOnlyTheTwoChosenSlotsInOneUndoableEdit() throws {
+        let editor = try makeEditor()
+        try editor.insertSlot(.empty, at: 3)
+        try editor.placePreset(pluginID: PluginID(other), inSlotAt: 2, for: safari)
+        try editor.emptySlot(at: 0, for: finder)
+        let model = MenuEditorModel(editor: editor, appName: { _ in nil })
+        model.editApp(safari)
+        let before = editor.configuration
+        let ids = model.slotIDs
+        var saves: [HostConfiguration] = []
+        model.onConfigurationChanged = { saves.append($0) }
+
+        XCTAssertTrue(model.moveSlot(id: ids[0], to: 2))
+
+        let after = editor.configuration
+        XCTAssertEqual(saves, [after])
+        XCTAssertEqual(model.slotIDs, ids)
+        XCTAssertEqual(model.selectedMenuIndex, 2)
+        XCTAssertEqual(model.menuSlots.map(\.appOverride), [.overridden, .inherited, .overridden, .inherited])
+        XCTAssertEqual(model.menuSlots.map { $0.item?.title }, ["Other", nil, "Fixture", nil])
+        XCTAssertEqual(after.menu.slots(for: safari)[0], before.menu.slots(for: safari)[2])
+        XCTAssertNotEqual(after.menu.slots(for: safari)[2].item?.primaryActionID, before.menu.slots[0].item?.primaryActionID)
+        XCTAssertEqual(after.menu.slots(for: nil), before.menu.slots(for: nil))
+        XCTAssertEqual(after.menu.slots(for: finder), before.menu.slots(for: finder))
+
+        model.editApp(finder)
+        model.undoSlotEdit()
+        XCTAssertEqual(model.editedAppID, safari)
+        XCTAssertEqual(model.selectedMenuIndex, 0)
+        XCTAssertEqual(editor.configuration, before)
+        XCTAssertFalse(model.canUndoSlotEdit)
+        model.redoSlotEdit()
+        XCTAssertEqual(editor.configuration, after)
+        XCTAssertEqual(model.selectedMenuIndex, 2)
+    }
+
+    func testAnAppCanDragAnEmptySlotAndResetTheResult() throws {
+        let model = try makeModel()
+        model.editApp(safari)
+        let before = model.editor.configuration
+        XCTAssertTrue(model.moveSlot(from: 1, to: 2))
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertFalse(model.canUndoSlotEdit)
+        XCTAssertEqual(model.selectedMenuIndex, 0)
+        XCTAssertTrue(model.moveSlot(from: 1, to: 0))
+        XCTAssertTrue(model.menuSlots[0].isEmpty)
+        XCTAssertEqual(model.menuSlots[1].item?.title, "Fixture")
+        XCTAssertEqual(model.menuSlots.map(\.appOverride), [.overridden, .overridden, .inherited])
+
+        model.resetSlotToDefault(at: 0)
+        model.resetSlotToDefault(at: 1)
+        XCTAssertEqual(model.editor.configuration, before)
+    }
+
+    func testAnAppSwapAndDuplicateSurviveReopeningTheMenu() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Spinnet-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = HostConfigurationStore(fileURL: url)
+        let model = try makeModel()
+        let before = model.editor.configuration
+        model.onConfigurationChanged = { configuration in
+            do { try store.save(configuration) } catch { XCTFail(error.localizedDescription) }
+        }
+        model.editApp(safari)
+        XCTAssertTrue(model.moveSlot(from: 0, to: 2))
+        XCTAssertTrue(model.duplicateSlot(at: 2))
+        XCTAssertEqual(model.selectedMenuIndex, 3)
+
+        let editor = try makeEditor()
+        editor.restore(try XCTUnwrap(HostConfigurationStore(fileURL: url).load()))
+        let reopened = MenuEditorModel(editor: editor, appName: { _ in nil })
+        XCTAssertEqual(editor.configuration.menu.slots(for: nil), before.menu.slots)
+        XCTAssertEqual(editor.configuration.menu.slots(for: finder), before.menu.slots)
+        reopened.showSlot(at: 3, for: safari)
+        XCTAssertEqual(reopened.selectedMenuIndex, 3)
+        XCTAssertEqual(reopened.menuSlots.map { $0.item?.title }, [nil, nil, "Fixture", "Fixture"])
+        XCTAssertEqual(reopened.menuSlots.map(\.appOverride), [.overridden, .inherited, .overridden, .added])
+        reopened.editApp(nil)
+        XCTAssertEqual(reopened.selectedMenuIndex, 2)
+        reopened.showSlot(at: 1, for: safari)
+        XCTAssertEqual(reopened.editedAppID, safari)
+        XCTAssertEqual(editor.configuration, model.editor.configuration)
     }
 
     func testSavingAnInheritedMenuItemUnchangedIsNotAnEdit() throws {
@@ -170,6 +329,18 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(
             installer.removalConsequence, "Slots 2 and 3 for Finder and Slot 3 for Safari become unavailable"
         )
+    }
+
+    func testPluginUsageNamesTheResizedMenusCurrentSlotNumbers() throws {
+        let model = try makeModel()
+        model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        XCTAssertTrue(model.placePreset(pluginID: other, at: 2))
+        XCTAssertTrue(model.duplicateSlot(at: 2))
+        XCTAssertTrue(model.deleteSlot(at: 1))
+        XCTAssertEqual(model.usedSlots(of: PluginID(other)), "Slots 2 and 3 for Safari")
+        XCTAssertTrue(model.moveSlot(from: 2, to: 0))
+        XCTAssertEqual(model.usedSlots(of: PluginID(other)), "Slots 1 and 2 for Safari")
+        XCTAssertEqual(model.usedSlots(of: PluginID(fixture)), "Slot 1 and Slot 3 for Safari")
     }
 
     func testPluginRemovalNamesDefaultSlotsAndAppOverridesTogether() throws {

@@ -113,7 +113,8 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(model.menuEditor.slotIDs.count, idsBefore.count + 1)
     }
 
-    private func dropPresetNeedingSetup(at index: Int, saved: @escaping (HostConfiguration) -> Void = { _ in })
+    private func dropPresetNeedingSetup(at index: Int, for app: AppBundleIdentifier? = nil,
+                                        saved: @escaping (HostConfiguration) -> Void = { _ in })
         throws -> (model: SettingsWindowModel, draft: () throws -> MenuItemSaveDraft) {
         let registry = PluginRegistry()
         for package in try OfficialPluginFixtures.hostCommandPlugins() { try registry.register(package) }
@@ -123,12 +124,13 @@ final class MenuEditorWorkflowTests: XCTestCase {
         model.menuEditor.onConfigurationChanged = saved
         model.menuEditor.persistConfiguration = saved
         model.menuEditor.onConfigurationSaved = { _ in }
+        model.menuEditor.editApp(app)
         let preset = try OfficialPluginFixtures.named("Open Application").manifest
         XCTAssertFalse(model.menuEditor.insertPreset(pluginID: preset.id.rawValue, at: index), "Its setup comes first")
         XCTAssertEqual(model.menuEditor.pendingPresetSetup?.slotIndex, index)
         return (model, {
             let setup = try XCTUnwrap(model.menuEditor.pendingPresetSetup)
-            let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: setup.slotIndex,
+            let draft = MenuItemConfigurationDraft(editor: model.editor, app: model.menuEditor.editedAppID, slotIndex: setup.slotIndex,
                                                    presetPluginID: setup.pluginID, addsSlot: setup.addedSlot != nil)
             draft.setInputText("/Applications/TextEdit.app", for: preset.commands[0].id)
             return try draft.makeSaveDraft()
@@ -181,6 +183,38 @@ final class MenuEditorWorkflowTests: XCTestCase {
             XCTAssertFalse(menu.canUndoSlotEdit)
             menu.redoSlotEdit()
             XCTAssertEqual(menu.slotIDs, shown)
+        }
+    }
+
+    func testAnAppSlotForASetupRequiredPresetOnlyPersistsAfterSavingForThatApp() throws {
+        let app = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.Safari"))
+        for index in 0...2 {
+            for save in [true, false] {
+                var saved: [HostConfiguration] = []
+                let (model, draft) = try dropPresetNeedingSetup(at: index, for: app) { saved.append($0) }
+                let menu = model.menuEditor, before = model.editor.configuration, ids = menu.slotIDs
+                let shown = menu.editorSlots.map(\.id)
+                XCTAssertEqual(menu.menuSlots[index].appOverride, .added)
+                XCTAssertEqual(shown.count, 3)
+                XCTAssertEqual(before.menu.slots(for: app).count, 2)
+                XCTAssertTrue(saved.isEmpty)
+                if save {
+                    try model.saveMenuItem(draft())
+                    XCTAssertEqual(saved, [model.editor.configuration])
+                    XCTAssertEqual(menu.slotIDs, shown)
+                    XCTAssertEqual(menu.editedSlots.count, 3)
+                    XCTAssertNotNil(menu.editedSlots[index].item)
+                    XCTAssertEqual(model.editor.configuration.menu.slots, before.menu.slots)
+                    menu.undoSlotEdit()
+                } else {
+                    menu.cancelPresetSetup()
+                    XCTAssertTrue(saved.isEmpty)
+                }
+                XCTAssertEqual(menu.editedAppID, app)
+                XCTAssertEqual(menu.slotIDs, ids)
+                XCTAssertEqual(model.editor.configuration, before)
+                XCTAssertFalse(menu.canUndoSlotEdit)
+            }
         }
     }
 

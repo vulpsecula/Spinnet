@@ -33,7 +33,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
         self.slotIndex = slotIndex
         let plugins = editor.installedPlugins
         self.plugins = plugins
-        let configuration = addsSlot ? (try? editor.addingSlot(at: slotIndex))?.configuration ?? editor.configuration
+        let configuration = addsSlot ? (try? editor.addingSlot(at: slotIndex, for: app))?.configuration ?? editor.configuration
             : editor.configuration
         let slots = configuration.menu.slots(for: app)
         let slotItem = slots.indices.contains(slotIndex) ? slots[slotIndex].item : nil
@@ -278,7 +278,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
     func makeConfiguration() throws -> HostConfiguration {
         // The Menu may have changed since the sheet opened: an update moves
         // saved Actions on.
-        let editor = addsSlot ? try editor.addingSlot(at: slotIndex) : editor
+        let editor = addsSlot ? try editor.addingSlot(at: slotIndex, for: app) : editor
         guard let pluginID, manifest != nil else {
             return try editor.presentedMenuItem(
                 in: editor.configuration, at: slotIndex, alias: normalizedAlias, icon: ownIcon, iconColor: iconColor, for: app

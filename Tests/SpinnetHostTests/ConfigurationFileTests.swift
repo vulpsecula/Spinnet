@@ -231,6 +231,24 @@ final class ConfigurationFileTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("configuration.json").path))
     }
 
+    func testAnIndependentSlotArrangementSurvivesExportAndImport() throws {
+        let source = try configured()
+        let store = HostConfigurationStore(fileURL: source.files.url(SavedDataFiles.configuration))
+        let editor = HostConfigurationEditor(registry: PluginRegistry(), configuration: try XCTUnwrap(store.load()))
+        try editor.duplicateSlot(at: 0, for: safari)
+        try editor.removeSlot(at: 3, for: safari)
+        try editor.removeSlot(at: 3, for: safari)
+        try store.save(editor.configuration)
+        let target = spinnet("Destination"), file = try export(source)
+        let staged = try stage(file, in: target)
+        XCTAssertEqual(staged.slotCount, 6)
+        XCTAssertEqual(staged.overrideCount, 4)
+        try target.replacement.schedule(staged)
+        XCTAssertEqual(target.replacement.applyAtLaunch(), .imported)
+        target.replacement.launchSucceeded()
+        try assertHoldsTheSourcesConfiguration(target)
+    }
+
     func testTheImportSaysWhatItAgreesToAndWhatIsMissing() throws {
         let file = try export(configured())
         let present = try inUse()

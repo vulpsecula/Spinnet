@@ -83,3 +83,22 @@ public enum AppSlotOverride: Codable, Equatable, Hashable {
         try container.encode(item, forKey: .item)
     }
 }
+
+public struct AppMenuSlot: Codable, Equatable {
+    public let defaultIndex: Int?
+    public internal(set) var replacement: AppSlotOverride?
+
+    static func added(_ item: MenuItemConfiguration?) -> Self {
+        Self(defaultIndex: nil, replacement: AppSlotOverride(item: item))
+    }
+
+    func item(in defaults: [MenuSlotConfiguration]) -> MenuItemConfiguration? {
+        if let replacement { return replacement.item }
+        return defaultIndex.flatMap { defaults[$0].item }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case defaultIndex = "default_slot_index"
+        case replacement
+    }
+}

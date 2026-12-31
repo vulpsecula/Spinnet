@@ -77,32 +77,21 @@ public final class HostConfigurationEditor {
     }
 
     public func isOverridden(slotAt index: Int, for app: AppBundleIdentifier) -> Bool {
-        guard configuration.menu.slots.indices.contains(index) else { return false }
-        return configuration.menu.slots[index].appOverrides[app] != nil
+        let slots = configuration.menu.appSlots(for: app)
+        return slots.indices.contains(index) && slots[index].replacement != nil
     }
 
     public func emptySlot(at index: Int, for app: AppBundleIdentifier) throws {
-        let slot = try arrangedSlot(at: index)
-        configuration = try configurationSettingOverride(
-            .empty, for: app, at: index, forgetting: slot.appOverrides[app]?.item
-        )
+        try setOverride(.empty, for: app, at: index)
     }
 
     public func resetSlotToDefault(at index: Int, for app: AppBundleIdentifier) throws {
-        let slot = try arrangedSlot(at: index)
-        guard let override = slot.appOverrides[app] else {
-            throw ConfigurationError.invalidMenu("Menu Slot is not overridden for this App")
-        }
-        configuration = try configurationSettingOverride(nil, for: app, at: index, forgetting: override.item)
+        try setOverride(nil, for: app, at: index)
     }
 
     public func removeApp(_ app: AppBundleIdentifier) throws {
-        let forgotten = Set(configuration.menu.slots.compactMap { $0.appOverrides[app]?.item }.flatMap(\.boundActionIDs))
-        let slots = configuration.menu.slots.map { $0.withOverride(nil, for: app) }
-        configuration = try HostConfiguration(
-            actions: configuration.actions.filter { !forgotten.contains($0.id) },
-            menu: MenuConfiguration(slots: slots)
-        )
+        let owned = configuration.menu.appSlots(for: app).compactMap { $0.replacement?.item }
+        try replaceMenu(configuration.menu.replacingAppSlots(nil, for: app), removing: owned)
     }
 
     public func presentedMenuItem(
@@ -113,7 +102,7 @@ public final class HostConfigurationEditor {
         iconColor: MenuItemIconColor? = nil,
         for app: AppBundleIdentifier? = nil
     ) throws -> HostConfiguration {
-        let materialized = try materialized(base, at: index, for: app).configuration
+        let materialized = try materialized(base, at: index, for: app)
         var slots = materialized.menu.slots(for: app)
         guard slots.indices.contains(index) else {
             throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
@@ -129,26 +118,22 @@ public final class HostConfigurationEditor {
         return inheritedWhenUnchanged(presented, from: base, at: index, for: app)
     }
 
-    private func arrangedSlot(at index: Int) throws -> MenuSlotConfiguration {
-        guard configuration.menu.slots.indices.contains(index) else {
+    private func setOverride(_ replacement: AppSlotOverride?, for app: AppBundleIdentifier, at index: Int) throws {
+        var slots = configuration.menu.appSlots(for: app)
+        guard slots.indices.contains(index) else {
             throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
         }
-        return configuration.menu.slots[index]
+        if replacement == nil, slots[index].defaultIndex == nil || slots[index].replacement == nil {
+            throw ConfigurationError.invalidMenu("Menu Slot has no default to restore for this App")
+        }
+        let previous = slots[index].replacement?.item
+        slots[index].replacement = replacement
+        try replaceMenu(configuration.menu.replacingAppSlots(slots, for: app), removing: [previous].compactMap { $0 })
     }
 
-    private func configurationSettingOverride(
-        _ override: AppSlotOverride?,
-        for app: AppBundleIdentifier,
-        at index: Int,
-        forgetting item: MenuItemConfiguration?
-    ) throws -> HostConfiguration {
-        let forgotten = Set(item?.boundActionIDs ?? [])
-        var slots = configuration.menu.slots
-        slots[index] = slots[index].withOverride(override, for: app)
-        return try HostConfiguration(
-            actions: configuration.actions.filter { !forgotten.contains($0.id) },
-            menu: MenuConfiguration(slots: slots)
-        )
+    private func replaceMenu(_ menu: MenuConfiguration, removing items: [MenuItemConfiguration]) throws {
+        let forgotten = Set(items.flatMap(\.boundActionIDs))
+        configuration = try HostConfiguration(actions: configuration.actions.filter { !forgotten.contains($0.id) }, menu: menu)
     }
 
     private func menu(
@@ -157,39 +142,52 @@ public final class HostConfigurationEditor {
         for app: AppBundleIdentifier?
     ) throws -> MenuConfiguration {
         let resolved = base.slots(for: app)
-        guard edited.count == base.slots.count else {
-            throw ConfigurationError.invalidMenu("Slots are arranged in the default Menu")
+        guard edited.count == resolved.count else {
+            throw ConfigurationError.invalidMenu("Editing Menu Items cannot change the number of Slots")
         }
-        var slots: [MenuSlotConfiguration] = []
-        for (index, slot) in base.slots.enumerated() {
-            let item = edited[index].item
-            guard let app else {
-                slots.append(slot.withItem(item))
-                continue
-            }
-            slots.append(item == resolved[index].item ? slot : slot.withOverride(AppSlotOverride(item: item), for: app))
+        guard let app else {
+            return try MenuConfiguration(slots: zip(base.slots, edited).map { $0.withItem($1.item) },
+                                         appLayouts: base.appLayouts)
         }
-        return try MenuConfiguration(slots: slots)
+        var slots = base.appSlots(for: app)
+        for index in slots.indices where edited[index].item != resolved[index].item {
+            slots[index].replacement = AppSlotOverride(item: edited[index].item)
+        }
+        return try base.replacingAppSlots(slots, for: app)
     }
 
     private func materialized(
         _ base: HostConfiguration,
         at index: Int,
         for app: AppBundleIdentifier?
-    ) throws -> (configuration: HostConfiguration, copiedIDs: [ActionID: ActionID]) {
-        guard let app, base.menu.slots.indices.contains(index) else { return (base, [:]) }
-        let slot = base.menu.slots[index]
-        guard slot.appOverrides[app] == nil, let item = slot.item else { return (base, [:]) }
+    ) throws -> HostConfiguration {
+        guard let app else { return base }
+        var slots = base.menu.appSlots(for: app)
+        guard slots.indices.contains(index), slots[index].replacement == nil,
+              let item = slots[index].item(in: base.menu.slots) else { return base }
+        var actions = base.actions
+        let copy = try copyItem(item, from: base, addingTo: &actions)
+        slots[index].replacement = .item(copy)
+        return try HostConfiguration(actions: actions, menu: base.menu.replacingAppSlots(slots, for: app))
+    }
+
+    private func copyItem(
+        _ item: MenuItemConfiguration,
+        from base: HostConfiguration,
+        addingTo actions: inout [ActionConfiguration]
+    ) throws -> MenuItemConfiguration {
         var copiedIDs: [ActionID: ActionID] = [:]
-        var copies: [ActionConfiguration] = []
-        for actionID in item.boundActionIDs {
-            guard let action = base.action(with: actionID) else { continue }
+        func copied(_ actionID: ActionID) throws -> ActionID {
+            if let id = copiedIDs[actionID] { return id }
+            guard let action = base.action(with: actionID) else {
+                throw ConfigurationError.invalidMenu("Menu Item references an unknown Action")
+            }
             let copy = try action.with(id: ActionID(UUID().uuidString))
             copiedIDs[actionID] = copy.id
-            copies.append(copy)
+            actions.append(copy)
+            return copy.id
         }
-        let copied: (ActionID) -> ActionID = { copiedIDs[$0] ?? $0 }
-        let override = try MenuItemConfiguration(
+        return try MenuItemConfiguration(
             primaryActionID: copied(item.primaryActionID),
             alternateActionIDs: item.alternateActionIDs.map(copied),
             disabledAlternateActionIDs: item.disabledAlternateActionIDs.map(copied),
@@ -198,10 +196,6 @@ public final class HostConfigurationEditor {
             icon: item.icon,
             iconColor: item.iconColor
         )
-        var slots = base.menu.slots
-        slots[index] = slot.withOverride(.item(override), for: app)
-        let materialized = try HostConfiguration(actions: base.actions + copies, menu: MenuConfiguration(slots: slots))
-        return (materialized, copiedIDs)
     }
 
     private func inheritedWhenUnchanged(
@@ -210,10 +204,12 @@ public final class HostConfigurationEditor {
         at index: Int,
         for app: AppBundleIdentifier?
     ) -> HostConfiguration {
-        guard let app, base.menu.slots.indices.contains(index), edited.menu.slots.indices.contains(index),
-              base.menu.slots[index].appOverrides[app] == nil,
-              let inherited = base.menu.slots[index].item,
-              case .item(let override)? = edited.menu.slots[index].appOverrides[app],
+        guard let app else { return edited }
+        let before = base.menu.appSlots(for: app), after = edited.menu.appSlots(for: app)
+        guard before.indices.contains(index), after.indices.contains(index),
+              before[index].replacement == nil,
+              let inherited = before[index].item(in: base.menu.slots),
+              case .item(let override)? = after[index].replacement,
               Self.menuItem(override, in: edited, matches: inherited, in: base) else { return edited }
         return base
     }
@@ -245,13 +241,12 @@ public final class HostConfigurationEditor {
         at index: Int,
         for app: AppBundleIdentifier?,
         keepsChanges: Bool,
-        _ edit: ([ActionID: ActionID]) throws -> T
+        _ edit: () throws -> T
     ) throws -> T {
         let original = configuration
-        let materialized = try materialized(original, at: index, for: app)
-        configuration = materialized.configuration
+        configuration = try materialized(original, at: index, for: app)
         do {
-            let result = try edit(materialized.copiedIDs)
+            let result = try edit()
             if !keepsChanges { configuration = original }
             return result
         } catch {
@@ -279,11 +274,11 @@ public final class HostConfigurationEditor {
               selectedAlternateIDs.isSubset(of: Set(requestedAlternateOrder)) else {
             throw ConfigurationError.invalidMenu("Alternate Command order is invalid")
         }
-        guard configuration.menu.slots.indices.contains(index) else {
+        guard configuration.menu.slots(for: app).indices.contains(index) else {
             throw ConfigurationError.invalidMenu("Menu Item index is out of range")
         }
         let original = configuration
-        let configured = try editingMenuItem(at: index, for: app, keepsChanges: false) { _ in
+        let configured = try editingMenuItem(at: index, for: app, keepsChanges: false) {
             try configuredEditableMenuItem(
                 at: index,
                 pluginID: pluginID,
@@ -537,32 +532,59 @@ public final class HostConfigurationEditor {
         }
     }
 
-    public func insertSlot(_ slot: MenuSlotConfiguration, at index: Int) throws {
-        guard (0...configuration.menu.slots.count).contains(index) else {
-            throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
-        }
-        var slots = configuration.menu.slots
-        slots.insert(slot, at: index)
-        try replaceConfiguration(actions: configuration.actions, arrangedSlots: slots)
+    public func insertSlot(_ slot: MenuSlotConfiguration, at index: Int, for app: AppBundleIdentifier? = nil) throws {
+        try insertSlot(slot, at: index, for: app, actions: configuration.actions)
     }
 
-    public func addingSlot(at index: Int) throws -> HostConfigurationEditor {
+    private func insertSlot(_ slot: MenuSlotConfiguration, at index: Int, for app: AppBundleIdentifier?,
+                            actions: [ActionConfiguration]) throws {
+        let menu = configuration.menu
+        guard (0...menu.slots(for: app).count).contains(index) else {
+            throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
+        }
+        if let app {
+            guard slot.appOverrides.isEmpty else {
+                throw ConfigurationError.invalidMenu("An App Slot cannot contain another App's overrides")
+            }
+            var layout = menu.appSlots(for: app)
+            layout.insert(.added(slot.item), at: index)
+            configuration = try HostConfiguration(actions: actions, menu: menu.replacingAppSlots(layout, for: app))
+            return
+        }
+        var slots = menu.slots
+        slots.insert(slot, at: index)
+        try arrangeDefaultSlots(slots, actions: actions) { $0 < index ? $0 : $0 + 1 }
+    }
+
+    public func addingSlot(at index: Int, for app: AppBundleIdentifier? = nil) throws -> HostConfigurationEditor {
         let candidate = HostConfigurationEditor(registry: registry, configuration: configuration,
                                                 resourceAvailability: resourceAvailability)
-        try candidate.insertSlot(.empty, at: index)
+        try candidate.insertSlot(.empty, at: index, for: app)
         return candidate
     }
 
-    public func removeSlot(at index: Int) throws {
-        guard configuration.menu.slots.indices.contains(index) else {
-            throw ConfigurationError.invalidMenu("Menu Item index is out of range")
+    public func removeSlot(at index: Int, for app: AppBundleIdentifier? = nil) throws {
+        let menu = configuration.menu
+        let resolved = menu.slots(for: app)
+        guard resolved.indices.contains(index) else {
+            throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
         }
-        guard configuration.menu.slots.count > 1 else {
+        guard resolved.count > 1 else {
             throw ConfigurationError.invalidMenu("A Menu must contain at least one Slot")
         }
-        var slots = configuration.menu.slots
-        slots.remove(at: index)
-        try replaceConfiguration(actions: configuration.actions, arrangedSlots: slots)
+        if let app {
+            var layout = menu.appSlots(for: app)
+            let removed = layout.remove(at: index)
+            try replaceMenu(menu.replacingAppSlots(layout, for: app), removing: [removed.replacement?.item].compactMap { $0 })
+            return
+        }
+        var slots = menu.slots
+        let removed = slots.remove(at: index)
+        let forgotten = Set(removed.allItems.flatMap(\.boundActionIDs))
+        try arrangeDefaultSlots(slots, actions: configuration.actions.filter { !forgotten.contains($0.id) }) {
+            if $0 == index { return nil }
+            return $0 < index ? $0 : $0 - 1
+        }
     }
 
     @discardableResult
@@ -572,10 +594,10 @@ public final class HostConfigurationEditor {
         replacing: Bool = false,
         for app: AppBundleIdentifier? = nil
     ) throws -> MenuItemConfiguration {
-        guard configuration.menu.slots.indices.contains(index) else {
+        guard configuration.menu.slots(for: app).indices.contains(index) else {
             throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
         }
-        return try editingMenuItem(at: index, for: app, keepsChanges: true) { _ in
+        return try editingMenuItem(at: index, for: app, keepsChanges: true) {
             try placeEditablePreset(pluginID: pluginID, inSlotAt: index, replacing: replacing, app: app)
         }
     }
@@ -638,12 +660,47 @@ public final class HostConfigurationEditor {
         return item
     }
 
-    public func reorderSlots(order: [Int]) throws {
-        let slots = configuration.menu.slots
-        guard order.count == slots.count, Set(order) == Set(slots.indices) else {
+    public func reorderSlots(order: [Int], for app: AppBundleIdentifier? = nil) throws {
+        let menu = configuration.menu
+        let resolved = menu.slots(for: app)
+        guard order.count == resolved.count, Set(order) == Set(resolved.indices) else {
             throw ConfigurationError.invalidMenu("Slot order must contain each existing Slot exactly once")
         }
-        try replaceConfiguration(actions: configuration.actions, arrangedSlots: order.map { slots[$0] })
+        guard let app else {
+            try arrangeDefaultSlots(order.map { menu.slots[$0] }, actions: configuration.actions) { order.firstIndex(of: $0) }
+            return
+        }
+
+        let slots = menu.appSlots(for: app)
+        var actions = configuration.actions
+        var arranged = slots
+        for (target, source) in order.enumerated() where source != target {
+            let incoming = resolved[source].item
+            guard incoming != resolved[target].item else { continue }
+            if let incoming {
+                // Inherited Actions still belong to the default Menu.
+                let item = slots[source].replacement == nil
+                    ? try copyItem(incoming, from: configuration, addingTo: &actions) : incoming
+                arranged[target].replacement = .item(item)
+            } else if let index = slots[target].defaultIndex, menu.slots[index].item == nil {
+                arranged[target].replacement = nil
+            } else {
+                arranged[target].replacement = .empty
+            }
+        }
+        configuration = try HostConfiguration(actions: actions, menu: menu.replacingAppSlots(arranged, for: app))
+    }
+
+    @discardableResult
+    public func duplicateSlot(at index: Int, for app: AppBundleIdentifier? = nil) throws -> Int {
+        let slots = configuration.menu.slots(for: app)
+        guard slots.indices.contains(index), let item = slots[index].item else {
+            throw ConfigurationError.invalidMenu("Cannot duplicate an empty Menu Slot")
+        }
+        var actions = configuration.actions
+        let copy = try copyItem(item, from: configuration, addingTo: &actions)
+        try insertSlot(.occupied(copy), at: index + 1, for: app, actions: actions)
+        return index + 1
     }
 
     private func makeAvailableAction(
@@ -675,11 +732,28 @@ public final class HostConfigurationEditor {
         configuration = try HostConfiguration(actions: actions, menu: menu)
     }
 
-    private func replaceConfiguration(
+    private func arrangeDefaultSlots(
+        _ slots: [MenuSlotConfiguration],
         actions: [ActionConfiguration],
-        arrangedSlots: [MenuSlotConfiguration]
+        newIndex: (Int) -> Int?
     ) throws {
-        let menu = try MenuConfiguration(slots: arrangedSlots)
+        var actions = actions
+        let layouts = try configuration.menu.appLayouts.mapValues { layout in
+            try layout.map { slot -> AppMenuSlot in
+                guard let index = slot.defaultIndex else { return slot }
+                if let moved = newIndex(index) {
+                    return AppMenuSlot(defaultIndex: moved, replacement: slot.replacement)
+                }
+                // Removing a default Slot must not resize an independent Menu
+                // or leave it pointing at an Action that will be removed.
+                if let replacement = slot.replacement { return .added(replacement.item) }
+                let copy = try configuration.menu.slots[index].item.map {
+                    try copyItem($0, from: configuration, addingTo: &actions)
+                }
+                return .added(copy)
+            }
+        }
+        let menu = try MenuConfiguration(slots: slots, appLayouts: layouts)
         configuration = try HostConfiguration(actions: actions, menu: menu)
     }
 }

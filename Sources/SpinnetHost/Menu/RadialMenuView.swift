@@ -168,7 +168,6 @@ final class RadialMenuView: NSView {
     private var editorMouseDownIndex: Int?
     private var editorMouseDownIsEdit = false
     private var editorDragStarted = false
-    private var contextMenuIndex: Int?
     private(set) var hoveredIndex: Int?
     private var editButtons: [Int: NSButton] = [:]
     private var editReveal: Timer?
@@ -215,6 +214,7 @@ final class RadialMenuView: NSView {
     var onCancel: (() -> Void)?
     var onEditorSelection: ((Int) -> Void)?
     var onEditorEditRequested: ((Int) -> Void)?
+    var onEditorSlotDuplicateRequested: ((Int) -> Void)?
     var onEditorSlotDeleteRequested: ((Int) -> Void)?
     var onEditorSlotEmptyRequested: ((Int) -> Void)?
     var onEditorSlotResetRequested: ((Int) -> Void)?
@@ -356,20 +356,26 @@ final class RadialMenuView: NSView {
         needsDisplay = true
     }
 
-    private var allowsSlotArrangement = true
+    private var editedAppID: AppBundleIdentifier?
 
     func updateEditorSlots(
         _ slots: [EditorMenuSlot],
         appearance: MenuAppearanceConfiguration,
-        allowsArrangement: Bool = true
+        editedAppID: AppBundleIdentifier? = nil
     ) {
-        allowsSlotArrangement = allowsArrangement
+        let sameMenu = self.editedAppID == editedAppID
+        self.editedAppID = editedAppID
         if let original = dragOriginalSlots {
-            if slots == original, appearance == appearanceConfiguration, allowsArrangement { return }
-            if slots == editorSlots { finishSlotMovePreview() } else { cancelSlotMovePreview() }
+            if sameMenu, slots == original, appearance == appearanceConfiguration { return }
+            if sameMenu, slots == editorSlots {
+                finishSlotMovePreview()
+            } else {
+                cancelSlotMovePreview()
+                if editorDragStarted { MenuDragGhost.current?.cancel() }
+            }
         }
-        if let base = incomingBaseSlots, !awaitsInsertedSlot, slots == base,
-           appearance == appearanceConfiguration, allowsArrangement { return }
+        if sameMenu, let base = incomingBaseSlots, !awaitsInsertedSlot, slots == base,
+           appearance == appearanceConfiguration { return }
         var previousArcs = editorSlots.map(\.id) != slots.map(\.id) && !editorSlots.isEmpty && window != nil
             ? currentSlotArcs : [:]
         if let placeholder = previousArcs[Self.insertionPlaceholderID] {
@@ -411,10 +417,18 @@ final class RadialMenuView: NSView {
         draggedSlotID = id
         guard let original = dragOriginalSlots,
               let source = original.firstIndex(where: { $0.id == id }) else { return false }
-        let plan = CircularSlotReorder(count: original.count, source: source, target: target,
-                                       preferredDirection: dragDirection ?? .clockwise)
-        if source != target { dragDirection = plan.direction }
-        let reordered = plan.order.map { original[$0] }
+        let noChange = editedAppID != nil && original[source].presentation.isEmpty && original[target].presentation.isEmpty
+        let destination = noChange ? source : target
+        let plan = CircularSlotReorder(count: original.count, source: source, target: destination,
+                                       preferredDirection: dragDirection ?? .clockwise, swapping: editedAppID != nil)
+        if source != destination { dragDirection = plan.direction }
+        let reordered = plan.order.enumerated().map { index, from in
+            let slot = original[from]
+            guard editedAppID != nil, index != from else { return slot }
+            var presentation = slot.presentation
+            presentation.appOverride = original[index].presentation.appOverride == .added ? .added : .overridden
+            return EditorMenuSlot(id: slot.id, presentation: presentation)
+        }
         guard editorSlots != reordered else {
             if begins {
                 layoutEditButtons()
@@ -422,14 +436,15 @@ final class RadialMenuView: NSView {
             }
             return true
         }
-        showTransientSlots(reordered, selecting: target)
+        showTransientSlots(reordered, selecting: destination)
         return true
     }
 
     private func previewSlotRemoval() {
-        guard let id = draggedSlotID, editorSlots.contains(where: { $0.id == id }) else { return }
+        guard let id = draggedSlotID, let original = dragOriginalSlots,
+              editorSlots.contains(where: { $0.id == id }) else { return }
         gapBeforeRemoval = slotDragPlaceholderIndex
-        showTransientSlots(editorSlots.filter { $0.id != id }, selecting: nil)
+        showTransientSlots(original.filter { $0.id != id }, selecting: nil)
     }
 
     private func restoreAfterRemovalPreview() {
@@ -438,9 +453,7 @@ final class RadialMenuView: NSView {
               let source = original.firstIndex(where: { $0.id == id }) else { return }
         let target = min(gapBeforeRemoval ?? source, original.count - 1)
         gapBeforeRemoval = nil
-        let plan = CircularSlotReorder(count: original.count, source: source, target: target,
-                                       preferredDirection: dragDirection ?? .clockwise)
-        showTransientSlots(plan.order.map { original[$0] }, selecting: target)
+        previewSlotMove(id: id, to: target)
     }
 
     func cancelSlotMovePreview() {
@@ -470,7 +483,16 @@ final class RadialMenuView: NSView {
     private func finishSlotMovePreview() {
         dragRemovalArmed = false
         gapBeforeRemoval = nil
-        guard dragOriginalSlots != nil else { return }
+        guard let original = dragOriginalSlots else { return }
+        if editedAppID != nil, original.count == editorSlots.count {
+            // Keep animation with the swapped contents when restoring the Slot identities.
+            let origins = slotArcOrigins
+            slotArcOrigins = [:]
+            editorSlots = zip(original, editorSlots).map { slot, shown in
+                slotArcOrigins[slot.id] = origins[shown.id]
+                return EditorMenuSlot(id: slot.id, presentation: shown.presentation)
+            }
+        }
         dragOriginalSlots = nil
         draggedSlotID = nil
         dragDirection = nil
@@ -952,9 +974,8 @@ final class RadialMenuView: NSView {
     override func draggingExited(_ sender: NSDraggingInfo?) {
         guard takesDrags else { return }
         if let sender, bounds.contains(convert(sender.draggingLocation, from: nil)) { return }
-        // A Slot carried out of the canvas, as to the Remove well at the
-        // stage's foot, keeps its drag: as the drag's source the Menu
-        // follows it to the end, where letting go off the Menu removes it.
+        // The source decides whether releasing outside removes the Slot or
+        // cancels the drag, even after the pointer leaves this view.
         if draggedSlotID != nil {
             updateHover(at: nil)
             return
@@ -976,24 +997,25 @@ final class RadialMenuView: NSView {
         if !isSlotDrag(sender), let presetID = Self.libraryPresetID(from: sender.draggingPasteboard) {
             return dropPreset(presetID, at: convert(sender.draggingLocation, from: nil))
         }
-        guard let index = updateDropTarget(sender) else { return false }
-        selectEditorItem(at: index)
-        onEditorSelection?(index)
-        if isSlotDrag(sender), let source = sender.draggingPasteboard.string(
-            forType: Self.slotPasteboardType
-        ).flatMap(UUID.init(uuidString:)) {
-            _ = previewSlotMove(id: source, to: index)
-            let finalIDs = editorSlots.map(\.id)
-            let accepted = onSlotDrop?(finalIDs, source) ?? false
-            if accepted {
-                MenuDragGhost.current?.land(atScreen: finalIDs.firstIndex(of: source).flatMap(iconScreenPoint(at:)))
-                finishSlotMovePreview()
-            } else {
-                cancelSlotMovePreview()
-            }
-            return accepted
+        guard let source = slotDragSource(sender), let index = updateDropTarget(sender),
+              previewSlotMove(id: source, to: index) else { return false }
+        let finalIDs = editorSlots.map(\.id)
+        let accepted = onSlotDrop?(finalIDs, source) ?? false
+        if accepted {
+            MenuDragGhost.current?.land(atScreen: iconScreenPoint(at: index))
+            finishSlotMovePreview()
+        } else {
+            cancelSlotMovePreview()
+            MenuDragGhost.current?.cancel()
         }
-        return false
+        return accepted
+    }
+
+    private func slotDragSource(_ sender: NSDraggingInfo) -> UUID? {
+        guard allowsEditing, isSlotDrag(sender),
+              let id = sender.draggingPasteboard.string(forType: Self.slotPasteboardType).flatMap(UUID.init(uuidString:)),
+              !editorDragStarted || draggedSlotID == id else { return nil }
+        return id
     }
 
     private func isSlotDrag(_ sender: NSDraggingInfo) -> Bool {
@@ -1019,15 +1041,11 @@ final class RadialMenuView: NSView {
             }
         }
         guard let target = updateDropTarget(sender) else { return [] }
-        if isSlotDrag(sender),
-           let id = sender.draggingPasteboard.string(forType: Self.slotPasteboardType).flatMap(UUID.init(uuidString:)),
-           (dragOriginalSlots ?? editorSlots).contains(where: { $0.id == id }) {
-            if dragRemovalArmed { return .move }
-            _ = previewSlotMove(id: id, to: target)
-            updateSlotDragGhost()
-            return .move
-        }
-        return []
+        guard let id = slotDragSource(sender) else { return [] }
+        if dragRemovalArmed { return .move }
+        guard previewSlotMove(id: id, to: target) else { return [] }
+        updateSlotDragGhost()
+        return .move
     }
 
     func presetTarget(at point: CGPoint) -> PresetDropTarget? {
@@ -1037,7 +1055,6 @@ final class RadialMenuView: NSView {
         let distance = hypot(point.x - centre.x, point.y - centre.y)
         if distance <= Self.hubRadius(layout) + 4 {
             if let empty = base.firstIndex(where: { $0.presentation.isEmpty }) { return .fill(empty) }
-            guard allowsSlotArrangement else { return nil }
             return hasRoom ? .insert(count) : .full
         }
         guard distance <= layout.outerRadius + raise(for: layout) + 30 * Self.unit(layout) else { return nil }
@@ -1049,11 +1066,11 @@ final class RadialMenuView: NSView {
             offset -= offset.rounded()
             if abs(offset) <= arc.width / 2 { return presetDropTarget }
         }
-        guard count > 0 else { return allowsSlotArrangement ? .insert(0) : nil }
+        guard count > 0 else { return .insert(0) }
         let position = turns * CGFloat(count) + 0.5
         let index = Int(floor(position)) % count
         let fraction = position - floor(position)
-        if allowsSlotArrangement, hasRoom {
+        if hasRoom {
             if fraction < 0.2 { return .insert(index) }
             if fraction > 0.8 { return .insert(index + 1) }
         }
@@ -1193,11 +1210,17 @@ final class RadialMenuView: NSView {
     }
 
     private func updateSlotDragGhost() {
-        guard draggedSlotID != nil, let ghost = MenuDragGhost.current else { return }
+        guard let draggedSlotID, let ghost = MenuDragGhost.current else { return }
         if dragRemovalArmed {
             ghost.show(label: localized("Remove Slot"), tone: .removal, compact: true, shrinks: true)
-        } else if let index = slotDragPlaceholderIndex {
-            ghost.show(label: localized("Move to Slot \(index + 1)"))
+        } else if let index = slotDragPlaceholderIndex, let original = dragOriginalSlots {
+            if original[index].id == draggedSlotID {
+                ghost.show(label: nil)
+            } else if editedAppID != nil, !original[index].presentation.isEmpty {
+                ghost.show(label: localized("Swap with Slot \(index + 1)"))
+            } else {
+                ghost.show(label: localized("Move to Slot \(index + 1)"))
+            }
         }
     }
 
@@ -1206,7 +1229,6 @@ final class RadialMenuView: NSView {
               !editorDragStarted,
               let sourceIndex = editorMouseDownIndex,
               slots.indices.contains(sourceIndex),
-              allowsSlotArrangement,
               editorSlots.indices.contains(sourceIndex) else { return }
         editorDragStarted = true
         dragOriginalSlots = editorSlots
@@ -1237,8 +1259,7 @@ final class RadialMenuView: NSView {
 
     private func updateDropTarget(_ sender: NSDraggingInfo) -> Int? {
         let point = convert(sender.draggingLocation, from: nil)
-        let isSlotDrag = sender.draggingSource as? RadialMenuView === self
-            && sender.draggingPasteboard.data(forType: Self.slotPasteboardType) != nil
+        let isSlotDrag = isSlotDrag(sender)
         if isSlotDrag {
             let angle = atan2(bounds.midY - point.y, point.x - bounds.midX)
             if let previousDragAngle, dragDirection == nil {
@@ -1268,70 +1289,59 @@ final class RadialMenuView: NSView {
     }
 
     private func makeEditorContextMenu(for index: Int) -> NSMenu {
-        contextMenuIndex = index
         let slot = slots[index]
         let menu = NSMenu(title: localized("Slot \(index + 1)"))
+        menu.autoenablesItems = false
+
+        // A menu can deliver its action after the editor has switched Apps or renumbered Slots.
+        let app = editedAppID, original = editorSlots
+        func command(_ title: String, icon: LucideIcon, action: ((Int) -> Void)?) -> HostMenuItem {
+            HostMenuItem(title, icon: icon) { [weak self] in
+                guard let self, self.allowsEditing, self.editedAppID == app, self.editorSlots == original else { return }
+                action?(index)
+            }
+        }
 
         if let missing = missingAccess(at: index) {
-            let allowItem = NSMenuItem(title: missing.allowTitle, action: #selector(allowContextMenuSlot(_:)), keyEquivalent: "")
-            allowItem.target = self
-            allowItem.toolTip = missing.localizedDescription
-            allowItem.showIcon(.circleAlert)
-            menu.addItem(allowItem)
+            let allow = command(missing.allowTitle, icon: .circleAlert, action: onEditorSlotAllowRequested)
+            allow.toolTip = missing.localizedDescription
+            menu.addItem(allow)
             menu.addItem(.separator())
         }
 
         if slot.item != nil {
-            let editItem = NSMenuItem(
-                title: localized("Edit Slot"),
-                action: #selector(editContextMenuSlot(_:)),
-                keyEquivalent: ""
-            )
-            editItem.target = self
-            editItem.toolTip = localized("Choose the Slot's Actions or give the Slot a custom name")
-            editItem.showIcon(.pencil)
-            menu.addItem(editItem)
+            let edit = command(localized("Edit Slot"), icon: .pencil, action: onEditorEditRequested)
+            edit.toolTip = localized("Choose the Slot's Actions or give the Slot a custom name")
+            menu.addItem(edit)
+            let duplicate = command(localized("Duplicate Slot"), icon: .copy, action: onEditorSlotDuplicateRequested)
+            duplicate.isEnabled = slots.count < MenuConfiguration.maximumSlotCount
+            duplicate.toolTip = duplicate.isEnabled
+                ? localized("Copy this Menu Item to a new Slot beside it")
+                : localized("The Menu is full (\(slots.count) / \(MenuConfiguration.maximumSlotCount))")
+            menu.addItem(duplicate)
             menu.addItem(.separator())
         }
 
         if let appOverride = slot.appOverride {
-            let emptyItem = NSMenuItem(
-                title: localized("Empty Slot for This App"),
-                action: #selector(emptyContextMenuSlot(_:)),
-                keyEquivalent: ""
-            )
-            emptyItem.target = self
-            emptyItem.isEnabled = !slot.isEmpty
-            emptyItem.toolTip = localized("Show no Menu Item in this Slot while this App is the Current App")
-            emptyItem.showIcon(.eraser)
-            menu.addItem(emptyItem)
-            let resetItem = NSMenuItem(
-                title: localized("Reset to Default"),
-                action: #selector(resetContextMenuSlot(_:)),
-                keyEquivalent: ""
-            )
-            resetItem.target = self
-            resetItem.isEnabled = appOverride == .overridden
-            resetItem.toolTip = localized("Use the default Menu's Menu Item in this Slot for this App")
-            resetItem.showIcon(.rotateCcw)
-            menu.addItem(resetItem)
+            let empty = command(localized("Empty Slot for This App"), icon: .eraser, action: onEditorSlotEmptyRequested)
+            empty.isEnabled = !slot.isEmpty
+            empty.toolTip = localized("Show no Menu Item in this Slot while this App is the Current App")
+            menu.addItem(empty)
+            if appOverride != .added {
+                let reset = command(localized("Reset to Default"), icon: .rotateCcw, action: onEditorSlotResetRequested)
+                reset.isEnabled = appOverride == .overridden
+                reset.toolTip = localized("Use the default Menu's Menu Item in this Slot for this App")
+                menu.addItem(reset)
+            }
             menu.addItem(.separator())
         }
 
-        let slotAction = NSMenuItem(
-            title: localized("Delete Slot"),
-            action: #selector(deleteContextMenuSlot(_:)),
-            keyEquivalent: ""
-        )
-        slotAction.target = self
-        slotAction.isEnabled = slots.count > 1 && allowsSlotArrangement
-        slotAction.toolTip = !allowsSlotArrangement
-            ? localized("Slots are deleted in the default Menu")
-            : slotAction.isEnabled
+        let delete = command(localized("Delete Slot"), icon: .trash2, action: onEditorSlotDeleteRequested)
+        delete.isEnabled = slots.count > 1
+        delete.toolTip = delete.isEnabled
             ? localized("Delete this Slot")
             : localized("A Menu must contain at least one Slot")
-        slotAction.showIcon(.trash2)
-        menu.addItem(slotAction)
+        menu.addItem(delete)
         return menu
     }
 
@@ -1440,31 +1450,6 @@ final class RadialMenuView: NSView {
         selectEditorItem(at: index)
         onEditorSelection?(index)
         onEditorEditRequested?(index)
-    }
-
-    @objc private func editContextMenuSlot(_ sender: Any?) {
-        guard let contextMenuIndex else { return }
-        onEditorEditRequested?(contextMenuIndex)
-    }
-
-    @objc private func deleteContextMenuSlot(_ sender: Any?) {
-        guard let contextMenuIndex else { return }
-        onEditorSlotDeleteRequested?(contextMenuIndex)
-    }
-
-    @objc private func emptyContextMenuSlot(_ sender: Any?) {
-        guard let contextMenuIndex else { return }
-        onEditorSlotEmptyRequested?(contextMenuIndex)
-    }
-
-    @objc private func resetContextMenuSlot(_ sender: Any?) {
-        guard let contextMenuIndex else { return }
-        onEditorSlotResetRequested?(contextMenuIndex)
-    }
-
-    @objc private func allowContextMenuSlot(_ sender: Any?) {
-        guard let contextMenuIndex, slots.indices.contains(contextMenuIndex) else { return }
-        onEditorSlotAllowRequested?(contextMenuIndex)
     }
 
     private func updateSelection(at point: CGPoint) {
@@ -1607,7 +1592,7 @@ final class RadialMenuView: NSView {
             var value = slot.title
             if slot.isInherited {
                 value = localized("\(slot.title), from the default Menu")
-            } else if slot.appOverride == .overridden, let app = editorCentre.appName {
+            } else if slot.isAppSpecific, let app = editorCentre.appName {
                 value = localized("\(slot.title), only in \(app)")
             }
             if let missing = missingAccess(at: selectedIndex) { value += "\n" + missing.localizedDescription }
@@ -2550,7 +2535,7 @@ final class RadialMenuView: NSView {
     private func appOverrideTag(for slot: MenuSlotPresentation) -> String? {
         guard presentationMode == .editor, let app = editorCentre.appName else { return nil }
         if slot.isInherited { return localized("Default") }
-        if slot.appOverride == .overridden, slot.isEmpty { return localized("Empty in \(app)") }
+        if slot.isAppSpecific, slot.isEmpty { return localized("Empty in \(app)") }
         return nil
     }
 
@@ -2743,7 +2728,7 @@ final class RadialMenuView: NSView {
 
     func showsAppBadge(at index: Int) -> Bool {
         presentationMode == .editor && editorCentre.appName != nil && editorCentre.icon != nil
-            && slots[index].appOverride == .overridden && !slots[index].isEmpty && index != presetIncomingIndex
+            && slots[index].isAppSpecific && !slots[index].isEmpty && index != presetIncomingIndex
     }
 
     func showsBadge(at index: Int) -> Bool { showsAppBadge(at: index) || missingAccess(at: index) != nil }

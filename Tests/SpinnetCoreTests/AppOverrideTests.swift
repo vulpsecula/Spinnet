@@ -206,6 +206,182 @@ final class AppOverrideTests: XCTestCase {
         XCTAssertTrue(editor.isOverridden(slotAt: 1, for: safari))
     }
 
+    func testAppOnlyReorderingPreservesExistingBindingsAndCopiesOnlyMovedDefaults() throws {
+        let editor = try makeEditor()
+        try editor.insertSlot(.empty, at: 2)
+        try editor.placePreset(pluginID: other, inSlotAt: 1)
+        try editor.placePreset(pluginID: other, inSlotAt: 2, for: safari)
+        try editor.emptySlot(at: 0, for: finder)
+        let before = editor.configuration
+        let safariItem = try XCTUnwrap(before.menu.slots[2].appOverrides[safari]?.item)
+
+        try editor.reorderSlots(order: [2, 1, 0], for: safari)
+
+        let after = editor.configuration
+        XCTAssertEqual(after.menu.slots(for: nil), before.menu.slots(for: nil))
+        XCTAssertEqual(after.menu.slots(for: finder), before.menu.slots(for: finder))
+        XCTAssertEqual(after.menu.slots[0].appOverrides[safari], .item(safariItem))
+        XCTAssertEqual(after.menu.slots[1], before.menu.slots[1])
+        XCTAssertEqual(after.actions.count, before.actions.count + 1)
+        let copy = try XCTUnwrap(after.menu.slots[2].appOverrides[safari]?.item)
+        XCTAssertNotEqual(copy.primaryActionID, ActionID("open"))
+        XCTAssertTrue(try XCTUnwrap(after.action(with: copy.primaryActionID))
+            .doesTheSame(as: XCTUnwrap(before.action(with: ActionID("open")))))
+
+        try editor.reorderSlots(order: [2, 1, 0], for: safari)
+        try editor.reorderSlots(order: [2, 1, 0], for: safari)
+        XCTAssertEqual(editor.configuration.actions.count, after.actions.count)
+        try editor.removeApp(safari)
+        XCTAssertEqual(editor.configuration.actions, before.actions.filter { $0.id != safariItem.primaryActionID })
+    }
+
+    func testDuplicatingKeepsTheCompleteConfigurationEvenWithoutThePlugin() throws {
+        let actions = [action("primary"), action("one", command: "first"), action("two", command: "second")]
+        let original = try MenuItemConfiguration(
+            primaryActionID: actions[0].id, alternateActionIDs: [actions[1].id],
+            disabledAlternateActionIDs: [actions[2].id], alternateActionOrder: [actions[2].id, actions[1].id],
+            alias: "Saved", icon: .lucide("bookmark"), iconColor: .ochre
+        )
+        let source = MenuSlotConfiguration(item: original, appOverrides: [finder: .empty])
+        let configuration = try HostConfiguration(actions: actions, menu: MenuConfiguration(slots: [source, .empty]))
+        let editor = HostConfigurationEditor(registry: PluginRegistry(), configuration: configuration)
+        XCTAssertEqual(try editor.duplicateSlot(at: 0), 1)
+        XCTAssertEqual(try editor.duplicateSlot(at: 0, for: safari), 1)
+
+        let data = try JSONEncoder().encode(editor.configuration)
+        let saved = try JSONDecoder().decode(HostConfiguration.self, from: data)
+        XCTAssertEqual(saved, editor.configuration)
+        XCTAssertEqual(saved.menu.slots[0], source)
+        XCTAssertEqual(saved.menu.slots[1].appOverrides, [:])
+        XCTAssertNil(saved.menu.slots[2].item)
+        XCTAssertEqual(saved.actions.count, 9)
+        XCTAssertEqual(saved.menu.slots(for: safari).count, 4)
+        XCTAssertEqual(saved.menu.slots(for: finder).count, 3)
+        let copies = try [XCTUnwrap(saved.menu.slots[1].item), XCTUnwrap(saved.menu.slots(for: safari)[1].item)]
+        for copy in copies {
+            XCTAssertTrue(Set(copy.boundActionIDs).isDisjoint(with: original.boundActionIDs))
+            XCTAssertEqual(copy.alias, original.alias)
+            XCTAssertEqual(copy.icon, original.icon)
+            XCTAssertEqual(copy.iconColor, original.iconColor)
+            XCTAssertEqual(copy.alternateActionOrder, copy.disabledAlternateActionIDs + copy.alternateActionIDs)
+            XCTAssertEqual(copy.alternateActionIDs.count, 1)
+            XCTAssertEqual(copy.disabledAlternateActionIDs.count, 1)
+            for (oldID, newID) in zip(original.boundActionIDs, copy.boundActionIDs) {
+                let old = try XCTUnwrap(saved.action(with: oldID))
+                XCTAssertEqual(saved.action(with: newID), try old.with(id: newID))
+            }
+        }
+    }
+
+    func testAddingOrRemovingAnAppSlotPreservesOverridesAndLinksAfterTheInsertionPoint() throws {
+        let editor = try makeEditor()
+        try editor.placePreset(pluginID: other, inSlotAt: 1, for: safari)
+        try editor.emptySlot(at: 0, for: finder)
+        let before = editor.configuration
+        let owned = try XCTUnwrap(before.menu.slots(for: safari)[1].item)
+        let inserted = try editor.duplicateSlot(at: 0, for: safari)
+        let after = editor.configuration
+        XCTAssertEqual(inserted, 1)
+        XCTAssertEqual(after.menu.slots(for: nil), before.menu.slots(for: nil))
+        XCTAssertEqual(after.menu.slots(for: finder), before.menu.slots(for: finder))
+        XCTAssertEqual(after.menu.slots(for: safari)[2].item, owned)
+        XCTAssertEqual(after.menu.appSlots(for: safari).map(\.defaultIndex), [0, nil, 1])
+        XCTAssertThrowsError(try editor.resetSlotToDefault(at: inserted, for: safari))
+        XCTAssertEqual(editor.configuration, after)
+        try editor.removeSlot(at: inserted, for: safari)
+        XCTAssertEqual(editor.configuration, before)
+
+        try editor.removeSlot(at: 0, for: safari)
+        XCTAssertEqual(editor.configuration.menu.slots(for: safari).map(\.item), [owned])
+        XCTAssertEqual(editor.configuration.actions, before.actions)
+        XCTAssertThrowsError(try editor.removeSlot(at: 0, for: safari))
+        try editor.resetSlotToDefault(at: 0, for: safari)
+        XCTAssertNil(editor.configuration.action(with: owned.primaryActionID))
+        XCTAssertEqual(editor.configuration.menu.slots(for: safari), [.empty])
+        XCTAssertEqual(editor.configuration.menu.slots(for: finder), before.menu.slots(for: finder))
+        try editor.removeApp(safari)
+        XCTAssertEqual(editor.configuration.menu.overriddenApps, [finder])
+        XCTAssertEqual(editor.configuration.menu.slots(for: safari), before.menu.slots(for: nil))
+    }
+
+    func testDefaultEditsPreserveIndependentSlotOrderAndKeepInheritedItemsCurrent() throws {
+        let editor = try makeEditor()
+        try editor.insertSlot(.empty, at: 0, for: safari)
+        try editor.insertSlot(.empty, at: 2, for: finder)
+        try editor.emptySlot(at: 0, for: finder)
+        try editor.insertSlot(.empty, at: 0)
+        try editor.reorderSlots(order: [2, 0, 1])
+        XCTAssertEqual(editor.configuration.menu.appSlots(for: safari).map(\.defaultIndex), [nil, 2, 0])
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 2, alias: "Updated", icon: nil))
+        XCTAssertEqual(editor.configuration.menu.slots(for: safari)[1].item?.alias, "Updated")
+        try editor.removeSlot(at: 2)
+        let saved = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(editor.configuration))
+        XCTAssertEqual(saved, editor.configuration)
+        XCTAssertEqual(saved.menu.slots(for: nil), [.empty, .empty])
+        XCTAssertEqual(saved.menu.slots(for: finder), [.empty, .empty, .empty])
+        XCTAssertEqual(saved.menu.appSlots(for: safari).map(\.defaultIndex), [nil, nil, 0])
+        let kept = try XCTUnwrap(saved.menu.slots(for: safari)[1].item)
+        XCTAssertEqual(kept.alias, "Updated")
+        XCTAssertNotEqual(kept.primaryActionID, ActionID("open"))
+        XCTAssertEqual(saved.actions.map(\.id), [kept.primaryActionID])
+        try editor.removeApp(safari)
+        XCTAssertTrue(editor.configuration.actions.isEmpty)
+    }
+
+    func testIndependentLayoutRejectsInvalidSlotLinksAndActionOwnership() throws {
+        func decode(_ layout: String) throws -> MenuConfiguration {
+            let data = Data(#"{"slots":[{"item":null}],"app_layouts":{"com.apple.Safari":\#(layout)}}"#.utf8)
+            return try JSONDecoder().decode(MenuConfiguration.self, from: data)
+        }
+        let link = #"{"default_slot_index":0}"#
+        let local = #"{"replacement":{"item":null}}"#
+        XCTAssertEqual(try decode("[\(link),\(local)]").slots(for: safari), [.empty, .empty])
+        XCTAssertThrowsError(try decode("[]"))
+        XCTAssertThrowsError(try decode("[{}]"))
+        XCTAssertThrowsError(try decode("[\(link),\(link)]"))
+        XCTAssertThrowsError(try decode(#"[{"default_slot_index":1}]"#))
+        XCTAssertThrowsError(try decode("[" + Array(repeating: local, count: 13).joined(separator: ",") + "]"))
+        XCTAssertThrowsError(try MenuConfiguration(slots: [.init(item: nil, appOverrides: [safari: .empty])],
+                                                   appLayouts: [safari: [.added(nil)]]))
+        XCTAssertThrowsError(try MenuConfiguration(slots: [.occupied(item("open"))],
+                                                   appLayouts: [safari: [.added(item("open"))]]))
+        let unknown = try MenuConfiguration(slots: [.empty], appLayouts: [safari: [.added(item("missing"))]])
+        XCTAssertThrowsError(try HostConfiguration(actions: [], menu: unknown))
+    }
+
+    func testInvalidSlotEditsDoNotChangeTheConfiguration() throws {
+        let editor = try makeEditor()
+        let before = editor.configuration
+        XCTAssertThrowsError(try editor.reorderSlots(order: [1, 1], for: safari))
+        XCTAssertThrowsError(try editor.reorderSlots(order: [1], for: safari))
+        XCTAssertThrowsError(try editor.duplicateSlot(at: -1))
+        XCTAssertThrowsError(try editor.duplicateSlot(at: 1))
+        XCTAssertThrowsError(try editor.duplicateSlot(at: 1, for: safari))
+        XCTAssertThrowsError(try editor.insertSlot(.empty, at: 3, for: safari))
+        XCTAssertThrowsError(try editor.removeSlot(at: 2, for: safari))
+        XCTAssertEqual(editor.configuration, before)
+        for _ in before.menu.slots.count..<MenuConfiguration.maximumSlotCount { try editor.insertSlot(.empty, at: 1) }
+        let atLimit = editor.configuration
+        XCTAssertThrowsError(try editor.duplicateSlot(at: 0))
+        XCTAssertThrowsError(try editor.duplicateSlot(at: 0, for: safari))
+        XCTAssertThrowsError(try editor.insertSlot(.empty, at: 0, for: safari))
+        XCTAssertEqual(editor.configuration, atLimit)
+        try editor.removeSlot(at: 1, for: safari)
+        XCTAssertEqual(try editor.duplicateSlot(at: 0, for: safari), 1)
+        XCTAssertEqual(editor.configuration.menu.slots.count, MenuConfiguration.maximumSlotCount)
+        XCTAssertEqual(editor.configuration.menu.slots(for: safari).count, MenuConfiguration.maximumSlotCount)
+    }
+
+    func testDeletingADuplicateAlsoRemovesItsActionsAndAppOverrides() throws {
+        let editor = try makeEditor()
+        try editor.placePreset(pluginID: other, inSlotAt: 1, for: finder)
+        let before = editor.configuration
+        let copy = try editor.duplicateSlot(at: 0)
+        try editor.placePreset(pluginID: other, inSlotAt: copy, replacing: true, for: safari)
+        try editor.removeSlot(at: copy)
+        XCTAssertEqual(editor.configuration, before)
+    }
+
     func testReorderingTheDefaultMenuMovesEachAppsOverridesWithTheirSlot() throws {
         let editor = try makeEditor()
         try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)

@@ -87,7 +87,7 @@ final class SettingsEditorModeView: HostView {
                 addSubview(actions)
                 tools = actions
             }
-            tools?.update(primaryEnabled: editor.menuSlots.count < MenuConfiguration.maximumSlotCount && editor.canArrangeSlots,
+            tools?.update(primaryEnabled: editor.canAddSlot,
                           canUndo: editor.canUndoSlotEdit, canRedo: editor.canRedoSlotEdit)
             let inputs = libraryInputs()
             if let library = panel as? PluginLibraryPanelView {
@@ -211,28 +211,44 @@ final class SettingsEditorModeView: HostView {
     private func updateStage(canvas: CGFloat, backdrop: MenuEditorStageView.Backdrop, editing: Bool) {
         guard stageIsDirty || stage?.backdrop != backdrop else { return }
         stageIsDirty = false
+        let slots = editor.editorSlots
+        let appID = editor.editedAppID
+        func slotCommand(_ perform: @escaping (Int) -> Void) -> (Int) -> Void {
+            { [editor] index in
+                guard editor.editedAppID == appID, slots.indices.contains(index),
+                      editor.slotIDs.indices.contains(index), editor.slotIDs[index] == slots[index].id else { return }
+                perform(index)
+            }
+        }
         let inputs = MenuEditorStageInputs(
-            slots: editor.editorSlots,
+            slots: slots,
             selectedIndex: editor.selectedMenuIndex,
             appearance: editing ? model.appearance.configuration.atMediumSize : model.appearance.configuration,
             mode: .editor,
             allowsEditing: editing,
-            allowsArrangement: editor.canArrangeSlots,
+            editedAppID: appID,
             centre: editor.centre,
             previewScale: MenuEditorModel.previewScale,
             previewCanvasDiameter: canvas,
             drawsAtMenuSize: true,
             backdrop: backdrop,
             onSelection: editor.menuDidSelect,
-            onEdit: editor.requestEdit,
-            onSlotDelete: { [editor] in _ = editor.deleteSlot(at: $0) },
-            onSlotEmpty: editor.emptySlot,
-            onSlotReset: editor.resetSlotToDefault,
-            onSlotAllow: { [weak model] in model?.allowAccess(forSlotAt: $0) },
-            onPresetDrop: editor.placePreset,
-            onPresetInsert: editor.insertPreset,
-            onSlotDrop: { [editor] in editor.reorderSlots(ids: $0, selectedID: $1) },
-            onSlotRemove: { [editor] in editor.deleteSlot(at: $0) },
+            onEdit: slotCommand(editor.requestEdit),
+            onSlotDuplicate: slotCommand { [editor] in editor.duplicateSlot(at: $0) },
+            onSlotDelete: slotCommand { [editor] in editor.deleteSlot(at: $0) },
+            onSlotEmpty: slotCommand(editor.emptySlot),
+            onSlotReset: slotCommand(editor.resetSlotToDefault),
+            onSlotAllow: slotCommand { [weak model] in model?.allowAccess(forSlotAt: $0) },
+            onPresetDrop: { [editor] plugin, index in
+                editor.editedAppID == appID && editor.placePreset(pluginID: plugin, at: index)
+            },
+            onPresetInsert: { [editor] plugin, index in
+                editor.editedAppID == appID && editor.insertPreset(pluginID: plugin, at: index)
+            },
+            onSlotDrop: { [editor] ids, source in
+                editor.editedAppID == appID && editor.reorderSlots(ids: ids, selectedID: source)
+            },
+            onSlotRemove: { [editor] in editor.editedAppID == appID && editor.deleteSlot(at: $0) },
             onSlotDragPhase: { [weak self] in self?.setSlotDragPhase($0) },
             presetPreview: { [editor] in editor.presetPreview(pluginID: $0) }
         )
@@ -249,8 +265,8 @@ final class SettingsEditorModeView: HostView {
         guard page == .menu else {
             return localized("Preview in Editor Mode")
         }
-        if let app = editor.editedApp {
-            return localized("Editing \(app.name) · Default Slots follow the default Menu · Right-click a Slot to reset it")
+        if editor.editedApp != nil {
+            return localized("Drag to swap Slots · Drag off the Menu to remove")
         }
         return localized("Double-click a Slot to edit · Drag it off the Menu to remove · ⌘Z to undo")
     }
@@ -264,8 +280,8 @@ final class SettingsEditorModeView: HostView {
 
     private func updateDragViews(animated: Bool) {
         let phase = slotDragPhase
-        let showsWell = page == .menu && phase != nil
-        let showsHint = phase == nil
+        let showsWell = page == .menu && editor.menuSlots.count > 1 && phase != nil
+        let showsHint = !showsWell
         if showsHint != hintVisible {
             hintVisible = showsHint
             transition(hint, shown: showsHint, offset: 0, animated: animated)
@@ -317,8 +333,8 @@ final class SettingsEditorModeView: HostView {
 
     private func handleSlotHistoryShortcut(_ event: NSEvent) -> Bool {
         guard page == .menu, !isHiddenOrHasHiddenAncestor, !visibleRect.isEmpty,
-              window?.firstResponder is NSTextView == false,
-              event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
+              window?.firstResponder is NSTextView == false, editor.editingMenuIndex == nil,
+              slotDragPhase == nil, event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch modifiers {
         case .command where editor.canUndoSlotEdit: editor.undoSlotEdit()
@@ -357,7 +373,7 @@ struct MenuEditorStageInputs {
     let appearance: MenuAppearanceConfiguration
     let mode: RadialMenuPresentationMode
     let allowsEditing: Bool
-    let allowsArrangement: Bool
+    var editedAppID: AppBundleIdentifier?
     let centre: MenuEditorCentre
     let previewScale: CGFloat
     let previewCanvasDiameter: CGFloat
@@ -366,6 +382,7 @@ struct MenuEditorStageInputs {
     var backdrop: MenuEditorStageView.Backdrop?
     let onSelection: (Int) -> Void
     let onEdit: (Int) -> Void
+    var onSlotDuplicate: (Int) -> Void = { _ in }
     let onSlotDelete: (Int) -> Void
     let onSlotEmpty: (Int) -> Void
     let onSlotReset: (Int) -> Void
@@ -387,7 +404,7 @@ struct MenuEditorStageInputs {
             drawsAtMenuSize: drawsAtMenuSize
         )
         applyCallbacks(to: view)
-        view.updateEditorSlots(slots, appearance: appearance, allowsArrangement: allowsArrangement)
+        view.updateEditorSlots(slots, appearance: appearance, editedAppID: editedAppID)
         view.showEditorCentre(centre)
         view.selectEditorItem(at: selectedIndex)
         let stage = MenuEditorStageView(menuView: view)
@@ -399,7 +416,7 @@ struct MenuEditorStageInputs {
         if stage.backdrop != backdrop { stage.backdrop = backdrop }
         let nsView = stage.menuView
         applyCallbacks(to: nsView)
-        nsView.updateEditorSlots(slots, appearance: appearance, allowsArrangement: allowsArrangement)
+        nsView.updateEditorSlots(slots, appearance: appearance, editedAppID: editedAppID)
         nsView.showEditorCentre(centre)
         nsView.selectEditorItem(at: selectedIndex)
     }
@@ -409,6 +426,7 @@ struct MenuEditorStageInputs {
         guard mode == .editor, allowsEditing else {
             view.onEditorSelection = nil
             view.onEditorEditRequested = nil
+            view.onEditorSlotDuplicateRequested = nil
             view.onEditorSlotDeleteRequested = nil
             view.onEditorSlotEmptyRequested = nil
             view.onEditorSlotResetRequested = nil
@@ -423,6 +441,7 @@ struct MenuEditorStageInputs {
         }
         view.onEditorSelection = onSelection
         view.onEditorEditRequested = onEdit
+        view.onEditorSlotDuplicateRequested = onSlotDuplicate
         view.onEditorSlotDeleteRequested = onSlotDelete
         view.onEditorSlotEmptyRequested = onSlotEmpty
         view.onEditorSlotResetRequested = onSlotReset

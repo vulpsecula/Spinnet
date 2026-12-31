@@ -1293,6 +1293,7 @@ public struct MenuConfiguration: Codable, Equatable {
     public static let maximumSlotCount = 12
 
     public let slots: [MenuSlotConfiguration]
+    public let appLayouts: [AppBundleIdentifier: [AppMenuSlot]]
 
     public var items: [MenuItemConfiguration] {
         slots.compactMap(\.item)
@@ -1303,44 +1304,111 @@ public struct MenuConfiguration: Codable, Equatable {
     }
 
     public init(slots: [MenuSlotConfiguration]) throws {
-        guard !slots.isEmpty, slots.count <= Self.maximumSlotCount else {
+        try self.init(slots: slots, appLayouts: [:])
+    }
+
+    init(slots: [MenuSlotConfiguration], appLayouts: [AppBundleIdentifier: [AppMenuSlot]]) throws {
+        let validCounts = 1...Self.maximumSlotCount
+        guard validCounts.contains(slots.count), appLayouts.values.allSatisfy({ validCounts.contains($0.count) }) else {
             throw ConfigurationError.invalidMenu("Menu must contain between 1 and \(Self.maximumSlotCount) Slots")
         }
+        for (app, layout) in appLayouts {
+            guard !slots.contains(where: { $0.appOverrides[app] != nil }) else {
+                throw ConfigurationError.invalidMenu("An App cannot have two sets of Slot overrides")
+            }
+            var linked = Set<Int>()
+            for slot in layout {
+                if let index = slot.defaultIndex {
+                    guard slots.indices.contains(index), linked.insert(index).inserted else {
+                        throw ConfigurationError.invalidMenu("An App references a missing or repeated default Slot")
+                    }
+                } else if slot.replacement == nil {
+                    throw ConfigurationError.invalidMenu("An added App Slot must hold a Menu Item or be explicitly empty")
+                }
+            }
+        }
+        self.slots = slots
+        self.appLayouts = appLayouts
         var actionIDs = Set<ActionID>()
-        for item in slots.flatMap(\.allItems) {
+        for item in allItems {
             for actionID in item.boundActionIDs {
                 guard actionIDs.insert(actionID).inserted else {
                     throw ConfigurationError.invalidMenu("An Action is bound more than once")
                 }
             }
         }
-        self.slots = slots
     }
 
     public func slots(for app: AppBundleIdentifier?) -> [MenuSlotConfiguration] {
-        slots.map { MenuSlotConfiguration(item: $0.item(for: app)) }
+        if let app, let layout = appLayouts[app] {
+            return layout.map { MenuSlotConfiguration(item: $0.item(in: slots)) }
+        }
+        return slots.map { MenuSlotConfiguration(item: $0.item(for: app)) }
+    }
+
+    public func appSlots(for app: AppBundleIdentifier) -> [AppMenuSlot] {
+        appLayouts[app] ?? slots.indices.map { AppMenuSlot(defaultIndex: $0, replacement: slots[$0].appOverrides[app]) }
+    }
+
+    // Keep a single owner for each Action. Until the Slot arrangement changes,
+    // an App's overrides stay on the default Slots in the original file format.
+    func replacingAppSlots(_ layout: [AppMenuSlot]?, for app: AppBundleIdentifier) throws -> Self {
+        var layouts = appLayouts
+        let defaults: [MenuSlotConfiguration]
+        if let layout, appLayouts[app]?.count != layout.count, layout.count == slots.count,
+           slots.indices.allSatisfy({ layout[$0].defaultIndex == $0 }) {
+            layouts[app] = nil
+            defaults = slots.indices.map { slots[$0].withOverride(layout[$0].replacement, for: app) }
+        } else {
+            layouts[app] = layout
+            defaults = slots.map { $0.withOverride(nil, for: app) }
+        }
+        return try Self(slots: defaults, appLayouts: layouts)
     }
 
     public var overriddenApps: [AppBundleIdentifier] {
-        Set(slots.flatMap(\.appOverrides.keys)).sorted()
+        Set(slots.flatMap(\.appOverrides.keys)).union(appLayouts.keys).sorted()
+    }
+
+    public var overrideCount: Int {
+        let shared = slots.reduce(0) { $0 + $1.appOverrides.count }
+        return appLayouts.values.reduce(shared) { count, layout in
+            let removed = slots.count - layout.compactMap(\.defaultIndex).count
+            return count + max(1, removed + layout.filter { $0.replacement != nil }.count)
+        }
     }
 
     public var allItems: [MenuItemConfiguration] {
-        slots.flatMap(\.allItems)
+        slots.flatMap(\.allItems) + appLayouts.keys.sorted().flatMap { app in
+            appLayouts[app, default: []].compactMap { $0.replacement?.item }
+        }
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        try self.init(slots: container.decode([MenuSlotConfiguration].self, forKey: .slots))
+        let saved = try container.decodeIfPresent([String: [AppMenuSlot]].self, forKey: .appLayouts) ?? [:]
+        var layouts: [AppBundleIdentifier: [AppMenuSlot]] = [:]
+        for (rawApp, layout) in saved {
+            guard let app = AppBundleIdentifier(validating: rawApp) else {
+                throw ConfigurationError.invalidMenu("An App layout has no bundle identifier")
+            }
+            layouts[app] = layout
+        }
+        try self.init(slots: container.decode([MenuSlotConfiguration].self, forKey: .slots), appLayouts: layouts)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(slots, forKey: .slots)
+        if !appLayouts.isEmpty {
+            try container.encode(Dictionary(uniqueKeysWithValues: appLayouts.map { ($0.key.rawValue, $0.value) }),
+                                 forKey: .appLayouts)
+        }
     }
 
     private enum CodingKeys: String, CodingKey {
         case slots
+        case appLayouts = "app_layouts"
     }
 }
 

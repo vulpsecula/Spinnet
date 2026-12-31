@@ -56,9 +56,19 @@ struct MenuEditorApp: Identifiable, Equatable {
     var id: String { bundleIdentifier.rawValue }
 }
 
-struct MenuEditorState: Equatable {
+private struct SlotIdentities: Equatable {
+    var defaults: [UUID]
+    var byApp: [AppBundleIdentifier: [UUID]]
+
+    init(_ menu: MenuConfiguration) {
+        defaults = menu.slots.map { _ in UUID() }
+        byApp = menu.appLayouts.mapValues { $0.map { _ in UUID() } }
+    }
+}
+
+private struct MenuEditorState: Equatable {
     var configuration: HostConfiguration
-    var slotIDs: [UUID]
+    var identities: SlotIdentities
     var selectedIndex: Int
     var app: AppBundleIdentifier?
 }
@@ -113,7 +123,17 @@ final class MenuEditorModel: ObservableObject {
         return zip(ids, menuSlots).map { EditorMenuSlot(id: $0.0, presentation: $0.1) }
     }
 
-    private(set) var slotIDs: [UUID]
+    private var identities: SlotIdentities
+    private(set) var slotIDs: [UUID] {
+        get { editedAppID.flatMap { identities.byApp[$0] } ?? identities.defaults }
+        set {
+            if let app = editedAppID {
+                identities.byApp[app] = editor.configuration.menu.appLayouts[app] == nil ? nil : newValue
+            } else {
+                identities.defaults = newValue
+            }
+        }
+    }
     private var undoHistory: [MenuEdit] = []
     private var redoHistory: [MenuEdit] = []
 
@@ -138,7 +158,7 @@ final class MenuEditorModel: ObservableObject {
         self.appName = appName
         self.appURL = appURL
         self.appIcons = appIcons
-        slotIDs = editor.configuration.menu.slots.map { _ in UUID() }
+        identities = SlotIdentities(editor.configuration.menu)
         menuSlots = []
         menuSlots = makeMenuSlots()
     }
@@ -149,7 +169,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     private var state: MenuEditorState {
-        MenuEditorState(configuration: editor.configuration, slotIDs: slotIDs, selectedIndex: selectedMenuIndex, app: editedAppID)
+        MenuEditorState(configuration: editor.configuration, identities: identities, selectedIndex: selectedMenuIndex, app: editedAppID)
     }
 
     @discardableResult
@@ -162,7 +182,7 @@ final class MenuEditorModel: ObservableObject {
             undo?.tell(localized("The Menu was not changed"), detail: localizedFailure(error))
             return false
         }
-        guard editor.configuration != before.configuration || slotIDs != before.slotIDs else { return false }
+        guard editor.configuration != before.configuration || identities != before.identities else { return false }
         configurationDidChange(alreadyPersisted: alreadyPersisted)
         if let touching { before.selectedIndex = touching }
         endUndoOffer()
@@ -174,14 +194,14 @@ final class MenuEditorModel: ObservableObject {
 
     private func putBack(_ state: MenuEditorState) {
         editor.restore(state.configuration)
-        slotIDs = state.slotIDs
+        identities = state.identities
         selectedMenuIndex = state.selectedIndex
         switchEditedApp(to: state.app)
     }
 
     private func configurationDidChange(alreadyPersisted: Bool = false) {
         let configuration = editor.configuration
-        assert(slotIDs.count == configuration.menu.slots.count)
+        assert(slotIDs.count == editedSlots.count)
         refreshMenuSlots()
         selectedMenuIndex = min(selectedMenuIndex, max(menuSlots.count - 1, 0))
         if alreadyPersisted, let onConfigurationSaved { onConfigurationSaved(configuration) }
@@ -251,7 +271,9 @@ final class MenuEditorModel: ObservableObject {
         var overrideSlots: [AppBundleIdentifier: [Int]] = [:]
         for (index, slot) in configuration.menu.slots.enumerated() {
             if uses(slot.item) { defaultSlots.append(index + 1) }
-            for (app, override) in slot.appOverrides where uses(override.item) {
+        }
+        for app in configuration.menu.overriddenApps {
+            for (index, slot) in configuration.menu.appSlots(for: app).enumerated() where uses(slot.replacement?.item) {
                 overrideSlots[app, default: []].append(index + 1)
             }
         }
@@ -259,20 +281,21 @@ final class MenuEditorModel: ObservableObject {
     }
 
     private func makeMenuSlots() -> [MenuSlotPresentation] {
-        let slots = MenuPresentationFactory.makeSlots(
+        var slots = MenuPresentationFactory.makeSlots(
             configuration: editor.configuration, app: editedAppID, plugins: editor.installedPlugins
         )
-        guard let app = editedAppID else {
-            guard let setup = pendingPresetSetup, setup.addedSlot != nil else { return slots }
-            var shown = slots
-            shown.insert(MenuSlotPresentation(configuration: .empty, item: nil), at: setup.slotIndex)
-            return shown
+        if let app = editedAppID {
+            for (index, slot) in editor.configuration.menu.appSlots(for: app).enumerated() {
+                slots[index].appOverride = slot.defaultIndex == nil ? .added
+                    : slot.replacement == nil ? .inherited : .overridden
+            }
         }
-        return slots.enumerated().map { index, slot in
-            var slot = slot
-            slot.appOverride = editor.isOverridden(slotAt: index, for: app) ? .overridden : .inherited
-            return slot
+        if let setup = pendingPresetSetup, setup.addedSlot != nil {
+            var placeholder = MenuSlotPresentation.empty
+            if editedApp != nil { placeholder.appOverride = .added }
+            slots.insert(placeholder, at: setup.slotIndex)
         }
+        return slots
     }
 
     func refreshMenuSlots() {
@@ -316,13 +339,14 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func selectMenuItem(at index: Int) {
-        guard editor.configuration.menu.slots.indices.contains(index) else { return }
+        guard slotIDs.indices.contains(index) else { return }
         selectedMenuIndex = index
     }
 
     func showSlot(at index: Int, for app: AppBundleIdentifier?) {
-        guard editingMenuIndex == nil, editor.configuration.menu.slots.indices.contains(index) else { return }
-        editApp(app.flatMap { editor.configuration.menu.slots[index].appOverrides[$0] == nil ? nil : $0 })
+        let menu = editor.configuration.menu
+        guard editingMenuIndex == nil, menu.slots(for: app).indices.contains(index) else { return }
+        editApp(app.flatMap { menu.appLayouts[$0] != nil || editor.isOverridden(slotAt: index, for: $0) ? $0 : nil })
         selectMenuItem(at: index)
     }
 
@@ -330,7 +354,7 @@ final class MenuEditorModel: ObservableObject {
     /// this announces only what the Library shows of it. A hover that updated
     /// the page cost the Menu its next frames (user report, 2026-12-23).
     func menuDidSelect(_ index: Int) {
-        guard editor.configuration.menu.slots.indices.contains(index) else { return }
+        guard slotIDs.indices.contains(index) else { return }
         guard index != selection else { return }
         let wasEmpty = selectedSlotIsEmpty
         selection = index
@@ -349,13 +373,27 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func addEmptySlot() {
-        guard requireDefaultMenuForArrangement() else { return }
-        let index = editor.configuration.menu.slots.endIndex
+        guard acceptsEdits, editingMenuIndex == nil, canAddSlot else { return }
+        let index = slotIDs.endIndex
         edit(touching: index - 1) { try insertSlot(at: index) }
     }
 
+    @discardableResult
+    func duplicateSlot(at index: Int) -> Bool {
+        guard acceptsEdits, editingMenuIndex == nil, canAddSlot, slotIDs.indices.contains(index),
+              !menuSlots[index].isEmpty else { return false }
+        guard edit(touching: index, {
+            let destination = try editor.duplicateSlot(at: index, for: editedAppID)
+            slotIDs.insert(UUID(), at: destination)
+            selectedMenuIndex = destination
+        }) else { return false }
+        offerUndo(editedApp.map { localized("Duplicated Slot \(index + 1) for \($0.name)") }
+                  ?? localized("Duplicated Slot \(index + 1)"))
+        return true
+    }
+
     private func insertSlot(at index: Int) throws {
-        try editor.insertSlot(.empty, at: index)
+        try editor.insertSlot(.empty, at: index, for: editedAppID)
         slotIDs.insert(UUID(), at: index)
         selectedMenuIndex = index
     }
@@ -384,15 +422,14 @@ final class MenuEditorModel: ObservableObject {
 
     @discardableResult
     func deleteSlot(at index: Int) -> Bool {
-        guard acceptsEdits, editingMenuIndex == nil, slotIDs.indices.contains(index),
-              requireDefaultMenuForArrangement() else { return false }
+        guard acceptsEdits, editingMenuIndex == nil, slotIDs.indices.contains(index) else { return false }
         guard slotIDs.count > 1 else {
             undo?.tell(localized("A Menu must contain at least one Slot."))
             return false
         }
         let message = deletionMessage(at: index)
         guard edit(touching: index, {
-            try editor.removeSlot(at: index)
+            try editor.removeSlot(at: index, for: editedAppID)
             slotIDs.remove(at: index)
             selectedMenuIndex = min(index, slotIDs.count - 1)
         }) else { return false }
@@ -401,6 +438,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     private func deletionMessage(at index: Int) -> String {
+        if let app = editedApp { return localized("Removed Slot \(index + 1) for \(app.name)") }
         let apps = editor.configuration.menu.slots[index].appOverrides.keys
             .map { app(for: $0).name }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
@@ -485,8 +523,7 @@ final class MenuEditorModel: ObservableObject {
     @discardableResult
     func insertPreset(pluginID: String, at index: Int) -> Bool {
         let pluginID = PluginID(pluginID)
-        guard requireDefaultMenuForArrangement() else { return false }
-        guard (0...editor.configuration.menu.slots.count).contains(index) else { return false }
+        guard editingMenuIndex == nil, canAddSlot, (0...slotIDs.count).contains(index) else { return false }
         guard let preset = editor.installedPlugins.menuItemPreset(pluginID) else {
             undo?.tell(localized("The selected Preset is unavailable."))
             return false
@@ -496,7 +533,6 @@ final class MenuEditorModel: ObservableObject {
             return false
         }
         if preset.readiness == .setupRequired {
-            guard editor.configuration.menu.slots.count < MenuConfiguration.maximumSlotCount else { return false }
             pendingPresetSetup = PendingPresetSetup(
                 pluginID: pluginID, slotIndex: index, replacing: false,
                 addedSlot: .init(id: UUID(), selectedBefore: selectedMenuIndex)
@@ -508,7 +544,7 @@ final class MenuEditorModel: ObservableObject {
         }
         guard edit({
             try insertSlot(at: index)
-            _ = try editor.placePreset(pluginID: pluginID, inSlotAt: index, replacing: false)
+            _ = try editor.placePreset(pluginID: pluginID, inSlotAt: index, replacing: false, for: editedAppID)
         }) else { return false }
         if preset.isConfigurable { editingMenuIndex = index }
         menuItemPlaced(pluginID, at: index)
@@ -578,27 +614,29 @@ final class MenuEditorModel: ObservableObject {
     @discardableResult
     func moveSlot(from sourceIndex: Int, to targetIndex: Int) -> Bool {
         guard slotIDs.indices.contains(sourceIndex), slotIDs.indices.contains(targetIndex) else { return false }
-        let plan = CircularSlotReorder(count: slotIDs.count, source: sourceIndex, target: targetIndex)
+        let plan = CircularSlotReorder(count: slotIDs.count, source: sourceIndex, target: targetIndex, swapping: editedApp != nil)
         return reorderSlots(ids: plan.order.map { slotIDs[$0] }, selectedID: slotIDs[sourceIndex])
     }
 
     func reorderSlots(ids: [UUID], selectedID: UUID? = nil) -> Bool {
         guard acceptsEdits, editingMenuIndex == nil else { return false }
-        guard ids == slotIDs || requireDefaultMenuForArrangement() else { return false }
         guard ids.count == slotIDs.count, Set(ids) == Set(slotIDs) else { return false }
         if let selectedID, !slotIDs.contains(selectedID) { return false }
         let sourceIndex = selectedID.flatMap { slotIDs.firstIndex(of: $0) } ?? selectedMenuIndex
         guard slotIDs.indices.contains(sourceIndex) else { return false }
         let targetIndex = ids.firstIndex(of: slotIDs[sourceIndex]) ?? sourceIndex
         guard ids != slotIDs else { return true }
+        if editedApp != nil, ids.indices.allSatisfy({ ids[$0] == slotIDs[$0] || menuSlots[$0].isEmpty }) {
+            return true
+        }
         return edit(touching: sourceIndex) {
-            try editor.reorderSlots(order: ids.compactMap { slotIDs.firstIndex(of: $0) })
-            slotIDs = ids
+            try editor.reorderSlots(order: ids.compactMap { slotIDs.firstIndex(of: $0) }, for: editedAppID)
+            if editedApp == nil { slotIDs = ids }
             selectedMenuIndex = targetIndex
         }
     }
 
-    var canArrangeSlots: Bool { editedApp == nil }
+    var canAddSlot: Bool { menuSlots.count < MenuConfiguration.maximumSlotCount }
 
     var editedAppID: AppBundleIdentifier? { editedApp?.bundleIdentifier }
 
@@ -626,6 +664,7 @@ final class MenuEditorModel: ObservableObject {
         editedApp = app.map(self.app(for:))
         showEditedAppIcon()
         refreshMenuSlots()
+        if !slotIDs.indices.contains(selection) { selectedMenuIndex = slotIDs.count - 1 }
     }
 
     var centre: MenuEditorCentre {
@@ -679,8 +718,9 @@ final class MenuEditorModel: ObservableObject {
         return true
     }
 
-    func overriddenSlotCount(of app: AppBundleIdentifier) -> Int {
-        editor.configuration.menu.slots.filter { $0.appOverrides[app] != nil }.count
+    func appSlotCount(of app: AppBundleIdentifier) -> Int {
+        let menu = editor.configuration.menu
+        return menu.appLayouts[app]?.count ?? menu.slots.count
     }
 
     func emptySlot(at index: Int) {
@@ -697,9 +737,10 @@ final class MenuEditorModel: ObservableObject {
 
     func removeEditedApp() {
         guard acceptsEdits, editingMenuIndex == nil, let app = editedApp else { return }
-        let hadOverrides = overriddenSlotCount(of: app.bundleIdentifier) > 0
+        let hadOverrides = editor.configuration.menu.overriddenApps.contains(app.bundleIdentifier)
         edit {
             try editor.removeApp(app.bundleIdentifier)
+            identities.byApp[app.bundleIdentifier] = nil
             addedApps.removeAll { $0.bundleIdentifier == app.bundleIdentifier }
             editApp(nil)
         }
@@ -714,14 +755,6 @@ final class MenuEditorModel: ObservableObject {
             selectedMenuIndex = index
         }) else { return }
         offerUndo(message(app.name))
-    }
-
-    private func requireDefaultMenuForArrangement() -> Bool {
-        guard canArrangeSlots else {
-            undo?.tell(localized("Slots are added, moved and deleted in the default Menu."))
-            return false
-        }
-        return true
     }
 
     private func app(for identifier: AppBundleIdentifier) -> MenuEditorApp {

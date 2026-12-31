@@ -159,7 +159,7 @@ struct ConfigurationImporter {
         let registry: PluginRegistry
         let grants: PluginCapabilityGrantStore
         let settings: PluginSettingsStore
-        var slots: [MenuSlotConfiguration] = []
+        var menu: MenuConfiguration?
         do {
             (registry, grants) = try incoming.loadPlugins()
             settings = try PluginSettingsStore(fileURL: incoming.url(SavedDataFiles.pluginSettings))
@@ -167,7 +167,7 @@ struct ConfigurationImporter {
             if let stored = try store.load() {
                 let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
                 if migrated != stored { try store.save(migrated) }
-                slots = migrated.menu.slots
+                menu = migrated.menu
             }
         } catch {
             throw ConfigurationFileError.damaged("\(error)")
@@ -194,7 +194,7 @@ struct ConfigurationImporter {
             access: newAccess(of: plugins, agreed: agreed),
             startsClipboardCollection: collects && !defaults.bool(forKey: ClipboardHistorySettingsModel.Keys.collectionAsked),
             credentialsToEnter: credentials,
-            slotCount: slots.count, overrideCount: slots.reduce(0) { $0 + $1.appOverrides.count },
+            slotCount: menu?.slots.count ?? 0, overrideCount: menu?.overrideCount ?? 0,
             packageRoots: packageRoots,
             folder: incoming.directory
         )

@@ -51,15 +51,32 @@ repaired in Settings.
 `script/build_lucide_library.py` writes the picker's Lucide icons,
 `LucideIcons.deflate`, from the Lucide release it names.
 
-App Overrides change what some Slots contain for one App. Choose the App in
-the Menu Editor's App switcher, or add it from running Apps or Applications;
-an App needs a bundle identifier. Adding a Preset to a Slot or editing its
-Menu Item then overrides that Slot, and right-clicking a Slot empties it or
-resets it to the default. They apply while that App is the Current App;
-every other App gets the default Menu. Slots are arranged in the default
-Menu only, and App Overrides follow their Slot: a new Slot is inherited by
-every App, and deleting a Slot names the Apps whose overrides go with it.
-While an App is edited, the Menu Editor's centre shows its icon.
+To customize the Menu for one App, choose it in the Menu Editor's App
+switcher or add it from running Apps or Applications. The App needs a bundle
+identifier. Its icon appears in the centre of the Menu. Edits here apply only
+while that App is the Current App. They leave the default Menu and other Apps
+unchanged.
+
+Drag a Slot onto another to swap their contents for this App. The Slots in
+between stay put. Click + to add an empty Slot, or drag a Preset from the
+Library between two Slots. Drag a Slot off the Menu to remove it, or
+right-click it and choose Delete Slot. To keep the Slot but clear its
+contents, choose Empty Slot for This App.
+
+Right-click an occupied Slot and choose Duplicate Slot to insert a copy
+immediately clockwise from it. The copy has its own Menu Item Configuration.
+Each Menu can have 1 to 12 Slots. Press ⌘Z to undo a change.
+
+An App starts with the default Menu's Slots. Adding or deleting a Slot for
+the App gives it its own arrangement. Slots inherited from the default Menu
+still follow changes to their Menu Items until you override them. Choose
+Reset to Default to restore that link. Slots added just for the App have no
+default to restore. Removing the App's Menu restores the entire default Menu.
+
+Dragging in the default Menu rearranges Slots along the ring. Apps that
+still share that arrangement follow additions, moves and deletions, keeping
+their App Overrides with the corresponding Slots. When deleting a Slot also
+deletes App Overrides, the undo message names the affected Apps.
 
 Mouse Side Button 1 opens the Menu by default. Change the mouse trigger or
 record or enter a keyboard shortcut in Open Menu, at the foot of the Settings

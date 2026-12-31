@@ -110,9 +110,71 @@ final class MenuEditorModelTests: XCTestCase {
         model.acceptsEdits = false
 
         XCTAssertFalse(model.deleteSlot(at: 0))
+        XCTAssertFalse(model.duplicateSlot(at: 0))
         XCTAssertFalse(model.moveSlot(id: ids[0], to: 2))
         XCTAssertFalse(model.reorderSlots(ids: ids.reversed()))
         XCTAssertEqual(model.slotIDs, ids)
+    }
+
+    func testDuplicateInsertsAnIndependentSlotBesideItsSourceAndUndoesInOneStep() throws {
+        let model = try makeModel()
+        let safari = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.Safari"))
+        try model.editor.emptySlot(at: 0, for: safari)
+        let ids = model.slotIDs, before = model.editor.configuration
+        var saves: [HostConfiguration] = []
+        model.onConfigurationChanged = { saves.append($0) }
+        XCTAssertTrue(model.duplicateSlot(at: 0))
+        let after = model.editor.configuration, newIDs = model.slotIDs
+        XCTAssertEqual(saves, [after])
+        XCTAssertEqual(model.selectedMenuIndex, 1)
+        XCTAssertNil(model.editingMenuIndex)
+        XCTAssertFalse(ids.contains(newIDs[1]))
+        XCTAssertEqual(newIDs.filter { $0 != newIDs[1] }, ids)
+        XCTAssertEqual(after.menu.slots[0], before.menu.slots[0])
+        XCTAssertEqual(after.menu.slots[1].appOverrides, [:])
+        XCTAssertNotEqual(after.menu.slots[0].item?.primaryActionID, after.menu.slots[1].item?.primaryActionID)
+
+        model.undoSlotEdit()
+        XCTAssertFalse(model.canUndoSlotEdit)
+        XCTAssertEqual(model.selectedMenuIndex, 0)
+        XCTAssertEqual(model.slotIDs, ids)
+        XCTAssertEqual(model.editor.configuration, before)
+        model.redoSlotEdit()
+        XCTAssertEqual(model.slotIDs, newIDs)
+        XCTAssertEqual(model.selectedMenuIndex, 1)
+        XCTAssertEqual(model.editor.configuration, after)
+
+        let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: 1)
+        draft.alias = "Independent"
+        draft.setInputText("https://copy.example", for: CommandID("fixture.open"))
+        model.saveMenuItemConfiguration(try draft.makeConfiguration())
+        let changed = model.editor.configuration
+        XCTAssertEqual(changed.menu.slots[0], before.menu.slots[0])
+        XCTAssertEqual(changed.action(with: ActionID("open-url")), before.actions[0])
+        let copy = try XCTUnwrap(changed.menu.slots[1].item)
+        XCTAssertEqual(copy.alias, "Independent")
+        XCTAssertEqual(changed.action(with: copy.primaryActionID)?.input, .string("https://copy.example"))
+    }
+
+    func testDuplicationRequiresAnOccupiedSlotAndRoomInTheSelectedMenu() throws {
+        let model = try makeModel(slots: MenuConfiguration.maximumSlotCount)
+        let before = model.editor.configuration
+        XCTAssertFalse(model.duplicateSlot(at: 0))
+        XCTAssertTrue(model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        XCTAssertFalse(model.duplicateSlot(at: 1))
+        XCTAssertFalse(model.duplicateSlot(at: -1))
+        model.requestEdit(at: 0)
+        XCTAssertFalse(model.duplicateSlot(at: 0))
+        XCTAssertFalse(model.moveSlot(from: 0, to: 2))
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertFalse(model.canUndoSlotEdit)
+        model.editingMenuIndex = nil
+        XCTAssertFalse(model.duplicateSlot(at: 0))
+        XCTAssertTrue(model.deleteSlot(at: 1))
+        XCTAssertTrue(model.duplicateSlot(at: 0))
+        XCTAssertEqual(model.menuSlots.count, MenuConfiguration.maximumSlotCount)
+        XCTAssertEqual(model.menuSlots[1].appOverride, .added)
+        XCTAssertEqual(model.editor.configuration.menu.slots, before.menu.slots)
     }
 
     func testAddingASlotExtendsTheMenuAndIsUndoable() throws {

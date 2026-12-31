@@ -35,11 +35,18 @@ final class MenuAppOverridePresentationTests: XCTestCase {
             ),
             MenuSlotConfiguration(item: nil, appOverrides: [AppBundleIdentifier(validating: "com.apple.finder")!: .empty])
         ]))
+        let safari = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.Safari"))
+        let finder = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.finder"))
+        let editor = HostConfigurationEditor(registry: registry, configuration: configuration)
+        try editor.duplicateSlot(at: 0, for: safari)
+        try editor.removeSlot(at: 1, for: finder)
+        let saved = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(editor.configuration))
+        let duplicate = try XCTUnwrap(saved.menu.slots(for: safari)[1].item?.primaryActionID)
         let menu = MenuPresentationController(
             items: MenuPresentationFactory.makeSlots(configuration: configuration, plugins: plugins)
         )
         menu.onRefresh = { app in
-            MenuPresentationFactory.makeSlots(configuration: configuration, app: app?.appBundleIdentifier, plugins: plugins)
+            MenuPresentationFactory.makeSlots(configuration: saved, app: app?.appBundleIdentifier, plugins: plugins)
         }
         defer { menu.dismiss() }
         let screen = try XCTUnwrap(NSScreen.main)
@@ -49,12 +56,19 @@ final class MenuAppOverridePresentationTests: XCTestCase {
         }
 
         menu.open(at: pointer, currentApp: Self.app("com.apple.Safari", "Safari"))
+        XCTAssertEqual(menu.geometrySnapshot.layout.itemCount, 3)
         XCTAssertEqual(primaryAction(inSlot: 0), "safari")
-        menu.dismiss()
+        XCTAssertEqual(primaryAction(inSlot: 1), duplicate.rawValue)
+        var triggered: ActionID?
+        menu.onPrimaryAction = { triggered = $0 }
+        menu.activateSlot(at: 1)
+        XCTAssertEqual(triggered, duplicate)
 
         for other in [Self.app("com.apple.finder", "Finder"), Self.app(nil, "Unbundled"), nil] {
             menu.open(at: pointer, currentApp: other)
+            XCTAssertEqual(menu.geometrySnapshot.layout.itemCount, other?.appBundleIdentifier == finder ? 1 : 2)
             XCTAssertEqual(primaryAction(inSlot: 0), "open")
+            XCTAssertNil(primaryAction(inSlot: 1))
             menu.dismiss()
         }
     }

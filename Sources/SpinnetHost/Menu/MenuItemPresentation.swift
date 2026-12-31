@@ -287,6 +287,7 @@ struct MenuItemPresentation: Equatable {
 enum SlotAppOverrideState: Equatable {
     case inherited
     case overridden
+    case added
 }
 
 struct MenuSlotPresentation: Equatable {
@@ -295,6 +296,7 @@ struct MenuSlotPresentation: Equatable {
     var appOverride: SlotAppOverrideState? = nil
 
     var isInherited: Bool { appOverride == .inherited }
+    var isAppSpecific: Bool { appOverride == .overridden || appOverride == .added }
 
     var isEmpty: Bool { item == nil }
     var title: String {

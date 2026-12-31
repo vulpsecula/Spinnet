@@ -39,12 +39,14 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(page.stage?.menuView === menu)
 
         XCTAssertTrue(editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        page.layoutSubtreeIfNeeded()
         let occupied = try XCTUnwrap(editor.menuSlots.firstIndex { !$0.isEmpty })
         menu.onEditorSlotEmptyRequested?(occupied)
         XCTAssertTrue(editor.menuSlots[occupied].isEmpty)
         menu.onEditorSlotResetRequested?(occupied)
         XCTAssertFalse(editor.menuSlots[occupied].isEmpty)
         editor.editApp(nil)
+        page.layoutSubtreeIfNeeded()
 
         let well = try XCTUnwrap(find(SlotRemoveWellView.self, in: page))
         menu.onSlotDragPhase?(.moving)
@@ -70,6 +72,202 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         page.layoutSubtreeIfNeeded()
         XCTAssertFalse(page.stage?.menuView === menu)
         XCTAssertFalse(page.stage?.menuView === preview)
+    }
+
+    func testAnAppDragCanReturnFromRemovalToSwapOrDeleteOnlyTheDraggedSlot() throws {
+        let model = try makeEditorModeTestModel(), editor = model.menuEditor
+        editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        XCTAssertTrue(menuPreset(in: editor, fill: 2))
+        editor.editingMenuIndex = nil
+        let before = model.editor.configuration, original = editor.editorSlots
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let board = NSPasteboard(name: .init(UUID().uuidString))
+        defer { board.releaseGlobally() }
+        XCTAssertTrue(board.setString(original[0].id.uuidString, forType: RadialMenuView.slotPasteboardType))
+        let location = slotCentre(2, in: menu)
+        let drag = SlotDraggingInfo(source: menu, pasteboard: board, location: location)
+        let expected = [2, 1, 0, 3].map { original[$0].id }
+        menu.onSlotDragPhase?(.moving)
+        XCTAssertEqual(menu.draggingEntered(drag), .move)
+        XCTAssertEqual(menu.editorSlots.map(\.id), expected)
+        XCTAssertEqual(menu.editorSlots.map(\.presentation.appOverride), [.overridden, .inherited, .overridden, .inherited])
+        XCTAssertEqual(menu.slotDragPlaceholderIndex, 2)
+        page.applyModelState()
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(menu.editorSlots.map(\.id), expected, "A refresh while dragging must keep the preview")
+        let well = try XCTUnwrap(find(SlotRemoveWellView.self, in: page))
+        XCTAssertFalse(well.isHidden)
+        let off = window.convertPoint(toScreen: menu.convert(NSPoint(x: -40, y: -40), to: nil))
+        menu.slotDragMoved(toScreen: off)
+        XCTAssertTrue(menu.dragRemovalArmed)
+        XCTAssertTrue(well.isHot)
+        XCTAssertEqual(menu.editorSlots, Array(original.dropFirst()))
+        menu.slotDragMoved(toScreen: window.convertPoint(toScreen: location))
+        XCTAssertFalse(menu.dragRemovalArmed)
+        XCTAssertEqual(menu.editorSlots.map(\.id), expected)
+        XCTAssertEqual(model.editor.configuration, before)
+
+        XCTAssertEqual(menu.draggingEntered(drag), .move)
+        XCTAssertTrue(menu.performDragOperation(drag))
+        XCTAssertNil(menu.slotDragPlaceholderIndex)
+        XCTAssertEqual(menu.editorSlots.map(\.id), editor.slotIDs)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(menu.editorSlots, editor.editorSlots)
+        XCTAssertEqual(menu.selectedIndex, 2)
+        XCTAssertEqual(editor.menuSlots[0].item, original[2].presentation.item)
+        XCTAssertEqual(editor.menuSlots[2].item?.title, original[0].presentation.item?.title)
+        XCTAssertEqual(editor.menuSlots.map(\.appOverride), [.overridden, .inherited, .overridden, .inherited])
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots(for: nil))
+        editor.undoSlotEdit()
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(model.editor.configuration, before)
+
+        XCTAssertEqual(menu.draggingEntered(drag), .move)
+        menu.slotDragMoved(toScreen: off)
+        menu.slotDragEnded(atScreen: off, operation: [])
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(editor.editorSlots, Array(original.dropFirst()))
+        XCTAssertEqual(menu.editorSlots, editor.editorSlots)
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots(for: nil))
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: AppBundleIdentifier(validating: "com.apple.finder")),
+                       before.menu.slots(for: nil))
+        editor.undoSlotEdit()
+        XCTAssertEqual(model.editor.configuration, before)
+    }
+
+    func testDuplicateOnlyUsesTheContextMenuAndInsertsBesideTheSourceInTheChosenMenu() throws {
+        let model = try makeEditorModeTestModel(), editor = model.menuEditor
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let before = model.editor.configuration
+        let copy = try XCTUnwrap(contextMenu(at: 0, in: menu).item(withTitle: "Duplicate Slot"))
+        XCTAssertEqual(copy.keyEquivalent, "")
+        XCTAssertNil(copy.submenu)
+        let shortcut = try duplicateShortcut(in: window)
+        XCTAssertFalse(page.performKeyEquivalent(with: shortcut))
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(copy.action), to: copy.target, from: copy))
+        XCTAssertEqual(editor.menuSlots.count, before.menu.slots.count + 1)
+        XCTAssertEqual(editor.selectedMenuIndex, 1)
+        XCTAssertFalse(editor.menuSlots[1].isEmpty)
+        editor.undoSlotEdit()
+        XCTAssertEqual(model.editor.configuration, before)
+
+        editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(find(StageHintChipView.self, in: page)?.text, "Drag to swap Slots · Drag off the Menu to remove")
+        XCTAssertFalse(page.performKeyEquivalent(with: shortcut))
+        XCTAssertFalse(try page.performKeyEquivalent(with: duplicateShortcut(in: window, repeating: true)))
+        XCTAssertEqual(model.editor.configuration, before)
+        let appCopy = try XCTUnwrap(contextMenu(at: 0, in: menu).item(withTitle: "Duplicate Slot"))
+        XCTAssertEqual(appCopy.keyEquivalent, "")
+        XCTAssertNil(appCopy.submenu)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(appCopy.action), to: appCopy.target, from: appCopy))
+        XCTAssertEqual(editor.menuSlots.map(\.appOverride), [.inherited, .added, .inherited, .inherited, .inherited])
+        XCTAssertEqual(editor.selectedMenuIndex, 1)
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertNil(try contextMenu(at: 2, in: menu).item(withTitle: "Duplicate Slot"))
+        let added = try contextMenu(at: 1, in: menu)
+        XCTAssertNil(added.item(withTitle: "Reset to Default"))
+        let delete = try XCTUnwrap(added.item(withTitle: "Delete Slot"))
+        XCTAssertTrue(delete.isEnabled)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(delete.action), to: delete.target, from: delete))
+        XCTAssertEqual(model.editor.configuration, before)
+    }
+
+    func testASlotCommandFromAnotherAppCannotEditTheCurrentMenu() throws {
+        let model = try makeEditorModeTestModel(), editor = model.menuEditor
+        editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let context = try contextMenu(at: 0, in: menu)
+        let copy = try XCTUnwrap(context.item(withTitle: "Duplicate Slot"))
+        let removeItem = try XCTUnwrap(context.item(withTitle: "Delete Slot"))
+        let empty = try XCTUnwrap(context.item(withTitle: "Empty Slot for This App"))
+        let drop = try XCTUnwrap(menu.onSlotDrop)
+        let delete = try XCTUnwrap(menu.onEditorSlotDeleteRequested)
+        let remove = try XCTUnwrap(menu.onEditorSlotRemove)
+        let insert = try XCTUnwrap(menu.onPresetInsert)
+        let before = model.editor.configuration
+
+        editor.addApp(bundleIdentifier: "com.apple.finder", name: "Finder")
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(empty.action), to: empty.target, from: empty))
+        XCTAssertEqual(model.editor.configuration, before)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(copy.action), to: copy.target, from: copy))
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(removeItem.action), to: removeItem.target, from: removeItem))
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(empty.action), to: empty.target, from: empty))
+        XCTAssertFalse(drop(editor.slotIDs.reversed(), editor.slotIDs[0]))
+        delete(0)
+        XCTAssertFalse(remove(0))
+        XCTAssertFalse(insert("com.spinnet.fixture", 1))
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertFalse(editor.canUndoSlotEdit)
+    }
+
+    func testAnOccupiedAppMenuInsertsWithoutReplacingAndDisablesDuplicateAtTheLimit() throws {
+        let model = try makeEditorModeTestModel(), editor = model.menuEditor
+        for index in 1..<editor.menuSlots.count {
+            XCTAssertTrue(menuPreset(in: editor, fill: index))
+            editor.editingMenuIndex = nil
+        }
+        editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
+        let before = model.editor.configuration
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let context = try contextMenu(at: 0, in: menu)
+        context.update()
+        XCTAssertTrue(try XCTUnwrap(context.item(withTitle: "Delete Slot")).isEnabled)
+        let copy = try XCTUnwrap(context.item(withTitle: "Duplicate Slot"))
+        XCTAssertNil(copy.submenu)
+        XCTAssertEqual(copy.keyEquivalent, "")
+        assertFollowsTheIconRule(context)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(copy.action), to: copy.target, from: copy))
+        XCTAssertEqual(editor.selectedMenuIndex, 1)
+        XCTAssertEqual(editor.menuSlots.map(\.appOverride), [.inherited, .added, .inherited, .inherited, .inherited])
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots)
+        editor.undoSlotEdit()
+        XCTAssertEqual(model.editor.configuration, before)
+
+        let tools = try XCTUnwrap(find(SettingsStageActionsView.self, in: page))
+        XCTAssertTrue(tools.primary.isEnabled)
+        tools.primary.performClick(nil)
+        XCTAssertEqual(editor.menuSlots.count, 5)
+        for _ in editor.menuSlots.count..<MenuConfiguration.maximumSlotCount { editor.addEmptySlot() }
+        page.layoutSubtreeIfNeeded()
+        XCTAssertFalse(tools.primary.isEnabled)
+        let full = try contextMenu(at: 0, in: menu)
+        full.update()
+        let disabled = try XCTUnwrap(full.item(withTitle: "Duplicate Slot"))
+        XCTAssertNil(disabled.submenu)
+        XCTAssertFalse(disabled.isEnabled)
+        XCTAssertEqual(model.editor.configuration.menu.slots(for: nil), before.menu.slots)
+    }
+
+    private func duplicateShortcut(in window: NSWindow, repeating: Bool = false) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "d", charactersIgnoringModifiers: "d", isARepeat: repeating, keyCode: 2
+        ))
+    }
+
+    private func slotCentre(_ index: Int, in menu: RadialMenuView) -> NSPoint {
+        let centre = NSPoint(x: menu.bounds.midX, y: menu.bounds.midY)
+        return menu.convert(menu.geometryLayout.itemCenter(index: index, center: centre), to: nil)
+    }
+
+    private func contextMenu(at index: Int, in menu: RadialMenuView) throws -> NSMenu {
+        let event = try XCTUnwrap(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: slotCentre(index, in: menu), modifierFlags: [], timestamp: 0,
+            windowNumber: try XCTUnwrap(menu.window).windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        return try XCTUnwrap(menu.menu(for: event))
     }
 
     func testADragOnMenuSizeLaysOutNothingButTheMenu() throws {
@@ -436,6 +634,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         var open = try list()
         XCTAssertEqual(open.model.highlightedApp?.name, "Safari", "opens on the App whose Menu is shown")
         XCTAssertEqual(open.model.content.leading.map(\.title), [nil, "Have their own Menu"])
+        XCTAssertEqual(open.model.content.leading.last?.items.first?.detail, "4 Slots")
         XCTAssertEqual(open.model.content.removal?.title, "Remove Safari’s Menu")
         try choose("Default Menu", in: open)
         page.layoutSubtreeIfNeeded()
@@ -453,6 +652,8 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         page.layoutSubtreeIfNeeded()
         XCTAssertTrue(switcher.isEnabled)
 
+        editor.addEmptySlot()
+        XCTAssertEqual(try list().model.content.leading.last?.items.first?.detail, "5 Slots")
         try list().onRemoval()
         XCTAssertNil(editor.editedApp)
         XCTAssertTrue(editor.switcherApps.isEmpty)

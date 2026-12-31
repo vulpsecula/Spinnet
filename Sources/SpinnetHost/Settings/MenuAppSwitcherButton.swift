@@ -6,7 +6,7 @@ final class MenuAppSwitcherButton: HostFeedbackButton {
     private let icon = NSImageView()
     private let content: SettingsStageControlContent
     private var appName = ""
-    private let help = localized("Edit the default Menu, or what one App shows in its Slots")
+    private let help = localized("Edit the default Menu or customize the Menu for one App")
 
     init(editor: MenuEditorModel) {
         self.editor = editor
@@ -60,10 +60,10 @@ final class MenuAppSwitcherButton: HostFeedbackButton {
         let apps = editor.switcherApps
         if !apps.isEmpty {
             content.leading.append(.init(title: localized("Have their own Menu"), items: apps.map { app in
-                let slots = editor.overriddenSlotCount(of: app.bundleIdentifier)
+                let slots = editor.appSlotCount(of: app.bundleIdentifier)
                 let listed = ListedApp(bundleID: app.bundleIdentifier.rawValue)
                 return .init(app: ListedApp(name: app.name, bundleID: listed.bundleID, url: listed.url),
-                             detail: slots == 0 ? nil : slots == 1 ? localized("1 Slot") : localized("\(slots) Slots"),
+                             detail: slots == 1 ? localized("1 Slot") : localized("\(slots) Slots"),
                              mark: editor.editedAppID == app.bundleIdentifier ? .chosen : .none)
             }))
         }

@@ -106,7 +106,7 @@ final class WelcomeGuideStageView: HostView {
         menuGroup.isReal = takesPlugins
         let inputs = MenuEditorStageInputs(
             slots: slots, selectedIndex: 0, appearance: appearanceConfiguration, mode: .editor,
-            allowsEditing: false, allowsArrangement: takesPlugins,
+            allowsEditing: false,
             centre: lessonAct?.front.centre ?? .defaultMenu,
             previewScale: MenuEditorModel.previewScale, previewCanvasDiameter: canvas.width, drawsAtMenuSize: true,
             takesPresetsOnly: takesPlugins,

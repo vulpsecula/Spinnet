@@ -143,7 +143,7 @@ The App in front when the user invokes a Menu, which stays in front behind the M
 _Avoid_: Focused App, App under the pointer, active App
 
 **App Override**:
-An App-specific replacement of the Menu Items in chosen Menu Slots, applied while that App is the Current App; every other Slot keeps the default Menu's Menu Item.
+A change to the Menu's Slots or their Menu Items that applies only while one App is the Current App. An App can add or remove Slots and still inherit Menu Items from the default Menu.
 _Avoid_: App Menu, per-app profile, app-specific Menu
 
 **Library**:

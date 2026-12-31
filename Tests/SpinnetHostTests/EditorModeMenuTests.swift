@@ -428,6 +428,14 @@ final class EditorModeMenuTests: XCTestCase {
         view.draggingExited(side)
         XCTAssertNil(view.presetDropTarget)
         XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id))
+
+        let app = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.Safari"))
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration(), editedAppID: app)
+        let appDrop = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(50))
+        XCTAssertEqual(view.draggingEntered(appDrop), .copy)
+        XCTAssertEqual(view.presetDropTarget, .insert(1))
+        XCTAssertTrue(view.performDragOperation(appDrop))
+        XCTAssertEqual(inserted, [1, 0, 2, 1])
     }
 
     func testASlotDraggedOffTheMenuIsRemovedAtOnce() throws {
@@ -837,7 +845,7 @@ final class EditorModeMenuTests: XCTestCase {
         let menu = try XCTUnwrap(view.menu(for: event))
 
         XCTAssertEqual(selectedIndex, 0)
-        XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Edit Slot", "-", "Delete Slot"],
+        XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Edit Slot", "Duplicate Slot", "-", "Delete Slot"],
                        "Only what it does: the Slot is selected behind it")
         assertFollowsTheIconRule(menu)
         let deleteItem = try XCTUnwrap(menu.items.first { $0.title == "Delete Slot" })
@@ -852,14 +860,14 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(deletedIndex, 0)
     }
 
-    func testSlotsCannotBeDeletedWhereTheEditorDoesNotArrangeThem() throws {
+    func testAnAppCanDeleteAnInheritedSlotButMustKeepOneSlot() throws {
         let editor = try makeEditor()
         try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         let slots = MenuPresentationFactory.makeSlots(configuration: editor.configuration,
                                                       plugins: editor.installedPlugins)
         let view = RadialMenuView(slots: slots, mode: .editor)
         view.updateEditorSlots(slots.map { EditorMenuSlot(id: UUID(), presentation: $0) },
-                               appearance: MenuAppearanceConfiguration(), allowsArrangement: false)
+                               appearance: MenuAppearanceConfiguration(), editedAppID: AppBundleIdentifier(validating: "com.apple.Safari"))
         let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         let event = try XCTUnwrap(NSEvent.mouseEvent(
@@ -871,8 +879,13 @@ final class EditorModeMenuTests: XCTestCase {
         let menu = try XCTUnwrap(view.menu(for: event))
 
         let deleteItem = try XCTUnwrap(menu.items.first { $0.title == "Delete Slot" })
-        XCTAssertFalse(deleteItem.isEnabled)
-        XCTAssertEqual(deleteItem.toolTip, "Slots are deleted in the default Menu")
+        XCTAssertTrue(deleteItem.isEnabled)
+        XCTAssertEqual(deleteItem.toolTip, "Delete this Slot")
+        view.updateEditorSlots([EditorMenuSlot(id: UUID(), presentation: slots[0])],
+                               appearance: MenuAppearanceConfiguration(), editedAppID: AppBundleIdentifier(validating: "com.apple.Safari"))
+        let last = try XCTUnwrap(view.menu(for: event)?.item(withTitle: "Delete Slot"))
+        XCTAssertFalse(last.isEnabled)
+        XCTAssertEqual(last.toolTip, "A Menu must contain at least one Slot")
     }
 
     func testMenuSlotTitleFollowsPresetUntilItIsRenamed() throws {
