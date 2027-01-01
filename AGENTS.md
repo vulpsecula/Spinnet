@@ -6,9 +6,8 @@
 - Document Plugin interface changes only in [PluginAPI/](PluginAPI/README.md).
   Quote budgets from its public contract. `engines.spinnet` declares Host
   SemVer compatibility.
-- Verify implementation claims against source and tests. Read relevant
-  `docs/adr/` entries if present. Git ignores `docs/`. When decisions change,
-  add an ADR and mark the original superseded in place.
+- Read relevant `docs/adr/` entries if present. Git ignores `docs/`. When
+  decisions change, add an ADR and mark the original superseded in place.
 
 ## Code comments
 
@@ -19,6 +18,16 @@ such as `// Not localized:`.
 
 ## Development verification
 
+- Agents own code review. Review the final diff against the requested behaviour,
+  source and tests. Check new forced unwraps, casts and `try!` for reachable
+  failures. Recheck ownership and cancellation after callbacks or suspension.
+- Add a regression test for each bug fix. Keep tests offscreen and isolated
+  from real input, the clipboard and saved preferences. Never weaken checks to pass.
+- Run `./script/lint.sh <files>` on changed Swift files and only relevant tests
+  locally. Use [GitHub Actions](.github/workflows/checks.yml) for the full
+  [standard checks](HANDBOOK.md#standard-checks). Follow authorized pushes through CI.
+- Humans review behaviour. Report observable changes, how to verify them and
+  what passed, failed or remains unverified locally and in CI.
 - For builds, runs, tests and debugging, use the relevant `build-macos-apps:*`
   skill. Use the `xcode` MCP for Xcode validation and SwiftPM for package checks.
 - For review-only subagents, match the model and reasoning effort to the task.

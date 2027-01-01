@@ -1,0 +1,100 @@
+included:
+  - Package.swift
+  - Sources
+  - Tests
+  - PluginAPI/sdk
+  - Tools
+  - script
+excluded:
+  - Tools/AXInsertionProbe/.build
+  - Tools/AXInsertionProbe/.swiftpm
+
+# Prefer checks with a concrete fix over repository-wide formatting changes.
+only_rules:
+  - blanket_disable_command
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - custom_rules
+  - cyclomatic_complexity
+  - discarded_notification_center_observer
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - duplicate_imports
+  - duplicated_key_in_dictionary_literal
+  - empty_xctest_method
+  - first_where
+  - identical_operands
+  - incompatible_concurrency_annotation
+  - invalid_swiftlint_command
+  - is_disjoint
+  - last_where
+  - private_unit_test
+  - superfluous_disable_command
+  - unhandled_throwing_task
+  - unused_closure_parameter
+  - unused_control_flow_label
+  - unused_enumerated
+  - unused_optional_binding
+
+blanket_disable_command: error
+discarded_notification_center_observer: error
+duplicate_conditions: error
+duplicate_enum_cases: error
+duplicate_imports: error
+duplicated_key_in_dictionary_literal: error
+empty_xctest_method: error
+identical_operands: error
+incompatible_concurrency_annotation: error
+invalid_swiftlint_command: error
+private_unit_test: error
+superfluous_disable_command: error
+unhandled_throwing_task: error
+unused_closure_parameter: error
+unused_control_flow_label: error
+unused_optional_binding: error
+
+# Count decisions, not exhaustive mappings of Plugin operations or UI labels.
+cyclomatic_complexity:
+  ignores_case_statements: true
+  warning: 40
+  error: 80
+
+custom_rules:
+  core_ui_import:
+    name: UI dependency in SpinnetCore
+    included: '(^|/)Sources/SpinnetCore/.*\.swift$'
+    regex: '\bimport\s+(?:(?:class|struct|enum|protocol|func|var|let|typealias)\s+)?(?:AppKit|Cocoa|SwiftUI)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: 'Keep SpinnetCore independent of UI frameworks. Pass the required data from the Host.'
+    severity: error
+  appkit_only:
+    name: SwiftUI dependency
+    included: '(^|/)(Sources|Tests)/.*\.swift$'
+    excluded: '(^|/)(Tools|Sources/SpinnetCore)/'
+    regex: '\bimport\s+(?:(?:class|struct|enum|protocol|func|var|let|typealias)\s+)?SwiftUI\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: 'Build the Host UI with AppKit.'
+    severity: error
+  test_defaults:
+    name: Shared test preferences
+    included: '(^|/)Tests/.*\.swift$'
+    excluded: '(^|/)Tests/Support/TestDefaults\.swift$'
+    regex: '\bUserDefaults\s*(?:\.\s*standard\b|\(\s*\)|=\s*\.standard\b)|\bdefaults\s*:\s*\.standard\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: 'Use TestDefaults.open() or temporarily override process settings with TestDefaults.Arguments.'
+    severity: error
+  test_pasteboard:
+    name: System clipboard in a test
+    included: '(^|/)Tests/.*\.swift$'
+    regex: '\bNSPasteboard\s*(?:\.\s*general\b|=\s*\.general\b|(?:\.init)?\s*\(\s*name:\s*(?:NSPasteboard\.Name)?\.general\b)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: 'Use a uniquely named pasteboard or inject recorded clipboard data.'
+    severity: error
+  unexplained_test_skip:
+    name: Missing test skip reason
+    included: '(^|/)Tests/.*\.swift$'
+    regex: '\bXCTSkip(?=\s*\(\s*\))|\bXCTSkip(?:If|Unless)(?=\s*\([^,\n]*\)[ \t]*$)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: 'Include the reason in the XCTest skip message.'
+    severity: error

@@ -14,6 +14,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+STANDARD_GROUPS = ("tooling", "lint", "debug", "release")
 
 # A whole class belongs here only when every method is an opt-in check.
 GROUPS = {
@@ -95,28 +96,31 @@ def environment(group):
 
 
 def commands(group, coverage=False):
-    if group in ("all", "tooling"):
+    if group == "all":
+        for name in STANDARD_GROUPS:
+            yield from commands(name, coverage)
+        return
+    if group == "tooling":
         yield ["uv", "run", "--locked", "--script", "script/check_plugin_schemas.py"]
         yield ["uv", "run", "--no-project", "python", "-B", "-m", "unittest", "discover", "-s", "Tests/Tooling", "-v"]
         yield ["uv", "run", "--script", "script/check_icon_assets.py"]
-        if group == "tooling":
-            return
-    configs = ("debug", "release") if group == "all" else (
-        "release" if group in ("release", "performance") else "debug",
-    )
-    for config in configs:
-        # swift test builds the testable products in both configurations.
-        command = ["swift", "test", "-c", config, "--disable-automatic-resolution", "--no-parallel",
-                   "-j", "4", "-Xswiftc", "-warnings-as-errors"]
-        if config == "debug" and coverage:
-            command.append("--enable-code-coverage")
-        if group in GROUPS:
-            command += ["--filter", selection(GROUPS[group])]
-            if group == "snapshots":
-                command += ["--skip", "UISnapshotTests/.*OnScreen$"]
-        else:
-            command += ["--skip", selection(name for names in GROUPS.values() for name in names)]
-        yield command
+        return
+    if group == "lint":
+        yield ["./script/lint.sh"]
+        yield ["uv", "run", "--no-project", "python", "-B", "Tests/Tooling/swiftlint_rules.py"]
+        return
+    config = "release" if group in ("release", "performance") else "debug"
+    command = ["swift", "test", "-c", config, "--disable-automatic-resolution", "--no-parallel",
+               "-j", "4", "-Xswiftc", "-warnings-as-errors"]
+    if config == "debug" and coverage:
+        command.append("--enable-code-coverage")
+    if group in GROUPS:
+        command += ["--filter", selection(GROUPS[group])]
+        if group == "snapshots":
+            command += ["--skip", "UISnapshotTests/.*OnScreen$"]
+    else:
+        command += ["--skip", selection(name for names in GROUPS.values() for name in names)]
+    yield command
 
 
 def test_output(process, case_timeout):
@@ -167,8 +171,8 @@ def run_swift(command, env, *, case_timeout=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", nargs="?", default="all",
-                        choices=["all", "tooling", "debug", "release", *GROUPS],
-                        help="Default: tooling, Debug and Release. Other groups require an explicit selection.")
+                        choices=["all", *STANDARD_GROUPS, *GROUPS],
+                        help="Default: tooling, lint, Debug and Release. Other groups require an explicit selection.")
     parser.add_argument("--coverage", action="store_true", help="Measure Debug code coverage.")
     args = parser.parse_args()
     if args.coverage and args.group not in ("all", "debug"):

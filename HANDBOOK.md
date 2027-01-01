@@ -414,26 +414,26 @@ skips checksum validation. Only Release registers Configuration Files with Finde
 
 ### Standard checks
 
-Run the same checks as [GitHub Actions](.github/workflows/checks.yml) with
-[uv](https://docs.astral.sh/uv/) and Xcode 27.3.
-
-```sh
-./script/check.py
-```
-
-Locally, [check.py](script/check.py) runs tooling, Debug and Release in order
-and stops on failure. GitHub Actions runs the same groups on separate runners
-so a failure in one leaves the others running. Each CI job has 60 minutes.
+Run focused checks locally with [uv](https://docs.astral.sh/uv/) and Xcode 27.3.
+[GitHub Actions](.github/workflows/checks.yml) runs tooling, lint, Debug and
+Release independently on pull requests, pushes to `main` and manual runs.
+To reproduce the full run, `./script/check.py` runs those groups in order and
+stops on failure. Each CI job has 60 minutes.
 If an XCTest case takes more than five minutes in CI, the log names the case
 and the job fails.
 
-Swift warnings, AppKit constraint conflicts and collection layout errors
-fail the run. Report the command and groups that passed.
+Swift compiler warnings, AppKit constraint conflicts and collection layout
+errors fail the run. [SwiftLint errors](.swiftlint.yml) block the lint job.
+Lint warnings are advisory. [The launcher](script/lint.sh) downloads a pinned
+SwiftLint archive into `.build/swiftlint` and checks its SHA-256 before each use.
+No global installation is required.
 Native permissions and packaged-app behaviour require separate verification.
 
 | While working on | Focused check |
 | --- | --- |
 | Plugin schemas, Python tools and icon assets | `./script/check.py tooling` |
+| Selected Swift files | `./script/lint.sh Package.swift Sources/SpinnetCore/Views/HostRunSources.swift` |
+| Project-wide SwiftLint and rule fixtures | `./script/check.py lint` |
 | Debug, optionally with coverage | `./script/check.py debug` or `./script/check.py debug --coverage` |
 | Release | `./script/check.py release` |
 | One SwiftPM test or suite | `swift test --filter LocalizationCompletenessTests` (substitute a test name) |

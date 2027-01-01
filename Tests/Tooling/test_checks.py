@@ -34,7 +34,12 @@ class RepositoryChecksTests(unittest.TestCase):
         self.assertIn(name, errors.getvalue())
 
     def test_ci_jobs_together_cover_the_default_checks(self):
-        commands = [command for group in ("tooling", "debug", "release") for command in check.commands(group)]
+        workflow = (check.ROOT / ".github/workflows/checks.yml").read_text()
+        matrix = re.search(r"^\s*group: \[([^\]]+)\]", workflow, re.MULTILINE)
+        self.assertIsNotNone(matrix)
+        groups = [name.strip() for name in matrix[1].split(",")]
+        self.assertCountEqual(groups, check.STANDARD_GROUPS)
+        commands = [command for group in check.STANDARD_GROUPS for command in check.commands(group)]
         self.assertEqual(commands, list(check.commands("all")))
 
     def test_default_checks_are_serial_strict_and_cover_both_builds(self):
@@ -43,7 +48,11 @@ class RepositoryChecksTests(unittest.TestCase):
         self.assertIn("--locked", commands[0])
         self.assertIn("Tests/Tooling", commands[1])
         self.assertIn("script/check_icon_assets.py", commands[2])
-        debug, release = commands[3:]
+        lint = list(check.commands("lint"))
+        self.assertEqual(commands[3:5], lint)
+        self.assertEqual(lint[0], ["./script/lint.sh"])
+        self.assertIn("Tests/Tooling/swiftlint_rules.py", lint[1])
+        debug, release = commands[5:]
         for command, config in [(debug, "debug"), (release, "release")]:
             self.assertEqual(command[:4], ["swift", "test", "-c", config])
             self.assertIn("--no-parallel", command)
@@ -82,7 +91,7 @@ class RepositoryChecksTests(unittest.TestCase):
                          SPINNET_TEST_APP_SCRIPT_TARGET="other", SWIFTPM_TESTS_SKIP=".*",
                          CONFIGURATION_PICTURES="/tmp", MENU_PICTURES="/tmp")
         with patch.dict(os.environ, inherited, clear=True):
-            for group in ("all", "debug", "release", "tooling", "desktop"):
+            for group in ("all", "debug", "release", "tooling", "lint", "desktop"):
                 self.assertEqual(check.environment(group), {
                     "SPINNET_TEST_WINDOWS_ON_SCREEN": "0", "SPINNET_UI_SNAPSHOT_ONSCREEN": "0",
                     "NSUnbufferedIO": "YES",
