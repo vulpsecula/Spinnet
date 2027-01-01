@@ -400,6 +400,20 @@ final class PluginPagePanelTests: XCTestCase {
                                                 clickCount: clicks, pressure: 1))
     }
 
+    func testMeasuredGridMoveDisplaysTheSelectionWithoutRunningUnrelatedTimers() throws {
+        try show(PageHarness.search(items: (0..<160).map { "i\($0)" }))
+        let timer = Timer(fire: .distantPast, interval: 0, repeats: false) { _ in }
+        RunLoop.main.add(timer, forMode: .default)
+        defer { timer.invalidate() }
+
+        _ = measureGridMove(.end, model: model, panel: panel)
+
+        XCTAssertTrue(timer.isValid, "The measurement must not include other work on the main run loop")
+        XCTAssertEqual(model.selectedPosition, 159)
+        XCTAssertEqual(try cell(at: 159)?.isAccessibilitySelected(), true)
+        XCTAssertNil(try cell(at: 0))
+    }
+
     func testEndInAWindowedGridScrollsAsksAndFillsTheCells() throws {
         try show(PageHarness.windowed())
         try settleInitialRanges()
@@ -670,6 +684,16 @@ final class PluginPagePanelTests: XCTestCase {
     }
 }
 
+private func measureGridMove(_ move: PluginPageCollection.Move, model: PluginPageModel, panel: NSWindow) -> Double {
+    let start = CACurrentMediaTime()
+    model.moveSelection(move)
+    // Commit the frame before stopping the clock without draining unrelated timers.
+    panel.layoutIfNeeded()
+    panel.displayIfNeeded()
+    CATransaction.flush()
+    return (CACurrentMediaTime() - start) * 1000
+}
+
 final class PluginPageRenderingMeasurementTests: XCTestCase {
     struct Figures {
         var firstDrawMs = 0.0, endMs = 0.0, shown = 0.0, after = 0.0, closed = 0.0, relieved = 0.0, again = 0.0
@@ -774,12 +798,14 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
             figures.firstDrawMs = Date().timeIntervalSince(opened) * 1000
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             figures.shown = footprint() - before
+            let collection = try XCTUnwrap(model.focusTarget("results") as? PageNSCollectionView)
             for index in 0..<60 {
-                let start = Date()
-                model.moveSelection(index % 10 == 9 ? .pageDown : .down)
+                figures.moves.append(measureGridMove(index % 10 == 9 ? .pageDown : .down, model: model, panel: panel))
+                let position = try XCTUnwrap(model.selectedPosition)
+                let path = try XCTUnwrap(collection.indexPath(of: position))
+                XCTAssertTrue(collection.indexPathsForVisibleItems().contains(path))
+                XCTAssertEqual(collection.item(at: path)?.view.isAccessibilitySelected(), true)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.001))
-                panel.displayIfNeeded()
-                figures.moves.append(Date().timeIntervalSince(start) * 1000)
                 figures.ranges += try answerRanges()
             }
             let end = Date()

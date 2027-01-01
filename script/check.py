@@ -118,9 +118,19 @@ def commands(group, coverage=False):
         command += ["--filter", selection(GROUPS[group])]
         if group == "snapshots":
             command += ["--skip", "UISnapshotTests/.*OnScreen$"]
-    else:
-        command += ["--skip", selection(name for names in GROUPS.values() for name in names)]
-    yield command
+        yield command
+        return
+
+    opt_in = [name for names in GROUPS.values() for name in names]
+    if config == "debug" and coverage:
+        # A second SwiftPM invocation would replace the first coverage report.
+        yield command + ["--skip", selection(opt_in)]
+        return
+
+    # A fresh process keeps earlier AppKit tests out of the memory and frame timings.
+    isolated = ["PluginPageRenderingMeasurementTests"]
+    yield command + ["--skip", selection(opt_in + isolated)]
+    yield command + ["--skip-build", "--filter", selection(isolated)]
 
 
 def test_output(process, case_timeout):
@@ -146,14 +156,17 @@ def test_output(process, case_timeout):
 
 
 def run_swift(command, env, *, case_timeout=0):
-    # XCTest reports broken layouts in the log but still exits successfully.
+    # Both SwiftPM and XCTest can report these diagnostics with a successful exit.
     layout_errors = 0
+    no_matches = False
     with subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           encoding="utf-8", errors="replace", start_new_session=bool(case_timeout)) as process:
         try:
             for line in test_output(process, case_timeout):
                 print(line, end="", flush=True)
+                if line.strip() == "warning: No matching test cases were run":
+                    no_matches = True
                 if ("Conflicting constraints detected:" in line
                         or "The behavior of the UICollectionViewFlowLayout is not defined" in line):
                     layout_errors += 1
@@ -165,7 +178,9 @@ def run_swift(command, env, *, case_timeout=0):
         status = process.wait()
     if layout_errors:
         print(f"Found {layout_errors} AppKit layout errors. Check the preceding test names and messages.", file=sys.stderr)
-    return status or int(bool(layout_errors))
+    if no_matches:
+        print("SwiftPM ran no matching tests. Check the test names and filters above.", file=sys.stderr)
+    return status or int(bool(layout_errors) or no_matches)
 
 
 def main():

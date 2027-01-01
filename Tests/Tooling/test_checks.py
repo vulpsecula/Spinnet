@@ -13,9 +13,10 @@ from script import check
 
 
 class RepositoryChecksTests(unittest.TestCase):
-    def test_passing_swift_tests_still_fail_the_check_on_appkit_layout_errors(self):
+    def test_swift_checks_fail_on_appkit_layout_errors_and_empty_test_selections(self):
         for message, expected in [
             ("Test Case 'A' passed.", 0),
+            ("warning: No matching test cases were run", 1),
             ("warning: -[Suite testCard] : Conflicting constraints detected: <private>.", 1),
             ("The behavior of the UICollectionViewFlowLayout is not defined because:", 1),
         ]:
@@ -52,18 +53,46 @@ class RepositoryChecksTests(unittest.TestCase):
         self.assertEqual(commands[3:5], lint)
         self.assertEqual(lint[0], ["./script/lint.sh"])
         self.assertIn("Tests/Tooling/swiftlint_rules.py", lint[1])
-        debug, release = commands[5:]
-        for command, config in [(debug, "debug"), (release, "release")]:
+        debug, release, release_measurements = commands[5:]
+        for command, config in [(debug, "debug"), (release, "release"), (release_measurements, "release")]:
             self.assertEqual(command[:4], ["swift", "test", "-c", config])
             self.assertIn("--no-parallel", command)
             self.assertIn("-warnings-as-errors", command)
             self.assertEqual("--enable-code-coverage" in command, config == "debug")
+        for command in (debug, release):
             self.assertIn("--skip", command)
             self.assertNotIn("--filter", command)
 
+    def test_grid_measurements_run_once_in_a_fresh_process_in_each_build(self):
+        panel_tests = (check.ROOT / "Tests/SpinnetHostTests/PluginPagePanelTests.swift").read_text()
+        suite = "PluginPageRenderingMeasurementTests"
+        body = panel_tests.split(f"final class {suite}:", 1)[1].split("\n}", 1)[0]
+        tests = re.findall(r"\bfunc (test\w+)\(", body)
+        self.assertGreaterEqual(len(tests), 2)
+        covered, = check.commands("debug", coverage=True)
+        for group in ("debug", "release"):
+            with self.subTest(group=group):
+                commands = list(check.commands(group))
+                self.assertEqual(len(commands), 2)
+                main, measurements = commands
+                self.assertIn("--skip-build", measurements)
+                self.assertNotIn("--skip", measurements)
+                self.assertNotIn("--filter", main)
+                skipped = re.compile(main[main.index("--skip") + 1])
+                isolated = re.compile(measurements[measurements.index("--filter") + 1])
+                for name in tests:
+                    identifier = f"SpinnetHostTests.{suite}/{name}"
+                    self.assertRegex(identifier, skipped)
+                    self.assertRegex(identifier, isolated)
+                    self.assertNotRegex(identifier, covered[covered.index("--skip") + 1])
+                other = "SpinnetHostTests.PluginPagePanelTests/testTheSearchFieldTypesAndDrivesTheGrid"
+                self.assertNotRegex(other, skipped)
+                self.assertNotRegex(other, isolated)
+
     def test_opt_in_selectors_exist_and_do_not_drop_other_tests_in_the_same_class(self):
-        default, = check.commands("debug")
+        default, measurements = check.commands("debug")
         skipped = re.compile(default[default.index("--skip") + 1])
+        isolated = re.compile(measurements[measurements.index("--filter") + 1])
         for group, selectors in check.GROUPS.items():
             command, = check.commands(group)
             included = re.compile(command[command.index("--filter") + 1])
@@ -77,6 +106,7 @@ class RepositoryChecksTests(unittest.TestCase):
                     self.assertIn(method, tests, selector)
                 for name in tests:
                     identifier = f"{files[0].parent.name}.{suite}/{name}"
+                    self.assertNotRegex(identifier, isolated)
                     owners = [key for key, members in check.GROUPS.items()
                               if suite in members or f"{suite}/{name}" in members]
                     self.assertLessEqual(len(owners), 1, identifier)

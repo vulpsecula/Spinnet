@@ -419,11 +419,14 @@ Run focused checks locally with [uv](https://docs.astral.sh/uv/) and Xcode 27.3.
 Release independently on pull requests, pushes to `main` and manual runs.
 To reproduce the full run, `./script/check.py` runs those groups in order and
 stops on failure. Each CI job has 60 minutes.
+Debug and Release run the Grid rendering measurements in a fresh test process
+using the same build. Debug with `--coverage` keeps them in the main run so
+one report covers all standard tests.
 If an XCTest case takes more than five minutes in CI, the log names the case
 and the job fails.
 
-Swift compiler warnings, AppKit constraint conflicts and collection layout
-errors fail the run. [SwiftLint errors](.swiftlint.yml) block the lint job.
+Swift compiler warnings, empty test selections, AppKit constraint conflicts
+and collection layout errors fail the run. [SwiftLint errors](.swiftlint.yml) block the lint job.
 Lint warnings are advisory. [The launcher](script/lint.sh) downloads a pinned
 SwiftLint archive into `.build/swiftlint` and checks its SHA-256 before each use.
 No global installation is required.
