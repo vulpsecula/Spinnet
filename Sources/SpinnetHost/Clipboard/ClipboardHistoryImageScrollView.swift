@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 enum ClipboardHistoryImageFit: Equatable {
     case whole
@@ -168,7 +169,7 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
             toggleZoom(at: contentView.convert(event.locationInWindow, from: nil))
         } else if isLargerThanRoom {
             dragStart = (event.locationInWindow, contentView.bounds.origin)
-            NSCursor.closedHand.set()
+            HostSystemInput.setCursor(.closedHand)
         } else {
             window?.performDrag(with: event)
         }
@@ -191,7 +192,7 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
     }
 
     override func resetCursorRects() {
-        if isLargerThanRoom { addCursorRect(bounds, cursor: dragStart == nil ? .openHand : .closedHand) }
+        if isLargerThanRoom { addDragCursorRect(isDragging: dragStart != nil) }
     }
 
     override func smartMagnify(with event: NSEvent) {

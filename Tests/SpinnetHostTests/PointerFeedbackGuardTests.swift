@@ -11,12 +11,12 @@ final class PointerFeedbackGuardTests: XCTestCase {
         "KeyboardShortcutCaptureView": "shows that it records", "MouseButtonCaptureView": "shows that it records",
         "ShortcutCaptureView": "shows that it records", "OpenMenuColumnView": "raises its key under the pointer",
         "OpenMenuPanelView": "keeps clicks from what lies behind it", "SettingsOpenMenuPanelLayer": "closes the panel for a click outside it",
-        "MenuSizeSliderView": "holds TrackingSlider", "ClipboardHistoryImageScrollView": "pans its picture",
+        "MenuSizeSliderView": "holds TrackingSlider",
         "ClipboardHistoryTable": "its rows answer", "PageCellView": "its collection view items install the feedback",
         "PinnedWindowPictureView": "a pinned picture without controls",
         "AppListRowView": "a list row highlighted by the pointer", "HostMenuRow": "a menu row highlighted by the pointer",
         "RadialMenuView": "the Menu highlights its own Slots", "PluginCardPressRecognizer": "the press look of a Plugin card",
-        "SettingsDragHandleView": "a drag handle with the open hand", "PageNSCollectionView": "its cells answer",
+        "PageNSCollectionView": "its cells answer",
         "ClipboardHistoryRowIconView": "a picture in a row that answers", "PluginViewTextFieldBoxView": "a click puts the caret in the field"
     ]
 
@@ -48,10 +48,14 @@ final class PointerFeedbackGuardTests: XCTestCase {
         let buttons: Set = ["NSButton", "NSPopUpButton", "NSControl", "NSSwitch", "NSSlider", "NSSegmentedControl"]
         return kinds.filter { kind in
             let line = Array(sequence(first: kind, next: { byName[$0.parent] }))
-            let takesClicks = line.contains { buttons.contains($0.parent) }
+            let isControl = line.contains { buttons.contains($0.parent) }
+            let takesClicks = isControl
                 || kind.body.range(of: #"override func mouse(Down|Up)\("#, options: .regularExpression) != nil
+            guard takesClicks else { return false }
+            if !isControl, kind.body.contains("override func mouseDragged("),
+               kind.body.contains("override func resetCursorRects("), kind.body.contains("addDragCursorRect(") { return false }
             let answers = line.contains { $0.body.contains("answerPointer(") || $0.body.contains("installSettingsCell(") }
-            return takesClicks && !answers && !line.dropFirst().contains { listed.contains($0.name) }
+            return !answers && !line.dropFirst().contains { listed.contains($0.name) }
         }.map(\.name)
     }
 
@@ -70,7 +74,8 @@ final class PointerFeedbackGuardTests: XCTestCase {
             .subtracting(["HostFeedbackButton"]) // The base itself; its subclasses are not excused.
         XCTAssertEqual(silent.subtracting(Self.exceptions.keys).sorted(), [], """
             These take clicks and show nothing under the pointer. Call answerPointer(_:) as the control is made \
-            (Sources/SpinnetHost/Application/HostUI/HostPointerFeedback.swift), or list the class here with the reason.
+            (Sources/SpinnetHost/Application/HostUI/HostPointerFeedback.swift), use addDragCursorRect() in \
+            resetCursorRects() for a drag surface, or list the class here with the reason.
             """)
         XCTAssertEqual(Set(Self.exceptions.keys).subtracting(silent).sorted(), [], "No longer needed in the list")
     }
@@ -103,5 +108,28 @@ final class PointerFeedbackGuardTests: XCTestCase {
             }
             """
         XCTAssertEqual(Self.silent(Self.kinds(in: source)), ["Mute", "Row"])
+    }
+
+    func testAHandCursorAnswersADragButCannotReplaceButtonFeedback() {
+        let source = """
+            class Pan: NSView {
+                override func mouseDown(with event: NSEvent) {}
+                override func mouseDragged(with event: NSEvent) {}
+                override func resetCursorRects() { addDragCursorRect(isDragging: true) }
+            }
+            class Inert: NSView {
+                override func mouseDown(with event: NSEvent) {}
+                override func resetCursorRects() { addDragCursorRect() }
+            }
+            class SilentDrag: NSView {
+                override func mouseDown(with event: NSEvent) {}
+                override func mouseDragged(with event: NSEvent) {}
+            }
+            class Button: NSButton {
+                override func mouseDragged(with event: NSEvent) {}
+                override func resetCursorRects() { addDragCursorRect() }
+            }
+            """
+        XCTAssertEqual(Self.silent(Self.kinds(in: source)), ["Inert", "SilentDrag", "Button"])
     }
 }

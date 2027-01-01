@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 final class MenuStageViewport: PluginLibraryLayout {
     private var horizontal: ClosedRange<CGFloat> = 0...0
@@ -55,13 +56,13 @@ final class MenuStageViewport: PluginLibraryLayout {
     override var mouseDownCanMoveWindow: Bool { !canPan && super.mouseDownCanMoveWindow }
 
     override func resetCursorRects() {
-        if canPan { addCursorRect(bounds, cursor: dragStart == nil ? .openHand : .closedHand) }
+        if canPan { addDragCursorRect(isDragging: dragStart != nil) }
     }
 
     override func mouseDown(with event: NSEvent) {
         guard canPan else { super.mouseDown(with: event); return }
         dragStart = (convert(event.locationInWindow, from: nil), offset)
-        NSCursor.closedHand.set()
+        HostSystemInput.setCursor(.closedHand)
     }
 
     override func mouseDragged(with event: NSEvent) {

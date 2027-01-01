@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import SpinnetCore
+import SpinnetWindowing
 
 enum RadialMenuPresentationMode {
     case runtime
@@ -272,7 +273,7 @@ final class RadialMenuView: NSView {
     private(set) var dragRemovalArmed = false {
         didSet {
             guard dragRemovalArmed != oldValue else { return }
-            (dragRemovalArmed ? NSCursor.disappearingItem : NSCursor.arrow).set()
+            HostSystemInput.setCursor(dragRemovalArmed ? .disappearingItem : .arrow)
             needsDisplay = true
         }
     }

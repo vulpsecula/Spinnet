@@ -3,6 +3,12 @@ import Carbon
 
 /// Showing a test window for inspection must never connect it to the user's input.
 public enum HostSystemInput {
+    @MainActor
+    package static func setCursor(_ cursor: NSCursor) {
+        guard !HostScreenPresence.isRunningTests else { return }
+        cursor.set()
+    }
+
     public static func tapCreate(tap: CGEventTapLocation, place: CGEventTapPlacement,
                                  eventsOfInterest: CGEventMask, callback: CGEventTapCallBack,
                                  userInfo: UnsafeMutableRawPointer?) -> CFMachPort? {

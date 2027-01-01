@@ -272,6 +272,10 @@ protocol HostFeedbackSurface: NSView {
 private var feedbackKey: UInt8 = 0
 
 extension NSView {
+    func addDragCursorRect(isDragging: Bool = false) {
+        addCursorRect(bounds, cursor: isDragging ? .closedHand : .openHand)
+    }
+
     var pointerFeedback: HostPointerFeedback? {
         objc_getAssociatedObject(self, &feedbackKey) as? HostPointerFeedback
     }

@@ -43,6 +43,8 @@ final class ScreenPresenceGuardTests: XCTestCase {
              "use HostSystemInput for system monitors and global shortcuts"),
         Rule(#"\.post(?:ToPid\s*\(|\s*\(\s*tap:)|\b(?:CGEventPost|CGEventPostToPid|CGWarpMouseCursorPosition)\s*\("#,
              "send system input through HostSystemInput or inject a test recorder"),
+        Rule(#"\b(?:NSCursor\s*\.\s*\w+|\w*[Cc]ursor)\s*\)?\s*\.\s*(?:set|push)\s*\(|\bNSCursor\s*\.\s*(?:hide|unhide|pop|setHiddenUntilMouseMoves)\s*\("#,
+             "change the cursor through HostSystemInput.setCursor(_:)"),
         Rule(#"\b(?:AXIsProcessTrustedWithOptions|CGRequestScreenCaptureAccess)\s*\("#,
              "request permissions through HostScreenPresence")
     ]
@@ -108,6 +110,10 @@ final class ScreenPresenceGuardTests: XCTestCase {
             "event.post(tap: .cghidEventTap)",
             "event.postToPid(process)",
             "CGWarpMouseCursorPosition(point)",
+            "NSCursor.closedHand.set()",
+            "(removing ? NSCursor.disappearingItem : NSCursor.arrow).set()",
+            "cursor.set()",
+            "NSCursor.hide()",
             "AXIsProcessTrustedWithOptions(options)",
             "CGRequestScreenCaptureAccess()"
         ]
@@ -118,6 +124,8 @@ final class ScreenPresenceGuardTests: XCTestCase {
             "HostScreenPresence.activateSpinnet()",
             "HostScreenPresence.activate(app)",
             "HostSystemInput.post(event, to: process)",
+            "HostSystemInput.setCursor(.closedHand)",
+            "let image = NSCursor.arrow.image",
             "HostSystemInput.tapCreate(tap: .cgSessionEventTap,",
             "NSApp.postEvent(event, atStart: false)",
             "_ = HostScreenPresence.setActivationPolicy(.accessory)",
@@ -133,11 +141,18 @@ final class ScreenPresenceGuardTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testShowingTestWindowsCannotEnableSystemInputOrPermissionPrompts() {
+        final class RecordingCursor: NSCursor {
+            override func set() { XCTFail("Tests must not set the system cursor") }
+        }
         XCTAssertTrue(HostScreenPresence.isRunningTests)
+        let cursor = RecordingCursor(image: NSCursor.arrow.image, hotSpot: NSCursor.arrow.hotSpot)
+        HostSystemInput.setCursor(cursor)
         let original = HostScreenPresence.isHeadless
         defer { HostScreenPresence.isHeadless = original }
         HostScreenPresence.isHeadless = false
+        HostSystemInput.setCursor(cursor)
         XCTAssertTrue(HostScreenPresence.isRunningTests)
         XCTAssertNil(HostSystemInput.monitor(matching: []) { _ in XCTFail("Unexpected global event") })
     }

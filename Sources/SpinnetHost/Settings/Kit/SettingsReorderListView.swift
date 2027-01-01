@@ -160,7 +160,7 @@ final class SettingsDragHandleView: HostView {
 
     private var list: SettingsReorderListView? { block?.superview as? SettingsReorderListView }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+    override func resetCursorRects() { addDragCursorRect() }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { if let block { list?.beginDrag(block, with: event) } }
     override func mouseDragged(with event: NSEvent) { list?.drag(with: event) }
