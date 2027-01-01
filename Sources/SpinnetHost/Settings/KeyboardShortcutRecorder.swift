@@ -171,7 +171,7 @@ final class KeyboardShortcutCaptureView: NSView {
 
     private func isClearEvent(_ event: NSEvent) -> Bool {
         guard event.keyCode == 51 || event.keyCode == 117 else { return false }
-        return event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
+        return event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask)
     }
 
     private func clearShortcut() {

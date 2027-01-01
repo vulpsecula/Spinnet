@@ -435,7 +435,7 @@ final class SlotConfigurationSheetContentView: HostView {
 
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
             guard event.charactersIgnoringModifiers == "\r",
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty else {
+                  event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask) else {
                 return super.performKeyEquivalent(with: event)
             }
             guard isEnabled, !isHiddenOrHasHiddenAncestor,

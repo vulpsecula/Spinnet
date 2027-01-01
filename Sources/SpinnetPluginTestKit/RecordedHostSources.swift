@@ -61,7 +61,7 @@ public final class RecordedHostSources {
         let activityAdapter = broker.activitySourceAdapter(using: registry)
         let activitySource = HostSourceAdapter(minimumInterval: 1, deadline: 1,
             deliveryInterval: activityAdapter.deliveryInterval, ownerIdentity: activityAdapter.ownerIdentity,
-            authorize: activityAdapter.authorize, sample: { action, source, cancellation in
+            authorize: activityAdapter.authorize, sample: { action, _, cancellation in
                 guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The activity read was cancelled") }
                 return try recorded.execute(request: PluginRuntimeHostServiceRequest(invocationID: UUID().uuidString,
                     actionID: action.id, service: .listActivities, input: .null, operation: "activities.list"), for: plugin.package, action: action)

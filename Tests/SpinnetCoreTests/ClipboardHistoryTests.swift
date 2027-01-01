@@ -2,6 +2,19 @@ import XCTest
 @testable import SpinnetCore
 
 final class ClipboardHistoryTests: XCTestCase {
+    func testOfflineHTMLPreviewDecodesEntitiesExactlyOnceAndPreservesInvalidNumbers() {
+        let html = "<span>中文&amp;lt;&nbsp;&#65;&#x1F680;&lt;&gt;&quot;&apos;&amp;</span>&unknown;&#0;&#xD800;&#999999999999;"
+        XCTAssertEqual(OfflineClipboardPreview.text(Data(html.utf8), format: "public.html"),
+                       "中文&lt; A🚀<>\"'&&unknown;&#0;&#xD800;&#999999999999;")
+    }
+
+    func testHTMLPreviewHandlesPlainTextAndCombiningMarksAtEntityBoundaries() {
+        for (html, preview) in [("Plain 中文", "Plain 中文"), ("Hello &amp; goodbye", "Hello & goodbye"),
+                                ("<b>&amp;\u{0300} and &amp; x</b>", "&\u{0300} and & x")] {
+            XCTAssertEqual(OfflineClipboardPreview.text(Data(html.utf8), format: "public.html"), preview)
+        }
+    }
+
     func testReadsSkipDirectoryScansUntilRetentionIsDue() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

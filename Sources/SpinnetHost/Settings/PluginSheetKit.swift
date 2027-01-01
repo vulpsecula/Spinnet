@@ -487,7 +487,7 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard !isHiddenOrHasHiddenAncestor else { return false }
         if shortcut == .cancel, event.charactersIgnoringModifiers == "\u{1b}",
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+           event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask),
            !isHiddenOrHasHiddenAncestor, isEnabled {
             if !event.isARepeat { performClick(nil) }
             return true

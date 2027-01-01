@@ -2,7 +2,6 @@ import AppKit
 import SpinnetCore
 import SpinnetWindowing
 import XCTest
-import SpinnetWindowing
 @testable import SpinnetHost
 
 final class PluginViewPanelTests: XCTestCase {

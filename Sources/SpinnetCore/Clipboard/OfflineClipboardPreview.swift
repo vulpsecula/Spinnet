@@ -141,7 +141,7 @@ public enum OfflineClipboardPreview {
         let header = String(decoding: data.prefix(4_096), as: UTF8.self)
         if let range = header.range(of: #"(?i)charset\s*=\s*["']?([a-z0-9_-]+)"#, options: .regularExpression) {
             let declaration = String(header[range]).lowercased()
-            let label = declaration.components(separatedBy: "=").last!.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n\"'"))
+            guard let label = declaration.components(separatedBy: "=").last?.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n\"'")) else { return nil }
             let pages = ["utf-8": 65001, "utf8": 65001, "windows-1252": 1252, "gbk": 936, "gb2312": 936, "big5": 950, "shift_jis": 932, "windows-949": 949]
             guard let page = pages[label] else { return nil }
             return decodeBytes(data, page: page, truncated: truncated)
@@ -149,28 +149,44 @@ public enum OfflineClipboardPreview {
         return decode(data, truncated: truncated)
     }
 
+    private static let htmlEntity = try? NSRegularExpression(pattern: "&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|quot|apos|nbsp|amp);")
+    private static let namedEntities = ["lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ", "amp": "&"]
+
     private static func html(_ source: String) -> String {
         var text = source
-        for tag in ["head", "script", "style", "template", "object", "iframe"] {
-            text = text.replacingOccurrences(of: "(?is)<" + tag + "\\b[^>]*>.*?(?:</" + tag + "\\s*>|$)", with: "", options: .regularExpression)
+        if text.utf8.contains(UInt8(ascii: "<")) {
+            for tag in ["head", "script", "style", "template", "object", "iframe"] {
+                text = text.replacingOccurrences(of: "(?is)<" + tag + "\\b[^>]*>.*?(?:</" + tag + "\\s*>|$)", with: "", options: .regularExpression)
+            }
+            text = text.replacingOccurrences(of: "(?s)<!--.*?(?:-->|$)", with: "", options: .regularExpression)
+            text = text.replacingOccurrences(of: "(?i)<(?:br\\b[^>]*|/(?:p|div|li|h[1-6]|tr))\\s*>", with: "\n", options: .regularExpression)
+            text = text.replacingOccurrences(of: "<[^>]*(?:>|$)", with: "", options: .regularExpression)
+        } else if !text.utf8.contains(UInt8(ascii: "&")) {
+            return text
         }
-        text = text.replacingOccurrences(of: "(?s)<!--.*?(?:-->|$)", with: "", options: .regularExpression)
-        text = text.replacingOccurrences(of: "(?i)<(?:br\\b[^>]*|/(?:p|div|li|h[1-6]|tr))\\s*>", with: "\n", options: .regularExpression)
-        text = text.replacingOccurrences(of: "<[^>]*(?:>|$)", with: "", options: .regularExpression)
+        guard let htmlEntity else { return text }
         // One pass avoids double-decoding escaped entity syntax.
-        let expression = try! NSRegularExpression(pattern: "&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|quot|apos|nbsp|amp);")
         let original = text as NSString
-        for match in expression.matches(in: text, range: NSRange(location: 0, length: original.length)).reversed() {
+        var decoded = ""
+        var start = 0
+        for match in htmlEntity.matches(in: text, range: NSRange(location: 0, length: original.length)) {
             let token = original.substring(with: match.range(at: 1))
-            let named = ["lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ", "amp": "&"]
-            var replacement = named[token]
+            var replacement = namedEntities[token]
             if token.hasPrefix("#") {
                 let hex = token.hasPrefix("#x")
-                if let value = UInt32(token.dropFirst(hex ? 2 : 1), radix: hex ? 16 : 10), let scalar = UnicodeScalar(value), value != 0 { replacement = String(scalar) }
+                if let value = UInt32(token.dropFirst(hex ? 2 : 1), radix: hex ? 16 : 10),
+                   value != 0, let scalar = UnicodeScalar(value) { replacement = String(scalar) }
             }
-            if let replacement, let range = Range(match.range, in: text) { text.replaceSubrange(range, with: replacement) }
+            guard let replacement else { continue }
+            if match.range.location > start {
+                decoded += original.substring(with: NSRange(location: start, length: match.range.location - start))
+            }
+            decoded += replacement
+            start = NSMaxRange(match.range)
         }
-        return text
+        guard start > 0 else { return text }
+        decoded += original.substring(from: start)
+        return decoded
     }
 
     private struct RTFState {

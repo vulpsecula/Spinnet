@@ -39,6 +39,22 @@ enum ConfigurationSave {
         let restore: () throws -> Void
     }
 
+    private struct CredentialChange {
+        let store: PluginCredentialStore
+        let pluginID: PluginID
+        let reference: String
+        let secret: String
+        let previous: String?
+
+        func restore() throws {
+            if let previous {
+                try store.setSecret(previous, for: pluginID, reference: reference)
+            } else {
+                try store.removeSecret(for: pluginID, reference: reference)
+            }
+        }
+    }
+
     static func perform(
         pluginID: PluginID?, secrets: [String: String], credentialStore: PluginCredentialStore?,
         consent: HTTPSEndpointConsent?, allowedHosts: Set<String>,
@@ -48,22 +64,22 @@ enum ConfigurationSave {
         guard secrets.allSatisfy({ PluginCredentialReference.isValid($0.key) && PluginCredentialReference.isValidSecret($0.value) }) else {
             throw ConfigurationError.invalidAction(localized("A credential must have a valid reference and one line of at most 4096 characters."))
         }
-        if !secrets.isEmpty, credentialStore == nil || pluginID == nil {
-            throw ConfigurationError.invalidAction(localized("Credentials cannot be stored in this session"))
-        }
-        // Read every old value before touching anything. A read error is not
-        // evidence that an item was absent. Secrets stay only in this stack.
-        let previous: [(reference: String, secret: String?)] = try secrets.keys.sorted().map { reference in
-            (reference, try credentialStore?.secret(for: pluginID!, reference: reference))
+        // Read every old value before writing. A read error cannot establish absence.
+        let changes = try secrets.sorted { $0.key < $1.key }.map { reference, secret in
+            guard let credentialStore, let pluginID else {
+                throw ConfigurationError.invalidAction(localized("Credentials cannot be stored in this session"))
+            }
+            return CredentialChange(store: credentialStore, pluginID: pluginID, reference: reference, secret: secret,
+                                    previous: try credentialStore.secret(for: pluginID, reference: reference))
         }
         let notifications = credentialStore as? CredentialSaveNotifications
         notifications?.beginSave()
-        var attempted: [(reference: String, secret: String?)] = []
+        var attempted: [CredentialChange] = []
         var wroteValues = false
         do {
-            for old in previous {
-                attempted.append(old)
-                try credentialStore?.setSecret(secrets[old.reference]!, for: pluginID!, reference: old.reference)
+            for change in changes {
+                attempted.append(change)
+                try change.store.setSecret(change.secret, for: change.pluginID, reference: change.reference)
             }
             try values.write()
             wroteValues = true
@@ -76,14 +92,8 @@ enum ConfigurationSave {
             if wroteValues {
                 do { try values.restore() } catch { restored = false }
             }
-            for old in attempted.reversed() {
-                do {
-                    if let secret = old.secret {
-                        try credentialStore?.setSecret(secret, for: pluginID!, reference: old.reference)
-                    } else {
-                        try credentialStore?.removeSecret(for: pluginID!, reference: old.reference)
-                    }
-                } catch { restored = false }
+            for change in attempted.reversed() {
+                do { try change.restore() } catch { restored = false }
             }
             notifications?.endSave(publishingChanges: !restored)
             if restored { throw ConfigurationSaveError.restored(error.localizedDescription) }

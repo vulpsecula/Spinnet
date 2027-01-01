@@ -230,12 +230,17 @@ public final class HostRunSources {
         }
         let plugin = action.pluginID
         let previous = pages[plugin]
-        let keepsPage = previous?.description.id == description.id && previous?.command == action.commandID && description.reset != .page
-        let page = keepsPage ? previous! : Page(description, action: action)
-        if !keepsPage { previous?.records.values.forEach { cancel($0) }; page.visible = previous?.visible ?? false }
+        let page: Page
+        if let previous, previous.description.id == description.id, previous.command == action.commandID, description.reset != .page {
+            page = previous
+        } else {
+            previous?.records.values.forEach { cancel($0) }
+            page = Page(description, action: action)
+            page.visible = previous?.visible ?? false
+        }
         var kept: [String: Record] = [:]
         for source in description.sources {
-            if keepsPage, let record = page.records[source.id], record.source == source, current(record, plugin: plugin) {
+            if let record = page.records[source.id], record.source == source, current(record, plugin: plugin) {
                 record.action = action; kept[source.id] = record
             } else {
                 let record = Record(source, action: action, owner: adapters[source.perform]?.ownerIdentity(action)); kept[source.id] = record
@@ -368,9 +373,12 @@ public final class HostRunSources {
             record.failure = failure; record.stale = record.result != nil
             payload = .object(["category": .string(category.rawValue), "message": .string(failure.message)]); failed = true
         }
+        let sequence = record.sequence
         onChange?(plugin)
+        // The observer can end or replace the page, or start a newer sample synchronously.
+        guard record.sequence == sequence, current(record, plugin: plugin), let page = pages[plugin] else { return }
         if record.source.delivers {
-            let event = PluginViewEvent.sourceDelivered(page: pages[plugin]!.description.id, source: record.source.id, sequence: record.sequence, result: failed ? nil : payload, failure: failed ? record.failure : nil)
+            let event = PluginViewEvent.sourceDelivered(page: page.description.id, source: record.source.id, sequence: sequence, result: failed ? nil : payload, failure: failed ? record.failure : nil)
             let key: JSONValue = failed ? .object(["failure": payload.value(atPointer: "/category") ?? .null]) : .object(["result": record.source.deliveryPointer.map { payload.value(atPointer: $0) ?? .null } ?? payload])
             if key != record.deliveredKey {
                 record.pending = event

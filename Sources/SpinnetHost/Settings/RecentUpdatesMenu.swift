@@ -76,7 +76,7 @@ final class RecentUpdatesMenu: HostRowMenu {
 
     @MainActor func handleKey(_ event: NSEvent) -> Bool {
         guard let footer = disclosure?.view as? HostMenuActionRow,
-              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return false }
         if event.specialKey == .carriageReturn || event.specialKey == .enter || event.charactersIgnoringModifiers == " " {
             if footer.isHighlighted { toggle(); return true }
             if let list, list.selection != nil { list.chooseHighlightedRow(); return true }

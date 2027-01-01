@@ -415,7 +415,7 @@ final class ConfirmationNSPanel: HostPanel {
     }
 
     private func handlesConfirmationKey(_ event: NSEvent) -> Bool {
-        guard event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return false }
+        guard event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
         switch event.charactersIgnoringModifiers {
         case "\u{1B}":
             if !event.isARepeat { cancelOperation(nil) }

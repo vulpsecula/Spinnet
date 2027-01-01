@@ -32,6 +32,23 @@ final class ConfigurationSaveTests: XCTestCase {
         }
     }
 
+    func testCredentialsRequireAnOwnerAndStoreBeforeSavingValues() throws {
+        let credentials = Credentials()
+        var saves = 0
+        let values = ConfigurationSave.Values(write: { saves += 1 }, restore: {})
+        for (id, store) in [(nil, credentials), (owner, nil)] as [(PluginID?, Credentials?)] {
+            XCTAssertThrowsError(try ConfigurationSave.perform(
+                pluginID: id, secrets: ["a": "new-a"], credentialStore: store, consent: nil,
+                allowedHosts: [], values: values, commitConsent: { _, _ in }
+            ))
+        }
+        XCTAssertEqual(credentials.writes, 0)
+        XCTAssertEqual(saves, 0)
+        try ConfigurationSave.perform(pluginID: nil, secrets: [:], credentialStore: nil, consent: nil,
+                                      allowedHosts: [], values: values, commitConsent: { _, _ in })
+        XCTAssertEqual(saves, 1)
+    }
+
     func testReadFailureDoesNotTreatAnExistingSecretAsAbsent() throws {
         let credentials = Credentials()
         credentials.failingRead = "b"

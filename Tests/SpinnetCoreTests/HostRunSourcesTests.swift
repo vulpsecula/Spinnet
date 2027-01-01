@@ -58,6 +58,34 @@ final class HostRunSourcesTests: XCTestCase {
         XCTAssertEqual(engine.shown(component: "temperature", pluginID: action.pluginID)?.isStale, true)
     }
 
+    func testEndingPageDuringChangeDiscardsCompletedDelivery() throws {
+        let value = try JSONDecoder().decode(JSONValue.self, from: Data(#"""
+        {"id":"counter","title":"Counter","sources":[
+          {"id":"local","perform":"fixture.counter","input":{},"every":1,"deliver":{}}
+        ],"content":[{"kind":"text","id":"value","text":"Waiting","bind":{"source":"local","pointer":"/count"}}]}
+        """#.utf8))
+        let page = try PluginPage(parsing: value, permits: { _ in true }, sourceOperation: { $0 == "fixture.counter" })
+        let action = try makeAction()
+        var timers: [() -> Void] = []
+        var samples = 0
+        let adapter = HostSourceAdapter(minimumInterval: 1, deadline: 1, authorize: { _, _ in }, sample: { _, _, _ in
+            samples += 1
+            return .object(["count": .number(1)])
+        })
+        let engine = HostRunSources(adapters: ["fixture.counter": adapter], now: { 0 },
+            schedule: { _, task in timers.append(task) }, background: { $0() }, executor: { $0() })
+        try engine.present(page, for: action)
+        engine.onDelivery = { _, _, _ in XCTFail("A closed page must not receive a delivery") }
+        engine.onChange = { [weak engine] plugin in
+            engine?.onChange = nil
+            engine?.end(pluginID: plugin)
+        }
+        engine.setVisible(true, pluginID: action.pluginID)
+        for task in timers { task() }
+        XCTAssertNil(engine.shown(component: "value", pluginID: action.pluginID))
+        XCTAssertEqual(samples, 1)
+    }
+
     func testNonHTTPFixtureCoalescesChangedResultsAndUsesFixedDelay() throws {
         let value = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"id":"counter","title":"Counter","sources":[{"id":"local","perform":"fixture.counter","input":{},"every":1,"deliver":{"pointer":"/count"}}],"content":[{"kind":"text","id":"value","text":"Waiting","bind":{"source":"local","pointer":"/count","format":"integer"}}]}"#.utf8))
         let page = try PluginPage(parsing: value, permits: { _ in true }, sourceOperation: { $0 == "fixture.counter" })

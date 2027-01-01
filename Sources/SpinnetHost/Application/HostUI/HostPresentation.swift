@@ -57,7 +57,7 @@ private final class HostSheetWindow: HostWindow {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown,
            event.charactersIgnoringModifiers == "\u{1B}",
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+           event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask),
            (firstResponder as? NSTextInputClient)?.hasMarkedText() != true {
             if !event.isARepeat { cancelOperation(nil) }
             return

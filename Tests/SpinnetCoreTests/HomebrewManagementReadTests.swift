@@ -5,6 +5,40 @@ import SpinnetCore
 import SpinnetPluginTestKit
 
 final class HomebrewManagementReadTests: XCTestCase {
+    func testLosingAccessDuringAReadDiscardsTheAnswer() {
+        enum AccessError: Error { case revoked }
+        var authorized = true
+        var commands: [[String]] = []
+        let input: JSONValue = .object(["tool": .string("homebrew"), "operation": .string("services")])
+        XCTAssertThrowsError(try HomebrewManagementReads().read(input, owner: PluginID("services"),
+            executable: URL(fileURLWithPath: "/opt/homebrew/bin/brew"), deadline: Date().addingTimeInterval(5),
+            cancellation: .init(), execute: { _, arguments, _, _, _ in
+                commands.append(arguments)
+                if arguments == ["--version"] { return .init(status: 0, stdout: Data("Homebrew 7.0.0\n".utf8)) }
+                authorized = false
+                return .init(status: 0, stdout: Data("[]".utf8))
+            }, stillAuthorized: {
+                guard authorized else { throw AccessError.revoked }
+            })) { error in
+                XCTAssertTrue(error is AccessError)
+            }
+        XCTAssertEqual(commands, [["--version"], ["services", "list", "--json"]])
+    }
+
+    func testVersionGateStopsUnsupportedReadsBeforeRunningAnyAdditionalCommands() throws {
+        let profile = HomebrewReadProfile(executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }, execute: { _, arguments, _, _ in
+            XCTAssertEqual(arguments, ["--version"])
+            return .init(status: 0, stdout: Data("Homebrew 6.0.0\n".utf8))
+        })
+        for operation in ["vulnerabilities", "doctor"] {
+            let input: JSONValue = .object(["tool": .string("homebrew"), "operation": .string(operation)])
+            let result = try profile.read(input, owner: PluginID("version-gate"))
+            XCTAssertEqual(result.value(atPointer: "/operation"), .string(operation))
+            XCTAssertEqual(result.value(atPointer: "/available"), .bool(false))
+            XCTAssertEqual(result.value(atPointer: "/reason"), .string("requires_homebrew_7"))
+        }
+    }
+
     func testVersionReadReturnsTypedAvailabilityWithoutStartingAMutation() throws {
         let profile = HomebrewReadProfile(executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }, execute: { _, arguments, _, _ in
             XCTAssertEqual(arguments, ["--version"])

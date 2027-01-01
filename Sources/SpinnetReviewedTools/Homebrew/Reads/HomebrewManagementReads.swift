@@ -63,336 +63,392 @@ public final class HomebrewManagementReads {
         return .object(["name": .string(token), "confidence": .string(confidence), "reason": .string(reason)])
     }
     private static func invalid() -> PluginHostServiceError { .invalidInput("Unsupported reviewed Homebrew management read") }
+
+    private typealias Fields = [String: JSONValue]
+    private typealias Run = ([String]) throws -> HomebrewReadOutput
+
     public func read(_ input: JSONValue, owner: PluginID, executable: URL, deadline: Date, cancellation: HostFetchedSections.Cancellation,
                      execute: HomebrewReadProfile.CancellableExecutor, stillAuthorized: () throws -> Void) throws -> JSONValue {
         try HomebrewManagementReadInput.validate(input)
         guard case .string(let operation)? = input.value(atPointer: "/operation") else { throw Self.invalid() }
-        func run(_ args: [String]) throws -> HomebrewReadOutput {
+
+        func checkAccess() throws {
             try stillAuthorized()
             guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
+        }
+
+        func run(_ args: [String]) throws -> HomebrewReadOutput {
+            try checkAccess()
             let answer = try execute(executable, args, HomebrewReadProfile.environment, deadline, cancellation)
             guard answer.stdout.count <= ReviewedToolReads.stdoutBytes, answer.stderr.count <= ReviewedToolReads.stderrBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
-            try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
-            guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
+            try checkAccess()
             return answer
         }
-        var result: [String: JSONValue] = ["tool": .string("homebrew"), "operation": .string(operation)]
+
         let versionOutput = try run(["--version"])
         guard versionOutput.status == 0, let version = String(data: versionOutput.stdout, encoding: .utf8)?.split(separator: "\n").first?.split(separator: " ").dropFirst().first,
               version.range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+([.-][a-zA-Z0-9.-]+)?$", options: .regularExpression) != nil else { throw PluginHostServiceError.tool(.failed) }
         let major = Int(version.split(separator: ".")[0]) ?? 0
-        result["version"] = .string(String(version))
-        if operation == "version" {
-            result["features"] = .object(["vulnerabilities": .bool(major >= 7), "doctorJSON": .bool(major >= 7), "trust": .bool(major >= 7)])
+        var result: Fields = ["tool": .string("homebrew"), "operation": .string(operation), "version": .string(String(version))]
+        if major < 7, ["vulnerabilityDetail", "vulnerabilities", "doctor"].contains(operation) {
+            result["available"] = .bool(false)
+            result["reason"] = .string("requires_homebrew_7")
             return .object(result)
         }
-        if ["vulnerabilityDetail", "packageAnalytics"].contains(operation) {
-            if operation == "vulnerabilityDetail", major < 7 { result["available"] = .bool(false); result["reason"] = .string("requires_homebrew_7"); return .object(result) }
-            let prefix = Self.prefix(of: executable)
-            result.merge(try remote.read(operation: operation, input: input, prefix: prefix, deadline: deadline,
-                cancellation: cancellation, stillAuthorized: stillAuthorized), uniquingKeysWith: { _, new in new })
-            result["available"] = .bool(true)
-            return .object(result)
-        }
-        if operation == "vulnerabilities" {
-            guard major >= 7 else { result["available"] = .bool(false); result["reason"] = .string("requires_homebrew_7"); return .object(result) }
-            let answer = try run(["list", "--formula", "--versions"])
-            guard answer.status == 0, let output = String(data: answer.stdout, encoding: .utf8) else { throw PluginHostServiceError.tool(.failed) }
-            let inventory: [(name: String, version: String)] = output.split(separator: "\n").prefix(2000).compactMap { line in
-                let parts = line.split(whereSeparator: \.isWhitespace).map(String.init)
-                guard parts.count >= 2, HomebrewReadInput.validToken(parts[0]) else { return nil }
-                return (parts[0], parts[1])
-            }.sorted(by: { $0.name < $1.name })
-            let offset: Int = { if case .number(let n)? = input.value(atPointer: "/offset") { return Int(n) }; return 0 }()
-            let selected: [(name: String, version: String)]
-            if case .array(let values)? = input.value(atPointer: "/names") {
-                let names = values.compactMap { if case .string(let name) = $0 { return name.split(separator: "/").last.map(String.init) }; return nil }
-                selected = inventory.filter { names.contains($0.name) }
-            } else { selected = Array(inventory.dropFirst(offset).prefix(20)) }
-            var recipes: [String: JSONValue] = [:]
-            if !selected.isEmpty {
-                let metadata = try run(["info", "--json=v2", "--formula", "--"] + selected.map(\.name))
-                if metadata.status == 0, let document = try? JSONDecoder().decode(JSONValue.self, from: metadata.stdout),
-                   case .array(let records)? = document.value(atPointer: "/formulae") {
-                    for record in records.prefix(20) {
-                        if case .string(let name)? = record.value(atPointer: "/name"), selected.contains(where: { $0.name == name }) { recipes[name] = record }
-                    }
-                }
-            }
-            result.merge(try remote.read(operation: operation, input: input, inventory: selected, recipes: recipes, prefix: Self.prefix(of: executable), deadline: deadline,
-                cancellation: cancellation, stillAuthorized: stillAuthorized), uniquingKeysWith: { _, new in new })
-            result["available"] = .bool(true); result["offset"] = .number(Double(offset)); result["total"] = .number(Double(inventory.count))
-            if input.value(atPointer: "/names") == nil, offset + 20 < inventory.count { result["next_offset"] = .number(Double(offset + 20)) }
-            return .object(result)
-        }
-        if operation == "previewAutoremove" {
+        let fields: Fields
+        switch operation {
+        case "version":
+            fields = ["features": .object(["vulnerabilities": .bool(major >= 7), "doctorJSON": .bool(major >= 7), "trust": .bool(major >= 7)])]
+        case "vulnerabilityDetail", "packageAnalytics":
+            var details = try remote.read(operation: operation, input: input, prefix: Self.prefix(of: executable), deadline: deadline,
+                                     cancellation: cancellation, stillAuthorized: stillAuthorized)
+            details["available"] = .bool(true)
+            fields = details
+        case "vulnerabilities":
+            fields = try vulnerabilities(input, executable: executable, deadline: deadline, cancellation: cancellation,
+                                         stillAuthorized: stillAuthorized, run: run)
+        case "previewAutoremove":
             let output = try run(["autoremove", "--dry-run"])
             return .object(try HomebrewCLIPreview.autoremove(output, version: String(version)))
-        }
-        if ["previewLink", "previewUnlink"].contains(operation) {
-            return .object(try HomebrewLinkPreview.read(operation: operation, input: input, version: String(version), executable: executable, deadline: deadline, cancellation: cancellation, execute: execute, stillAuthorized: stillAuthorized))
-        }
-        if ["previewInstall", "previewUpgrade", "previewUpgradeAll"].contains(operation) {
-            var selections: [(String, [String])] = []
-            let greedy = input.value(atPointer: "/greedy") == .bool(true)
-            if operation == "previewUpgradeAll" {
-                let kind: String? = { if case .string(let k)? = input.value(atPointer: "/kind") { return k }; return nil }()
-                let args = ["outdated", "--json=v2"] + (kind.map { ["--" + $0] } ?? []) + (greedy ? ["--greedy"] : [])
-                let out = try run(args)
-                guard out.status == 0, let raw = try JSONSerialization.jsonObject(with: out.stdout) as? [String: Any] else { throw PluginHostServiceError.tool(.failed) }
-                for kind in kind.map({ [$0] }) ?? ["formula", "cask"] {
-                    guard let rows = raw[kind == "formula" ? "formulae" : "casks"] as? [[String: Any]], rows.count <= 2000 else { throw PluginHostServiceError.tool(.outputTooLarge) }
-                    let names = rows.filter { $0["pinned"] as? Bool != true }.compactMap { $0["full_name"] as? String ?? $0["full_token"] as? String ?? $0["name"] as? String ?? $0["token"] as? String }
-                    guard names.count == rows.filter({ $0["pinned"] as? Bool != true }).count, names.allSatisfy(HomebrewReadInput.validPackageName) else { throw PluginHostServiceError.tool(.failed) }
-                    for offset in stride(from: 0, to: names.count, by: 50) { selections.append((kind, Array(names.dropFirst(offset).prefix(50)))) }
-                }
-            } else {
-                guard case .string(let kind)? = input.value(atPointer: "/kind"), case .array(let names)? = input.value(atPointer: "/names") else { throw Self.invalid() }
-                selections = [(kind, names.compactMap { if case .string(let n) = $0 { return n }; return nil })]
+        case "previewLink", "previewUnlink":
+            return .object(try HomebrewLinkPreview.read(operation: operation, input: input, version: String(version),
+                executable: executable, deadline: deadline, cancellation: cancellation, execute: execute, stillAuthorized: stillAuthorized))
+        case "previewInstall", "previewUpgrade", "previewUpgradeAll":
+            fields = try Self.previewPackages(input, operation: operation, executable: executable, run: run) { kind, names, greedy in
+                try HomebrewDryRunReads.read(operation: operation, kind: kind, names: names, greedy: greedy,
+                    executable: executable, deadline: deadline, cancellation: cancellation, execute: execute, stillAuthorized: stillAuthorized)
             }
-            var projected: [JSONValue] = [], stages: [JSONValue] = [], warnings: [JSONValue] = [], stdout = "", stderr = "", succeeded = true, exitStatus: JSONValue = .number(0)
-            func trusted(_ packages: [[String: Any]], kind: String) throws {
-                let thirdParty = packages.filter { !["homebrew/core", "homebrew/cask"].contains($0["tap"] as? String ?? "") }
-                guard packages.allSatisfy({ ($0["tap"] as? String)?.isEmpty == false }) else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
-                if !thirdParty.isEmpty {
-                    let out = try run(["trust", "--tap", "--json=v1"])
-                    guard out.status == 0, let allowed = try? JSONDecoder().decode([String].self, from: out.stdout), allowed.count <= 2000 else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
-                    let remaining = thirdParty.filter { !allowed.contains($0["tap"] as? String ?? "") }
-                    if !remaining.isEmpty {
-                        let items = try run(["trust", "--" + kind, "--json=v1"])
-                        guard items.status == 0, let allowedItems = try? JSONDecoder().decode([String].self, from: items.stdout), allowedItems.count <= 2000 else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
-                        let canonical = remaining.map { package -> String in
-                            let name = package[kind == "formula" ? "full_name" : "full_token"] as? String ?? package[kind == "formula" ? "name" : "token"] as? String ?? ""
-                            return name.contains("/") ? name : (package["tap"] as? String ?? "") + "/" + name
-                        }
-                        guard canonical.allSatisfy(allowedItems.contains) else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
+        case "adoptionCandidates":
+            fields = try adoptionCandidates(owner: owner, run: run)
+        case "adoptionPreview":
+            fields = try adoptionPreview(input, owner: owner, version: String(version), run: run) { name in
+                try HomebrewDryRunReads.read(operation: "previewInstall", kind: "cask", names: [name], adopt: true,
+                    executable: executable, deadline: deadline, cancellation: cancellation, execute: execute, stillAuthorized: stillAuthorized)
+            }
+        case "doctor":
+            fields = try doctor(owner: owner, prefix: Self.prefix(of: executable), run: run)
+        case "taps":
+            fields = try Self.taps(input, run: run)
+        case "services":
+            fields = try Self.services(run: run)
+        default:
+            throw PluginHostServiceError.unavailable("This management read is not yet implemented")
+        }
+        result.merge(fields) { _, new in new }
+        return .object(result)
+    }
 
-                    }
+    private func vulnerabilities(_ input: JSONValue, executable: URL, deadline: Date,
+                                 cancellation: HostFetchedSections.Cancellation,
+                                 stillAuthorized: () throws -> Void, run: Run) throws -> Fields {
+        let answer = try run(["list", "--formula", "--versions"])
+        guard answer.status == 0, let output = String(data: answer.stdout, encoding: .utf8) else { throw PluginHostServiceError.tool(.failed) }
+        let inventory: [(name: String, version: String)] = output.split(separator: "\n").prefix(2000).compactMap { line in
+            let parts = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard parts.count >= 2, HomebrewReadInput.validToken(parts[0]) else { return nil }
+            return (parts[0], parts[1])
+        }.sorted(by: { $0.name < $1.name })
+        let offset: Int = { if case .number(let n)? = input.value(atPointer: "/offset") { return Int(n) }; return 0 }()
+        let selected: [(name: String, version: String)]
+        if case .array(let values)? = input.value(atPointer: "/names") {
+            let names = values.compactMap { if case .string(let name) = $0 { return name.split(separator: "/").last.map(String.init) }; return nil }
+            selected = inventory.filter { names.contains($0.name) }
+        } else { selected = Array(inventory.dropFirst(offset).prefix(20)) }
+        var recipes: [String: JSONValue] = [:]
+        if !selected.isEmpty {
+            let metadata = try run(["info", "--json=v2", "--formula", "--"] + selected.map(\.name))
+            if metadata.status == 0, let document = try? JSONDecoder().decode(JSONValue.self, from: metadata.stdout),
+               case .array(let records)? = document.value(atPointer: "/formulae") {
+                for record in records.prefix(20) {
+                    if case .string(let name)? = record.value(atPointer: "/name"), selected.contains(where: { $0.name == name }) { recipes[name] = record }
                 }
             }
+        }
+        var result = try remote.read(operation: "vulnerabilities", input: input, inventory: selected, recipes: recipes,
+            prefix: Self.prefix(of: executable), deadline: deadline, cancellation: cancellation, stillAuthorized: stillAuthorized)
+        result["available"] = .bool(true)
+        result["offset"] = .number(Double(offset))
+        result["total"] = .number(Double(inventory.count))
+        if input.value(atPointer: "/names") == nil, offset + 20 < inventory.count { result["next_offset"] = .number(Double(offset + 20)) }
+        return result
+    }
 
-            for (kind, names) in selections {
-                let args = ["info", "--json=v2", "--" + kind, "--"] + names
-                let before = try run(args)
-                guard before.status == 0, let raw = try JSONSerialization.jsonObject(with: before.stdout) as? [String: Any],
-                      let packages = raw[kind == "formula" ? "formulae" : "casks"] as? [[String: Any]], packages.count == names.count else { throw PluginHostServiceError.tool(.packageNotFound) }
-                try trusted(packages, kind: kind)
-                projected += packages.compactMap { HomebrewReadProfile.project($0, kind: kind, outdated: false, prefix: Self.prefix(of: executable)) }
-                let dry = try HomebrewDryRunReads.read(operation: operation, kind: kind, names: names, greedy: greedy && kind == "cask",
-                    executable: executable, deadline: deadline, cancellation: cancellation, execute: execute,
-                    stillAuthorized: stillAuthorized)
-                let after = try run(args)
-                guard after.status == 0, try JSONSerialization.jsonObject(with: after.stdout) as? NSDictionary == raw as NSDictionary else { throw PluginHostServiceError.tool(.planChanged) }
-                try trusted(packages, kind: kind)
-                if case .array(let v)? = dry["stages"] { stages += v }
-                if case .array(let v)? = dry["warnings"] { warnings += v }
-                if case .string(let v)? = dry["stdout"] { stdout += v + "\n" }
-                if case .string(let v)? = dry["stderr"] { stderr += v + "\n" }
-                if dry["succeeded"] == .bool(false) { succeeded = false; exitStatus = dry["exit_status"] ?? .number(1) }
-                guard stdout.utf8.count + stderr.utf8.count <= 128 * 1024, stages.count <= 256, warnings.count <= 128 else { throw PluginHostServiceError.tool(.outputTooLarge) }
-            }
-            result.merge(["packages": .array(projected), "estimated": .bool(false), "dry_run": .bool(true), "available": .bool(true),
-                "succeeded": .bool(succeeded), "exit_status": exitStatus, "stdout": .string(stdout), "stderr": .string(stderr),
-                "stages": .array(stages), "warnings": .array(warnings),
-                "summary": .string(selections.isEmpty ? "No unpinned upgrades available." : succeeded ? "Homebrew dry run. Versions, dependencies and warnings below come from Homebrew. Download sizes appear only when Homebrew reports them." : "Homebrew dry run failed. Check the output below before choosing a Task.")]) { _, new in new }
-            return .object(result)
+    private static func previewSelections(_ input: JSONValue, operation: String, greedy: Bool, run: Run) throws -> [(String, [String])] {
+        guard operation == "previewUpgradeAll" else {
+            guard case .string(let kind)? = input.value(atPointer: "/kind"),
+                  case .array(let names)? = input.value(atPointer: "/names") else { throw Self.invalid() }
+            return [(kind, names.compactMap { if case .string(let name) = $0 { return name }; return nil })]
         }
-        if operation == "adoptionCandidates" {
-            targets.invalidate(owner: owner, domain: "adoptionCandidate")
-            let snapshots = Array(applications().prefix(128))
-            var casks: [[String: Any]] = []
-            let tokens = Array(Set(snapshots.map { Self.appToken($0.name) }.filter { !$0.isEmpty })).sorted().prefix(128)
-            if !tokens.isEmpty {
-                let search = try run(["search", "--cask", "--", "/(" + tokens.joined(separator: "|") + ")/"])
-                if search.status == 0, let text = String(data: search.stdout, encoding: .utf8) {
-                    let names = Array(Set(text.split(whereSeparator: \.isWhitespace).map(String.init).filter { HomebrewReadInput.validToken($0) })).sorted()
-                    let selected = Array(names.prefix(50))
-                    if !selected.isEmpty {
-                        let answer = try run(["info", "--json=v2", "--cask", "--"] + selected)
-                        if answer.status == 0, let raw = try? JSONSerialization.jsonObject(with: answer.stdout) as? [String: Any] { casks = Array((raw["casks"] as? [[String: Any]] ?? []).prefix(50)) }
-                    }
-                    if names.count > 50 { result["truncated"] = .bool(true) }
+        var selections: [(String, [String])] = []
+        let kind: String? = { if case .string(let k)? = input.value(atPointer: "/kind") { return k }; return nil }()
+        let args = ["outdated", "--json=v2"] + (kind.map { ["--" + $0] } ?? []) + (greedy ? ["--greedy"] : [])
+        let out = try run(args)
+        guard out.status == 0, let raw = try JSONSerialization.jsonObject(with: out.stdout) as? [String: Any] else { throw PluginHostServiceError.tool(.failed) }
+        for kind in kind.map({ [$0] }) ?? ["formula", "cask"] {
+            guard let rows = raw[kind == "formula" ? "formulae" : "casks"] as? [[String: Any]], rows.count <= 2000 else { throw PluginHostServiceError.tool(.outputTooLarge) }
+            let unpinned = rows.filter { $0["pinned"] as? Bool != true }
+            let names = unpinned.compactMap { $0["full_name"] as? String ?? $0["full_token"] as? String ?? $0["name"] as? String ?? $0["token"] as? String }
+            guard names.count == unpinned.count, names.allSatisfy(HomebrewReadInput.validPackageName) else { throw PluginHostServiceError.tool(.failed) }
+            for offset in stride(from: 0, to: names.count, by: 50) {
+                selections.append((kind, Array(names.dropFirst(offset).prefix(50))))
+            }
+        }
+        return selections
+    }
+
+    private static func verifyTrust(_ packages: [[String: Any]], kind: String, run: Run) throws {
+        guard packages.allSatisfy({ ($0["tap"] as? String)?.isEmpty == false }) else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
+        let thirdParty = packages.filter { !["homebrew/core", "homebrew/cask"].contains($0["tap"] as? String ?? "") }
+        guard !thirdParty.isEmpty else { return }
+        let out = try run(["trust", "--tap", "--json=v1"])
+        guard out.status == 0, let allowed = try? JSONDecoder().decode([String].self, from: out.stdout),
+              allowed.count <= 2000 else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
+        let remaining = thirdParty.filter { !allowed.contains($0["tap"] as? String ?? "") }
+        guard !remaining.isEmpty else { return }
+        let items = try run(["trust", "--" + kind, "--json=v1"])
+        guard items.status == 0, let allowedItems = try? JSONDecoder().decode([String].self, from: items.stdout),
+              allowedItems.count <= 2000 else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
+        for package in remaining {
+            let name = package[kind == "formula" ? "full_name" : "full_token"] as? String
+                ?? package[kind == "formula" ? "name" : "token"] as? String ?? ""
+            let canonical = name.contains("/") ? name : (package["tap"] as? String ?? "") + "/" + name
+            guard allowedItems.contains(canonical) else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
+        }
+    }
+
+    private static func previewPackages(_ input: JSONValue, operation: String, executable: URL, run: Run,
+                                        dryRun: (String, [String], Bool) throws -> Fields) throws -> Fields {
+        let greedy = input.value(atPointer: "/greedy") == .bool(true)
+        let selections = try previewSelections(input, operation: operation, greedy: greedy, run: run)
+        var projected: [JSONValue] = [], stages: [JSONValue] = [], warnings: [JSONValue] = []
+        var stdout = "", stderr = "", succeeded = true, exitStatus: JSONValue = .number(0)
+        for (kind, names) in selections {
+            let args = ["info", "--json=v2", "--" + kind, "--"] + names
+            let before = try run(args)
+            guard before.status == 0, let raw = try JSONSerialization.jsonObject(with: before.stdout) as? [String: Any],
+                  let packages = raw[kind == "formula" ? "formulae" : "casks"] as? [[String: Any]], packages.count == names.count else { throw PluginHostServiceError.tool(.packageNotFound) }
+            try verifyTrust(packages, kind: kind, run: run)
+            projected += packages.compactMap { HomebrewReadProfile.project($0, kind: kind, outdated: false, prefix: Self.prefix(of: executable)) }
+            let dry = try dryRun(kind, names, greedy && kind == "cask")
+            let after = try run(args)
+            guard after.status == 0, try JSONSerialization.jsonObject(with: after.stdout) as? NSDictionary == raw as NSDictionary else { throw PluginHostServiceError.tool(.planChanged) }
+            try verifyTrust(packages, kind: kind, run: run)
+            if case .array(let v)? = dry["stages"] { stages += v }
+            if case .array(let v)? = dry["warnings"] { warnings += v }
+            if case .string(let v)? = dry["stdout"] { stdout += v + "\n" }
+            if case .string(let v)? = dry["stderr"] { stderr += v + "\n" }
+            if dry["succeeded"] == .bool(false) { succeeded = false; exitStatus = dry["exit_status"] ?? .number(1) }
+            guard stdout.utf8.count + stderr.utf8.count <= 128 * 1024, stages.count <= 256, warnings.count <= 128 else { throw PluginHostServiceError.tool(.outputTooLarge) }
+        }
+        return ["packages": .array(projected), "estimated": .bool(false), "dry_run": .bool(true), "available": .bool(true),
+            "succeeded": .bool(succeeded), "exit_status": exitStatus, "stdout": .string(stdout), "stderr": .string(stderr),
+            "stages": .array(stages), "warnings": .array(warnings),
+            "summary": .string(selections.isEmpty ? "No unpinned upgrades available." : succeeded ? "Homebrew dry run. Versions, dependencies and warnings below come from Homebrew. Download sizes appear only when Homebrew reports them." : "Homebrew dry run failed. Check the output below before choosing a Task.")]
+    }
+
+    private func adoptionCandidates(owner: PluginID, run: Run) throws -> Fields {
+        var result: Fields = [:]
+        targets.invalidate(owner: owner, domain: "adoptionCandidate")
+        let snapshots = Array(applications().prefix(128))
+        var casks: [[String: Any]] = []
+        let tokens = Array(Set(snapshots.map { Self.appToken($0.name) }.filter { !$0.isEmpty })).sorted().prefix(128)
+        if !tokens.isEmpty {
+            let search = try run(["search", "--cask", "--", "/(" + tokens.joined(separator: "|") + ")/"])
+            if search.status == 0, let text = String(data: search.stdout, encoding: .utf8) {
+                let names = Array(Set(text.split(whereSeparator: \.isWhitespace).map(String.init).filter { HomebrewReadInput.validToken($0) })).sorted()
+                let selected = Array(names.prefix(50))
+                if !selected.isEmpty {
+                    let answer = try run(["info", "--json=v2", "--cask", "--"] + selected)
+                    if answer.status == 0, let raw = try? JSONSerialization.jsonObject(with: answer.stdout) as? [String: Any] { casks = Array((raw["casks"] as? [[String: Any]] ?? []).prefix(50)) }
                 }
+                if names.count > 50 { result["truncated"] = .bool(true) }
             }
-            result["applications"] = .array(snapshots.map { app in
-                let target = HomebrewManagementTarget(operation: "adoptionCandidate", kind: "cask", name: app.name,
-                    summary: "Review adoption of " + app.name, metadata: .object(["bundle_id": .string(app.bundleID), "version": .string(app.version)]))
-                let key = targets.issue(target, owner: owner, domain: "adoptionCandidate", current: { [applications] in applications().contains(app) })
-                lock.withLock { if appSnapshots.count >= 256 { appSnapshots.removeAll() }; appSnapshots[key] = app }
-                let matches: [JSONValue] = casks.compactMap { Self.adoptionMatch(app: app, cask: $0) }.sorted { left, right in
-                    let ranks = ["ready": 0, "likely": 1, "unlikely": 2, "cannot": 3]
-                    func rank(_ value: JSONValue) -> Int { if case .string(let text)? = value.value(atPointer: "/confidence") { return ranks[text] ?? 3 }; return 3 }
-                    return rank(left) < rank(right)
-                }
-                let identity = "app_" + HomebrewSystemAuthorization.digest(Data((owner.rawValue + "\0" + app.url.path + "\0" + app.fingerprint).utf8)).prefix(48)
-                return .object(["identity": .string(identity), "target": .string(key), "name": .string(app.name), "bundle_id": .string(app.bundleID), "version": .string(app.version), "candidates": .array(Array(matches.prefix(4)))])
-            })
-            return .object(result)
         }
-        if operation == "adoptionPreview" {
-            guard case .string(let key)? = input.value(atPointer: "/target"), case .string(let name)? = input.value(atPointer: "/name"),
-                  let app = lock.withLock({ appSnapshots[key] }) else { throw Self.invalid() }
-            _ = try targets.resolve(target: key, owner: owner)
-            let answer = try run(["info", "--json=v2", "--cask", "--", name])
-            guard answer.status == 0, let raw = try JSONSerialization.jsonObject(with: answer.stdout) as? [String: Any],
-                  let cask = (raw["casks"] as? [[String: Any]])?.first, let caskVersion = cask["version"] as? String,
-                  let artifacts = cask["artifacts"] as? [[String: Any]],
-                  artifacts.contains(where: { ($0["app"] as? [Any])?.contains(where: { ($0 as? String)?.split(separator: "/").last.map(String.init) == app.url.lastPathComponent }) == true }),
-                  !artifacts.contains(where: { $0["pkg"] != nil || $0["installer"] != nil }),
-                  (caskVersion.split(separator: ",").first.map(String.init) == app.version || cask["auto_updates"] as? Bool == true),
-                  cask["installed"] == nil || cask["installed"] is NSNull || (cask["installed"] as? [Any])?.isEmpty == true else {
-                throw PluginHostServiceError.invalidInput("This cask does not match the installed App and version, is already managed, or needs an installer; choose a matching application-only cask")
+        result["applications"] = .array(snapshots.map { app in
+            let target = HomebrewManagementTarget(operation: "adoptionCandidate", kind: "cask", name: app.name,
+                summary: "Review adoption of " + app.name, metadata: .object(["bundle_id": .string(app.bundleID), "version": .string(app.version)]))
+            let key = targets.issue(target, owner: owner, domain: "adoptionCandidate", current: { [applications] in applications().contains(app) })
+            lock.withLock { if appSnapshots.count >= 256 { appSnapshots.removeAll() }; appSnapshots[key] = app }
+            let matches: [JSONValue] = casks.compactMap { Self.adoptionMatch(app: app, cask: $0) }.sorted { left, right in
+                let ranks = ["ready": 0, "likely": 1, "unlikely": 2, "cannot": 3]
+                func rank(_ value: JSONValue) -> Int { if case .string(let text)? = value.value(atPointer: "/confidence") { return ranks[text] ?? 3 }; return 3 }
+                return rank(left) < rank(right)
             }
-            guard String(version).hasPrefix("7.0.") else { throw PluginHostServiceError.unavailable("Actual adoption preview requires reviewed Homebrew 7.0.x") }
-            let dry = try HomebrewDryRunReads.read(operation: "previewInstall", kind: "cask", names: [name], adopt: true,
-                executable: executable, deadline: deadline, cancellation: cancellation, execute: execute,
-                stillAuthorized: stillAuthorized)
-            result.merge(dry) { _, new in new }
-            result["name"] = .string(name); result["kind"] = .string("cask")
-            guard dry["succeeded"] == .bool(true) else { return .object(result) }
-            _ = try targets.resolve(target: key, owner: owner)
-            let target = HomebrewManagementTarget(operation: "install", kind: "cask", name: name,
-                summary: "Adopt " + app.name + " as Homebrew cask " + name,
-                metadata: .object(["adopt": .bool(true), "bundle_id": .string(app.bundleID), "version": .string(app.version)]))
-            result["target"] = .string(targets.issue(target, owner: owner, domain: "adoption", current: { [applications] in applications().contains(app) }))
-            result["name"] = .string(name); result["kind"] = .string("cask"); result["summary"] = .string(target.summary)
-            return .object(result)
+            let identity = "app_" + HomebrewSystemAuthorization.digest(Data((owner.rawValue + "\0" + app.url.path + "\0" + app.fingerprint).utf8)).prefix(48)
+            return .object(["identity": .string(identity), "target": .string(key), "name": .string(app.name), "bundle_id": .string(app.bundleID), "version": .string(app.version), "candidates": .array(Array(matches.prefix(4)))])
+        })
+        return result
+    }
+
+    private func adoptionPreview(_ input: JSONValue, owner: PluginID, version: String, run: Run,
+                                 dryRun: (String) throws -> Fields) throws -> Fields {
+        guard case .string(let key)? = input.value(atPointer: "/target"), case .string(let name)? = input.value(atPointer: "/name"),
+              let app = lock.withLock({ appSnapshots[key] }) else { throw Self.invalid() }
+        _ = try targets.resolve(target: key, owner: owner)
+        let answer = try run(["info", "--json=v2", "--cask", "--", name])
+        guard answer.status == 0, let raw = try JSONSerialization.jsonObject(with: answer.stdout) as? [String: Any],
+              let cask = (raw["casks"] as? [[String: Any]])?.first, let caskVersion = cask["version"] as? String,
+              let artifacts = cask["artifacts"] as? [[String: Any]],
+              artifacts.contains(where: { ($0["app"] as? [Any])?.contains(where: { ($0 as? String)?.split(separator: "/").last.map(String.init) == app.url.lastPathComponent }) == true }),
+              !artifacts.contains(where: { $0["pkg"] != nil || $0["installer"] != nil }),
+              (caskVersion.split(separator: ",").first.map(String.init) == app.version || cask["auto_updates"] as? Bool == true),
+              cask["installed"] == nil || cask["installed"] is NSNull || (cask["installed"] as? [Any])?.isEmpty == true else {
+            throw PluginHostServiceError.invalidInput("This cask does not match the installed App and version, is already managed, or needs an installer; choose a matching application-only cask")
         }
-        if operation == "doctor" {
-            guard major >= 7 else { result["available"] = .bool(false); result["reason"] = .string("requires_homebrew_7"); return .object(result) }
-            let answer = try run(["doctor", "--json"])
-            guard [0, 1].contains(answer.status), let report = try JSONSerialization.jsonObject(with: answer.stdout) as? [String: Any],
-                  let findings = report["findings"] as? [[String: Any]] else { throw PluginHostServiceError.tool(.failed) }
-            targets.invalidate(owner: owner, domain: "doctor")
-            result["available"] = .bool(true)
-            result["tier"] = .string(Self.clean(String(describing: report["tier"] ?? 1), maximum: 20))
-            var reviewedSet: [(key: String, value: HomebrewManagementTarget)] = []
-            var issuedRepairs: [(key: String, value: HomebrewManagementTarget)] = []
-            var unverifiedDirectoryChecks = 0
-            var checkedDirectories: [URL: Bool] = [:]
-            var attemptedDirectories = Set<URL>()
-            result["findings"] = .array(findings.prefix(100).enumerated().compactMap { index, finding in
-                var finding = HomebrewDoctorContext.publicFinding(finding, prefix: Self.prefix(of: executable))
-                let check = finding["check"] as? String ?? ""
-                if ["check_user_path_1", "check_user_path_2", "check_user_path_3", "check_brew_path"].contains(check) { return nil }
-                switch HomebrewDoctorContext.assess(finding, prefix: Self.prefix(of: executable), writable: { url in
-                    if attemptedDirectories.contains(url) { return checkedDirectories[url] }
-                    guard attemptedDirectories.count < 128 else { return nil }
-                    attemptedDirectories.insert(url)
-                    let access = doctorDirectoryWritable(url)
-                    checkedDirectories[url] = access
-                    return access
+        guard version.hasPrefix("7.0.") else { throw PluginHostServiceError.unavailable("Actual adoption preview requires reviewed Homebrew 7.0.x") }
+        var result = try dryRun(name)
+        result["name"] = .string(name)
+        result["kind"] = .string("cask")
+        guard result["succeeded"] == .bool(true) else { return result }
+        _ = try targets.resolve(target: key, owner: owner)
+        let target = HomebrewManagementTarget(operation: "install", kind: "cask", name: name,
+            summary: "Adopt " + app.name + " as Homebrew cask " + name,
+            metadata: .object(["adopt": .bool(true), "bundle_id": .string(app.bundleID), "version": .string(app.version)]))
+        result["target"] = .string(targets.issue(target, owner: owner, domain: "adoption", current: { [applications] in applications().contains(app) }))
+        result["summary"] = .string(target.summary)
+        return result
+    }
+
+    private typealias Repair = (key: String, value: HomebrewManagementTarget)
+
+    private static func doctorRepair(_ command: String) -> HomebrewManagementTarget? {
+        if command == "brew cleanup" {
+            return .init(operation: "cleanup", kind: "formula", name: "",
+                summary: "Clean Homebrew's stale downloads and old package versions", metadata: .object(["days": .number(120)]))
+        }
+        // Other suggestions, including sudo and chown, may be copied but never executed by a Task.
+        guard command.hasPrefix("brew link ") else { return nil }
+        let name = String(command.dropFirst("brew link ".count))
+        guard HomebrewReadInput.validToken(name) else { return nil }
+        return .init(operation: "link", kind: "formula", name: name,
+                     summary: "Link " + name, metadata: .object(["doctor_repair": .bool(true)]))
+    }
+
+    private func doctorBatch(_ frozen: [Repair], owner: PluginID) -> JSONValue {
+        let steps: [JSONValue] = frozen.map { entry in
+            let value = entry.value
+            var input: [String: JSONValue] = ["tool": .string("homebrew"), "operation": .string(value.operation)]
+            if value.operation != "cleanup" { input["kind"] = .string(value.kind) }
+            if !value.name.isEmpty { input["name"] = .string(value.name) }
+            if value.operation == "cleanup" { input["days"] = .number(120) }
+            return .object(["input": .object(input), "metadata": value.metadata, "repair_summary": .string(value.summary)])
+        }
+        let title = "Run " + String(frozen.count) + " Host-reviewed Doctor repairs: " + frozen.map { $0.value.summary }.joined(separator: "; ")
+        let batch = HomebrewManagementTarget(operation: "doctorBatch", kind: "formula", name: "",
+            summary: title, metadata: .object(["doctor_steps": .array(steps)]))
+        let key = targets.issue(batch, owner: owner, domain: "doctor", current: { [targets] in frozen.allSatisfy { targets.isCurrent(target: $0.key, owner: owner) } })
+        return .object(["target": .string(key), "title": .string(title), "count": .number(Double(frozen.count)),
+            "repairs": .array(frozen.map { .object(["title": .string($0.value.summary)]) })])
+    }
+
+    private func doctor(owner: PluginID, prefix: URL, run: Run) throws -> Fields {
+        let answer = try run(["doctor", "--json"])
+        guard [0, 1].contains(answer.status), let report = try JSONSerialization.jsonObject(with: answer.stdout) as? [String: Any],
+              let findings = report["findings"] as? [[String: Any]] else { throw PluginHostServiceError.tool(.failed) }
+        targets.invalidate(owner: owner, domain: "doctor")
+        var result: Fields = [:]
+        result["available"] = .bool(true)
+        result["tier"] = .string(Self.clean(String(describing: report["tier"] ?? 1), maximum: 20))
+        var issuedRepairs: [Repair] = []
+        var unverifiedDirectoryChecks = 0
+        var checkedDirectories: [URL: Bool] = [:]
+        var attemptedDirectories = Set<URL>()
+        result["findings"] = .array(findings.prefix(100).enumerated().compactMap { index, finding in
+            var finding = HomebrewDoctorContext.publicFinding(finding, prefix: prefix)
+            let check = finding["check"] as? String ?? ""
+            if ["check_user_path_1", "check_user_path_2", "check_user_path_3", "check_brew_path"].contains(check) { return nil }
+            switch HomebrewDoctorContext.assess(finding, prefix: prefix, writable: { url in
+                if attemptedDirectories.contains(url) { return checkedDirectories[url] }
+                guard attemptedDirectories.count < 128 else { return nil }
+                attemptedDirectories.insert(url)
+                let access = doctorDirectoryWritable(url)
+                checkedDirectories[url] = access
+                return access
+            }) {
+            case .unrelated: break
+            case .absent: return nil
+            case .unverified: unverifiedDirectoryChecks += 1; return nil
+            case .verified(let verified): finding = verified
+            }
+            let remediation = finding["remediation"] as? [String: Any]
+            let rawCommands = remediation?["commands"] as? [String] ?? []
+            let commands = rawCommands.prefix(8).filter { $0.count <= 512 }
+            let copyableCommands = commands.filter { Self.clean($0, maximum: 512) == $0 }
+            var repairs: [JSONValue] = []
+            for command in commands {
+                guard let value = Self.doctorRepair(command) else { continue }
+                let key: String
+                if let existing = issuedRepairs.first(where: {
+                    $0.value.operation == value.operation && $0.value.kind == value.kind
+                        && $0.value.name == value.name && $0.value.metadata == value.metadata
                 }) {
-                case .unrelated: break
-                case .absent: return nil
-                case .unverified: unverifiedDirectoryChecks += 1; return nil
-                case .verified(let verified): finding = verified
+                    key = existing.key
+                } else {
+                    guard issuedRepairs.count < 128 else { result["truncated"] = .bool(true); continue }
+                    key = targets.issue(value, owner: owner, domain: "doctor")
+                    issuedRepairs.append((key, value))
                 }
-                let remediation = finding["remediation"] as? [String: Any]
-                let rawCommands = remediation?["commands"] as? [String] ?? []
-                let commands = rawCommands.prefix(8).filter { $0.count <= 512 }
-                let copyableCommands = commands.filter { Self.clean($0, maximum: 512) == $0 }
-                var repairs: [JSONValue] = []
-                for command in commands {
-                    let value: HomebrewManagementTarget?
-                    if command == "brew cleanup" {
-                        value = .init(operation: "cleanup", kind: "formula", name: "",
-                            summary: "Clean Homebrew's stale downloads and old package versions", metadata: .object(["days": .number(120)]))
-                    } else if command.hasPrefix("brew link ") {
-                        let name = String(command.dropFirst(10))
-                        value = HomebrewReadInput.validToken(name) ? .init(operation: "link", kind: "formula", name: name,
-                            summary: "Link " + name,
-                            metadata: .object(["doctor_repair": .bool(true)])) : nil
-                    } else {
-                        // Keep native sudo/chown suggestions copyable, but a
-                        // Homebrew Task never becomes a generic Root executor.
-                        value = nil
-                    }
-                    if let value {
-                        let key: String
-                        if let existing = issuedRepairs.first(where: { $0.value.operation == value.operation && $0.value.kind == value.kind && $0.value.name == value.name && $0.value.metadata == value.metadata }) { key = existing.key }
-                        else {
-                            guard issuedRepairs.count < 128 else { result["truncated"] = .bool(true); continue }
-                            key = targets.issue(value, owner: owner, domain: "doctor")
-                            issuedRepairs.append((key, value))
-                        }
-
-                        repairs.append(.object(["target": .string(key), "title": .string(value.summary)]))
-                        if reviewedSet.count < 8, !reviewedSet.contains(where: { $0.value.operation == value.operation && $0.value.kind == value.kind && $0.value.name == value.name && $0.value.metadata == value.metadata }) { reviewedSet.append((key, value)) }
-                    }
-                }
-                var value: [String: JSONValue] = ["id": .string("finding-" + String(index)),
-                    "text": .string(Self.clean(finding["text"] as? String ?? "Homebrew finding")),
-                    "links": .array((finding["links"] as? [String] ?? []).prefix(8).compactMap { Self.safeURL($0).map(JSONValue.string) }),
-                    "commands": .array(copyableCommands.map(JSONValue.string)), "repairs": .array(repairs)]
-                value["check"] = .string(Self.clean(check, maximum: 100))
-                value["affects"] = .array((finding["affects"] as? [String] ?? []).prefix(100).map { .string(Self.clean($0, maximum: 200)) })
-                value["tier"] = .string(Self.clean(String(describing: finding["tier"] ?? 1), maximum: 20))
-                if let text = remediation?["text"] as? String { value["guidance"] = .string(Self.clean(text)) }
-                if copyableCommands.count != rawCommands.count || (finding["text"] as? String ?? "").count > 2048
-                    || (remediation?["text"] as? String ?? "").count > 2048 || (finding["affects"] as? [String] ?? []).count > 100
-                    || (finding["affects"] as? [String] ?? []).contains(where: { $0.count > 200 })
-                    || (finding["links"] as? [String] ?? []).count > 8 { value["truncated"] = .bool(true) }
-                return .object(value)
-            })
-            result["context"] = .object(["scope": .string("host"), "shell_path": .string("not_checked"),
-                "directory_access": .string("reported_paths_rechecked"), "unverified_directory_checks": .number(Double(unverifiedDirectoryChecks))])
-            if !reviewedSet.isEmpty {
-                let frozen = reviewedSet
-                let steps: [JSONValue] = frozen.map { entry in
-                    let value = entry.value
-                    var input: [String: JSONValue] = ["tool": .string("homebrew"), "operation": .string(value.operation)]
-                    if value.operation != "cleanup" { input["kind"] = .string(value.kind) }
-                    if !value.name.isEmpty { input["name"] = .string(value.name) }
-                    if value.operation == "cleanup" { input["days"] = .number(120) }
-                    return .object(["input": .object(input), "metadata": value.metadata, "repair_summary": .string(value.summary)])
-                }
-                let title = "Run " + String(frozen.count) + " Host-reviewed Doctor repairs: " + frozen.map { $0.value.summary }.joined(separator: "; ")
-                let batch = HomebrewManagementTarget(operation: "doctorBatch", kind: "formula", name: "",
-                    summary: title, metadata: .object(["doctor_steps": .array(steps)]))
-                let key = targets.issue(batch, owner: owner, domain: "doctor", current: { [targets] in frozen.allSatisfy { targets.isCurrent(target: $0.key, owner: owner) } })
-                result["fix_all"] = .object(["target": .string(key), "title": .string(title), "count": .number(Double(frozen.count)),
-                    "repairs": .array(frozen.map { .object(["title": .string($0.value.summary)]) })])
+                repairs.append(.object(["target": .string(key), "title": .string(value.summary)]))
             }
-            if findings.count > 100 { result["truncated"] = .bool(true) }
-            return .object(result)
+            var value: [String: JSONValue] = ["id": .string("finding-" + String(index)),
+                "text": .string(Self.clean(finding["text"] as? String ?? "Homebrew finding")),
+                "links": .array((finding["links"] as? [String] ?? []).prefix(8).compactMap { Self.safeURL($0).map(JSONValue.string) }),
+                "commands": .array(copyableCommands.map(JSONValue.string)), "repairs": .array(repairs)]
+            value["check"] = .string(Self.clean(check, maximum: 100))
+            value["affects"] = .array((finding["affects"] as? [String] ?? []).prefix(100).map { .string(Self.clean($0, maximum: 200)) })
+            value["tier"] = .string(Self.clean(String(describing: finding["tier"] ?? 1), maximum: 20))
+            if let text = remediation?["text"] as? String { value["guidance"] = .string(Self.clean(text)) }
+            if copyableCommands.count != rawCommands.count || (finding["text"] as? String ?? "").count > 2048
+                || (remediation?["text"] as? String ?? "").count > 2048 || (finding["affects"] as? [String] ?? []).count > 100
+                || (finding["affects"] as? [String] ?? []).contains(where: { $0.count > 200 })
+                || (finding["links"] as? [String] ?? []).count > 8 { value["truncated"] = .bool(true) }
+            return .object(value)
+        })
+        result["context"] = .object(["scope": .string("host"), "shell_path": .string("not_checked"),
+            "directory_access": .string("reported_paths_rechecked"), "unverified_directory_checks": .number(Double(unverifiedDirectoryChecks))])
+        if !issuedRepairs.isEmpty {
+            result["fix_all"] = doctorBatch(Array(issuedRepairs.prefix(8)), owner: owner)
         }
-        if operation == "taps" {
-            let selected: String? = { if case .string(let tap)? = input.value(atPointer: "/tap") { return tap }; return nil }()
-            let answer = try run(selected.map { ["tap-info", "--json=v1", "--", $0] } ?? ["tap-info", "--installed", "--json=v1"])
-            guard answer.status == 0, let records = try JSONSerialization.jsonObject(with: answer.stdout) as? [[String: Any]] else { throw PluginHostServiceError.tool(.failed) }
-            result["taps"] = .array(records.prefix(200).compactMap { record in
-                guard let name = record["name"] as? String, name.range(of: "^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$", options: .regularExpression) != nil, name.count <= 96 else { return nil }
-                var tap: [String: JSONValue] = ["name": .string(name), "official": .bool(record["official"] as? Bool == true),
-                    "trusted": .bool(record["trusted"] as? Bool == true),
-                    "formula_count": .number(Double((record["formula_names"] as? [String])?.count ?? 0)),
-                    "cask_count": .number(Double((record["cask_tokens"] as? [String])?.count ?? 0))]
-                if let text = record["remote"] as? String, let url = Self.safeURL(text) { tap["remote"] = .string(url) }
-                if selected != nil {
-                    let formulae = (record["formula_names"] as? [String] ?? []).filter(HomebrewReadInput.validPackageName)
-                    let casks = (record["cask_tokens"] as? [String] ?? []).filter(HomebrewReadInput.validPackageName)
-                    tap["packages"] = .array((formulae.map { .object(["kind": .string("formula"), "name": .string($0)]) as JSONValue } + casks.map { .object(["kind": .string("cask"), "name": .string($0)]) as JSONValue }).prefix(1000).map { $0 })
-                    if formulae.count + casks.count > 1000 { tap["truncated"] = .bool(true) }
-                }
-                return .object(tap)
-            })
-            if records.count > 200 { result["truncated"] = .bool(true) }
-            return .object(result)
-        }
-        if operation == "services" {
-            let answer = try run(["services", "list", "--json"])
-            guard answer.status == 0, let records = try JSONSerialization.jsonObject(with: answer.stdout) as? [[String: Any]] else { throw PluginHostServiceError.tool(.failed) }
-            result["services"] = .array(records.prefix(2000).compactMap { record in
-                guard let name = record["name"] as? String, HomebrewReadInput.validToken(name),
-                      let status = record["status"] as? String, ["started", "scheduled", "stopped", "none", "error", "unknown", "other"].contains(status),
-                      record["user"] == nil || record["user"] is NSNull || record["user"] as? String == NSUserName() || record["user"] as? String == "" else { return nil }
-                return .object(["name": .string(name), "status": .string(status), "user_owned": .bool(true)])
-            })
-            if records.count > 2000 { result["truncated"] = .bool(true) }
-            return .object(result)
-        }
-        throw PluginHostServiceError.unavailable("This management read is not yet implemented")
+        if findings.count > 100 { result["truncated"] = .bool(true) }
+        return result
+    }
+
+    private static func taps(_ input: JSONValue, run: Run) throws -> Fields {
+        var result: Fields = [:]
+        let selected: String? = { if case .string(let tap)? = input.value(atPointer: "/tap") { return tap }; return nil }()
+        let answer = try run(selected.map { ["tap-info", "--json=v1", "--", $0] } ?? ["tap-info", "--installed", "--json=v1"])
+        guard answer.status == 0, let records = try JSONSerialization.jsonObject(with: answer.stdout) as? [[String: Any]] else { throw PluginHostServiceError.tool(.failed) }
+        result["taps"] = .array(records.prefix(200).compactMap { record in
+            guard let name = record["name"] as? String, name.range(of: "^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$", options: .regularExpression) != nil, name.count <= 96 else { return nil }
+            var tap: [String: JSONValue] = ["name": .string(name), "official": .bool(record["official"] as? Bool == true),
+                "trusted": .bool(record["trusted"] as? Bool == true),
+                "formula_count": .number(Double((record["formula_names"] as? [String])?.count ?? 0)),
+                "cask_count": .number(Double((record["cask_tokens"] as? [String])?.count ?? 0))]
+            if let text = record["remote"] as? String, let url = Self.safeURL(text) { tap["remote"] = .string(url) }
+            if selected != nil {
+                let formulae = (record["formula_names"] as? [String] ?? []).filter(HomebrewReadInput.validPackageName)
+                let casks = (record["cask_tokens"] as? [String] ?? []).filter(HomebrewReadInput.validPackageName)
+                tap["packages"] = .array((formulae.map { .object(["kind": .string("formula"), "name": .string($0)]) as JSONValue } + casks.map { .object(["kind": .string("cask"), "name": .string($0)]) as JSONValue }).prefix(1000).map { $0 })
+                if formulae.count + casks.count > 1000 { tap["truncated"] = .bool(true) }
+            }
+            return .object(tap)
+        })
+        if records.count > 200 { result["truncated"] = .bool(true) }
+        return result
+    }
+
+    private static func services(run: Run) throws -> Fields {
+        var result: Fields = [:]
+        let answer = try run(["services", "list", "--json"])
+        guard answer.status == 0, let records = try JSONSerialization.jsonObject(with: answer.stdout) as? [[String: Any]] else { throw PluginHostServiceError.tool(.failed) }
+        result["services"] = .array(records.prefix(2000).compactMap { record in
+            guard let name = record["name"] as? String, HomebrewReadInput.validToken(name),
+                  let status = record["status"] as? String, ["started", "scheduled", "stopped", "none", "error", "unknown", "other"].contains(status),
+                  record["user"] == nil || record["user"] is NSNull || record["user"] as? String == NSUserName() || record["user"] as? String == "" else { return nil }
+            return .object(["name": .string(name), "status": .string(status), "user_owned": .bool(true)])
+        })
+        if records.count > 2000 { result["truncated"] = .bool(true) }
+        return result
     }
 }

@@ -305,7 +305,7 @@ private final class SettingsHostWindow: HostWindow {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, event.charactersIgnoringModifiers == "\u{1B}", !event.isARepeat,
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty, attachedSheet == nil,
+           event.modifierFlags.isDisjoint(with: .deviceIndependentFlagsMask), attachedSheet == nil,
            (firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
            (firstResponder as? ShortcutPartCaptureView)?.isRecording != true,
            dismissOpenMenuPanel?() == true {

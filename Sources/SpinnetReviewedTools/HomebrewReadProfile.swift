@@ -81,20 +81,8 @@ public final class HomebrewReadProfile {
         try stillAuthorized()
         let executable = try executable()
         if request.operation == "commandOutput" {
-            let arguments = try HomebrewCommandOutput.arguments(input)
-            let captured = try execute(executable, arguments, Self.environment, deadline, cancellation)
-            try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The command read was cancelled") }
-            guard captured.stdout.count <= ReviewedToolReads.stdoutBytes, captured.stderr.count <= ReviewedToolReads.stderrBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
-            let log = HomebrewTaskLog()
-            log.append(captured.stdout)
-            if !captured.stdout.isEmpty, captured.stdout.last != 10, !captured.stderr.isEmpty { log.append(Data([10])) }
-            log.append(captured.stderr); log.finish()
-            try stillAuthorized()
-            guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The command read was cancelled") }
-            return .object(["tool": .string("homebrew"), "operation": .string("commandOutput"),
-                "output": .string(log.output), "output_truncated": .bool(log.outputTruncated), "exit_status": .number(Double(captured.status))])
+            return try commandOutput(input, executable: executable, deadline: deadline,
+                                     cancellation: cancellation, stillAuthorized: stillAuthorized)
         }
         if HomebrewManagementReadInput.operations.contains(request.operation) {
             let result = try management.read(request.rawInput, owner: owner, executable: executable, deadline: deadline,
@@ -119,14 +107,8 @@ public final class HomebrewReadProfile {
                 throw request.operation == "search" ? Self.searchFailure(output) : PluginHostServiceError.tool(.failed)
             }
             if request.operation == "search" {
-                if output.status == 1 {
-                    let diagnostic = Self.noMatchDiagnostic(output.stderr, executable: executable)
-                    guard output.stdout.isEmpty, diagnostic == "Error: No formulae or casks found for \"\(request.query!)\"." else { throw Self.searchFailure(output) }
-                    continue
-                }
-                for line in String(decoding: output.stdout, as: UTF8.self).split(whereSeparator: \.isWhitespace) where Self.validReturnedName(String(line)) {
-                    packages.append(.object(["kind": .string(kind!), "name": .string(Self.clean(String(line)))]))
-                }
+                guard let kind, let query = request.query else { throw PluginHostServiceError.tool(.failed) }
+                packages += try Self.searchPackages(output, query: query, kind: kind, executable: executable)
             } else {
                 guard let raw = try? JSONSerialization.jsonObject(with: output.stdout) as? [String: Any] else {
                     if request.operation == "info", output.status == 1, output.stdout.isEmpty {
@@ -159,17 +141,8 @@ public final class HomebrewReadProfile {
                         record.removeValue(forKey: "_spinnet_official_source")
                         if request.operation == "info", let tap = record["tap"] as? String, ["homebrew/core", "homebrew/cask"].contains(tap) {
                             if officialOrigins[tap] == nil {
-                                try stillAuthorized()
-                                let proof = try execute(executable, ["tap-info", "--json=v1", tap], Self.environment, deadline, cancellation)
-                                guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
-                                try stillAuthorized()
-                                guard proof.stdout.count <= ReviewedToolReads.stdoutBytes, proof.stderr.count <= ReviewedToolReads.stderrBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
-                                let rows = try? JSONSerialization.jsonObject(with: proof.stdout) as? [[String: Any]]
-                                let expected = "https://github.com/homebrew/homebrew-" + (tap == "homebrew/core" ? "core" : "cask")
-                                let allowed = [expected, expected + ".git", expected.replacingOccurrences(of: "https://github.com/", with: "git@github.com:") + ".git", expected.replacingOccurrences(of: "https://", with: "ssh://git@") + ".git"]
-                                officialOrigins[tap] = proof.status == 0 && rows?.contains(where: { row in
-                                    row["name"] as? String == tap && row["installed"] as? Bool == true && allowed.contains((row["remote"] as? String ?? "").lowercased())
-                                }) == true
+                                officialOrigins[tap] = try isOfficialOrigin(tap, executable: executable, deadline: deadline,
+                                                                          cancellation: cancellation, stillAuthorized: stillAuthorized)
                             }
                             record["_spinnet_official_source"] = officialOrigins[tap] == true
                         }
@@ -236,6 +209,53 @@ public final class HomebrewReadProfile {
         guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
         try stillAuthorized(); return .object(result)
     }
+
+    private func commandOutput(_ input: JSONValue, executable: URL, deadline: Date,
+                               cancellation: HostFetchedSections.Cancellation, stillAuthorized: () throws -> Void) throws -> JSONValue {
+        let arguments = try HomebrewCommandOutput.arguments(input)
+        let captured = try execute(executable, arguments, Self.environment, deadline, cancellation)
+        try stillAuthorized()
+        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The command read was cancelled") }
+        guard captured.stdout.count <= ReviewedToolReads.stdoutBytes, captured.stderr.count <= ReviewedToolReads.stderrBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
+        let log = HomebrewTaskLog()
+        log.append(captured.stdout)
+        if !captured.stdout.isEmpty, captured.stdout.last != 10, !captured.stderr.isEmpty { log.append(Data([10])) }
+        log.append(captured.stderr); log.finish()
+        try stillAuthorized()
+        guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
+        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The command read was cancelled") }
+        return .object(["tool": .string("homebrew"), "operation": .string("commandOutput"),
+            "output": .string(log.output), "output_truncated": .bool(log.outputTruncated), "exit_status": .number(Double(captured.status))])
+    }
+
+    private static func searchPackages(_ output: HomebrewReadOutput, query: String, kind: String, executable: URL) throws -> [JSONValue] {
+        if output.status == 1 {
+            let diagnostic = Self.noMatchDiagnostic(output.stderr, executable: executable)
+            guard output.stdout.isEmpty, diagnostic == "Error: No formulae or casks found for \"\(query)\"." else { throw Self.searchFailure(output) }
+            return []
+        }
+        return String(decoding: output.stdout, as: UTF8.self).split(whereSeparator: \.isWhitespace).compactMap { line in
+            let name = String(line)
+            guard validReturnedName(name) else { return nil }
+            return .object(["kind": .string(kind), "name": .string(clean(name))])
+        }
+    }
+
+    private func isOfficialOrigin(_ tap: String, executable: URL, deadline: Date,
+                                  cancellation: HostFetchedSections.Cancellation, stillAuthorized: () throws -> Void) throws -> Bool {
+        try stillAuthorized()
+        let proof = try execute(executable, ["tap-info", "--json=v1", tap], Self.environment, deadline, cancellation)
+        guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
+        try stillAuthorized()
+        guard proof.stdout.count <= ReviewedToolReads.stdoutBytes, proof.stderr.count <= ReviewedToolReads.stderrBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
+        let rows = try? JSONSerialization.jsonObject(with: proof.stdout) as? [[String: Any]]
+        let expected = "https://github.com/homebrew/homebrew-" + (tap == "homebrew/core" ? "core" : "cask")
+        let allowed = [expected, expected + ".git", expected.replacingOccurrences(of: "https://github.com/", with: "git@github.com:") + ".git", expected.replacingOccurrences(of: "https://", with: "ssh://git@") + ".git"]
+        return proof.status == 0 && rows?.contains(where: { row in
+            row["name"] as? String == tap && row["installed"] as? Bool == true && allowed.contains((row["remote"] as? String ?? "").lowercased())
+        }) == true
+    }
+
     private static func validReturnedName(_ name: String) -> Bool { name.range(of: "^([a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*/)?[a-z0-9][a-z0-9+_.@-]*$", options: .regularExpression) != nil && name.count <= 160 }
     private static func clean(_ text: String) -> String { String(String.UnicodeScalarView(text.replacingOccurrences(of: NSHomeDirectory(), with: "~")
         .replacingOccurrences(of: "(?i)(bearer\\s+|(?:token|password|secret|api[_-]?key)[=:]\\s*)[^\\s,;]+", with: "$1[redacted]", options: .regularExpression)
