@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetWindowing
 import XCTest
@@ -168,9 +169,8 @@ final class HostPointerFeedbackTests: XCTestCase {
     }
 
     func testReduceMotionKeepsTheTint() throws {
-        let defaults = UserDefaults.standard
-        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
-        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        let defaults = TestDefaults.Arguments()
+        defer { defaults.restore() }
         defaults.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
         let button = PluginLibraryToolButton(icon: .plus, label: "Add")
         show(button)

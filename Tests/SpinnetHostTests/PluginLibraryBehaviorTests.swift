@@ -76,7 +76,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
 
     func testMarketplaceDetailsStayOpenWhenTheEditorRefreshesPlugins() throws {
         let editor = try makeEditor()
-        let controller = SettingsWindowController(editor: editor)
+        let controller = SettingsWindowController(editor: editor, defaults: TestDefaults.open())
         defer { controller.close() }
         let repositories = controller.model.pluginRepositories
         repositories.listReleases = { _, _ in

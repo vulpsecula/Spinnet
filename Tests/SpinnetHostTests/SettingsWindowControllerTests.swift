@@ -35,7 +35,7 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testTheSettingsWindowIsMadeOnlyWhenItIsFirstNeeded() throws {
-        let controller = SettingsWindowController(editor: try makeEditor())
+        let controller = SettingsWindowController(editor: try makeEditor(), defaults: TestDefaults.open())
         defer { controller.close() }
         controller.select(page: .about)
         controller.refreshMenuSlots()
@@ -52,7 +52,7 @@ final class SettingsWindowControllerTests: XCTestCase {
     func testPrivacyPageLeavesPluginAccessToTheLibrary() throws {
         let store = PluginCapabilityGrantStore()
         let editor = try makeEditor(capabilities: [.readSelectedText, .writeClipboard])
-        let controller = SettingsWindowController(editor: editor, capabilityGrantStore: store)
+        let controller = SettingsWindowController(editor: editor, capabilityGrantStore: store, defaults: TestDefaults.open())
         defer { controller.close() }
         controller.select(page: .privacyAndPermissions)
         let names = try shownTexts(in: controller)
@@ -343,14 +343,7 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testEverySettingsPageRendersAtTheWindowBoundary() throws {
-        let defaults = UserDefaults.standard
-        let appearanceKeys = [
-            "appearance.theme",
-            "appearance.menu-size",
-            "appearance.font",
-            "appearance.font-weight"
-        ]
-        let originalAppearance = Dictionary(uniqueKeysWithValues: appearanceKeys.map { ($0, defaults.object(forKey: $0)) })
+        let defaults = TestDefaults.open()
         if let theme = ProcessInfo.processInfo.environment["SPINNET_UI_THEME"] {
             defaults.set(theme, forKey: "appearance.theme")
         }
@@ -363,15 +356,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         if let fontWeight = ProcessInfo.processInfo.environment["SPINNET_UI_FONT_WEIGHT"] {
             defaults.set(fontWeight, forKey: "appearance.font-weight")
         }
-        defer {
-            for key in appearanceKeys {
-                if let value = originalAppearance[key] ?? nil {
-                    defaults.set(value, forKey: key)
-                } else {
-                    defaults.removeObject(forKey: key)
-                }
-            }
-        }
 
         let launchLocale = HostLocalization.locale
         defer { HostLocalization.locale = launchLocale }
@@ -381,7 +365,7 @@ final class SettingsWindowControllerTests: XCTestCase {
         let emptySlotCount = Int(
             ProcessInfo.processInfo.environment["SPINNET_UI_EMPTY_SLOTS"] ?? "0"
         ) ?? 0
-        let controller = try makeController(emptySlotCount: emptySlotCount)
+        let controller = try makeController(emptySlotCount: emptySlotCount, defaults: defaults)
         guard let contentView = controller.window?.contentView else {
             return XCTFail("Settings window has no content view")
         }

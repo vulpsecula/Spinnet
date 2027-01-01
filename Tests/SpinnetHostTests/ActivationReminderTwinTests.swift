@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetHost
@@ -81,7 +82,7 @@ final class ActivationReminderTwinTests: XCTestCase {
         -> ActivationReminderWindowController {
         _ = NSApplication.shared
         let activation = ActivationModel(isOfficialBuild: false, store: RecordedActivationStore(),
-                                         defaults: .standard, purchaseURL: purchaseURL)
+                                         defaults: TestDefaults.open(), purchaseURL: purchaseURL)
         return ActivationReminderWindowController(activation: activation, enterCode: enterCode, openURL: {
             buy($0)
             return true

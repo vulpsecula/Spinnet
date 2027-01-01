@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetHost
@@ -5,9 +6,8 @@ import XCTest
 @MainActor
 final class PluginFrameTwinTests: XCTestCase {
     func testTitleBar() throws {
-        let defaults = UserDefaults.standard
-        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
-        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        let defaults = TestDefaults.Arguments()
+        defer { defaults.restore() }
         defaults.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
         for (subtitle, pinned, busy) in [(nil as String?, false, false), ("A subtitle", true, false),
                                          ("A subtitle", false, true), (nil, true, true)] {

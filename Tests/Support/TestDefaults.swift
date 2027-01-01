@@ -23,4 +23,28 @@ public enum TestDefaults {
         precondition(suite.hasPrefix(directory.path + "/"), "Name the suite with TestDefaults.suite(_:)")
         return UserDefaults(suiteName: suite)!
     }
+
+    /// For Host code that reads the process defaults directly. Restore in defer or tearDown.
+    public struct Arguments {
+        private let defaults: UserDefaults
+        private let original: [String: Any]
+
+        public init(_ defaults: UserDefaults = .standard) {
+            self.defaults = defaults
+            original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        }
+
+        public func set(_ value: Bool, forKey key: String) {
+            var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+            arguments[key] = value
+            defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
+
+        @discardableResult
+        public func restore() -> Bool {
+            // Removing the argument domain leaves overrides in place on macOS.
+            defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain)
+            return defaults.volatileDomain(forName: UserDefaults.argumentDomain) as NSDictionary == original as NSDictionary
+        }
+    }
 }

@@ -8,22 +8,20 @@ import XCTest
 
 @MainActor
 final class HostLayerTurnTests: XCTestCase {
-    private var arguments: [String: Any] = [:]
+    private var arguments: TestDefaults.Arguments?
 
     override func setUp() {
         super.setUp()
-        arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments = TestDefaults.Arguments()
         setReduceMotion(false)
     }
 
     private func setReduceMotion(_ reduced: Bool) {
-        // The argument domain isolates Spinnet's setting without changing macOS Reduce Motion.
-        UserDefaults.standard.setVolatileDomain(arguments.merging([HostStyle.reduceMotionDefaultsKey: reduced]) { $1 },
-                                                forName: UserDefaults.argumentDomain)
+        arguments?.set(reduced, forKey: HostStyle.reduceMotionDefaultsKey)
     }
 
     override func tearDown() {
-        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        XCTAssertEqual(arguments?.restore(), true)
         super.tearDown()
     }
 

@@ -14,7 +14,7 @@ final class DevelopmentPluginInstallTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        UserDefaults().removePersistentDomain(forName: defaultsSuite)
+        TestDefaults.open(defaultsSuite).removePersistentDomain(forName: defaultsSuite)
     }
 
     private func temporary(_ name: String) -> URL {

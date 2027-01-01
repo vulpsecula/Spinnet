@@ -32,7 +32,7 @@ final class RegressionBaselineTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        UserDefaults().removePersistentDomain(forName: defaultsSuite)
+        TestDefaults.open(defaultsSuite).removePersistentDomain(forName: defaultsSuite)
         try FileManager.default.removeItem(at: directory)
     }
 

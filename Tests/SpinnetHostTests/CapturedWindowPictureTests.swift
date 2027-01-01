@@ -15,7 +15,7 @@ final class CapturedWindowPictureTests: XCTestCase {
         let padded = try buffer(width: 33) { bytes, stride in
             for row in 0..<30 { for byte in (33 * 4)..<stride { bytes[row * stride + byte] = 9 } }
         }
-        try XCTSkipUnless(CVPixelBufferGetBytesPerRow(narrow) > 33 * 4)
+        try XCTSkipUnless(CVPixelBufferGetBytesPerRow(narrow) > 33 * 4, "This pixel buffer has no row padding to compare")
         XCTAssertTrue(CapturedFrames.isSame(narrow, padded))
     }
 

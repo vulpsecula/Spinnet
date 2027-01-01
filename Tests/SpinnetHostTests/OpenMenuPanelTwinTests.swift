@@ -89,10 +89,9 @@ final class OpenMenuPanelTwinTests: XCTestCase {
     }
 
     private func withStillMotion(_ body: () throws -> Void) rethrows {
-        let key = HostStyle.reduceMotionDefaultsKey
-        let previous = UserDefaults.standard.object(forKey: key)
-        UserDefaults.standard.set(true, forKey: key)
-        defer { UserDefaults.standard.set(previous, forKey: key) }
+        let arguments = TestDefaults.Arguments()
+        defer { arguments.restore() }
+        arguments.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
         try body()
     }
 

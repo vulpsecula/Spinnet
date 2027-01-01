@@ -354,12 +354,12 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
 
     func testDrawingUpdatesOnlyInAnOpenColumnInAVisibleWindowWithoutReduceMotion() throws {
         let key = HostStyle.reduceMotionDefaultsKey
-        let previous = UserDefaults.standard.object(forKey: key)
+        let arguments = TestDefaults.Arguments()
         defer {
-            UserDefaults.standard.set(previous, forKey: key)
+            arguments.restore()
             NotificationCenter.default.post(name: HostStyle.reduceMotionDidChange, object: nil)
         }
-        UserDefaults.standard.set(false, forKey: key)
+        arguments.set(false, forKey: key)
         try XCTSkipIf(HostStyle.reduceMotion, "The system has Reduce Motion enabled")
         let fixture = OpenMenuFixture()
         let panel = fixture.panel()
@@ -378,10 +378,10 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertFalse(mouse.isAnimating)
         XCTAssertTrue(keyboard.isAnimating)
 
-        UserDefaults.standard.set(true, forKey: key)
+        arguments.set(true, forKey: key)
         NotificationCenter.default.post(name: HostStyle.reduceMotionDidChange, object: nil)
         XCTAssertFalse(keyboard.isAnimating)
-        UserDefaults.standard.set(false, forKey: key)
+        arguments.set(false, forKey: key)
         NotificationCenter.default.post(name: HostStyle.reduceMotionDidChange, object: nil)
         XCTAssertTrue(keyboard.isAnimating)
 

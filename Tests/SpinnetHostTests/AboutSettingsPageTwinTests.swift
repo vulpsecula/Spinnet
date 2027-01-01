@@ -93,7 +93,7 @@ final class AboutPageFixture {
         updates.runningVersion = "0.1"
     }
 
-    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    deinit { defaults.removePersistentDomain(forName: suite) }
 
     func activation(isOfficial: Bool = true, purchaseURL: URL? = nil) -> ActivationModel {
         ActivationModel(isOfficialBuild: isOfficial, store: store, defaults: defaults,

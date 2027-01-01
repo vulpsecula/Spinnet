@@ -16,7 +16,7 @@ final class ActivationModelTests: XCTestCase {
         store = RecordedActivationStore()
         let suite = TestDefaults.suite("ActivationModelTests")
         defaults = TestDefaults.open(suite)
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        addTeardownBlock { TestDefaults.open(suite).removePersistentDomain(forName: suite) }
     }
 
     private func model(official: Bool = true, purchaseURL: URL? = nil) -> ActivationModel {

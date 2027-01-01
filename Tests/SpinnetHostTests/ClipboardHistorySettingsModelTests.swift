@@ -5,16 +5,14 @@ import SpinnetCore
 
 final class ClipboardHistorySettingsModelTests: XCTestCase {
     private var directory = URL(fileURLWithPath: "/tmp")
-    private var suiteName = ""
-    private var defaults = UserDefaults.standard
+    private let suiteName = TestDefaults.suite("SpinnetHostTests.ClipboardSettings")
+    private lazy var defaults = TestDefaults.open(suiteName)
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         directory = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("SpinnetHostTests.ClipboardSettings.\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        suiteName = TestDefaults.suite("SpinnetHostTests.ClipboardSettings")
-        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

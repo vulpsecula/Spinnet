@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import QuartzCore
 import XCTest
@@ -313,8 +314,8 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
     }
 
     func testASlidingPartFadesInsteadUnderReduceMotion() throws {
-        let defaults = UserDefaults.standard, previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
-        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        let defaults = TestDefaults.Arguments()
+        defer { defaults.restore() }
         func animations(in layer: CALayer?) -> [CAAnimation] {
             guard let layer else { return [] }
             return (layer.animationKeys() ?? []).compactMap(layer.animation(forKey:)) + (layer.sublayers ?? []).flatMap(animations)
@@ -394,11 +395,9 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
     }
 
     private func withReduceMotion(_ enabled: Bool, _ updates: () throws -> Void) rethrows {
-        let defaults = UserDefaults.standard
-        let key = HostStyle.reduceMotionDefaultsKey
-        let previous = defaults.object(forKey: key)
-        defaults.set(enabled, forKey: key)
-        defer { defaults.set(previous, forKey: key) }
+        let defaults = TestDefaults.Arguments()
+        defer { defaults.restore() }
+        defaults.set(enabled, forKey: HostStyle.reduceMotionDefaultsKey)
         try updates()
     }
 

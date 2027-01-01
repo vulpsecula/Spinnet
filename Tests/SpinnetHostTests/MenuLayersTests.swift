@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import Metal
 import QuartzCore
@@ -10,28 +11,21 @@ final class MenuLayersTests: XCTestCase {
     private static let device = MTLCreateSystemDefaultDevice()
     private var window: NSWindow?
 
-    private var launchArguments: [String: Any] = [:]
+    private var launchArguments: TestDefaults.Arguments?
 
     override func setUpWithError() throws {
-        launchArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        launchArguments = TestDefaults.Arguments()
         _ = NSApplication.shared
         try XCTSkipIf(Self.device == nil, "Compositing off screen needs Metal")
         reduceMotion(false)
     }
 
-    /// Spinnet's own Reduce Motion, for this process alone: what is saved is
-    /// shared by every test run, and may be left over from one cut short.
     private func reduceMotion(_ reduced: Bool) {
-        let arguments = launchArguments.merging([HostStyle.reduceMotionDefaultsKey: reduced]) { $1 }
-        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        launchArguments?.set(reduced, forKey: HostStyle.reduceMotionDefaultsKey)
     }
 
     override func tearDown() {
-        // Put back, not removed: removeVolatileDomain leaves this domain as it
-        // is, and the value would hide what later tests in the process save.
-        UserDefaults.standard.setVolatileDomain(launchArguments, forName: UserDefaults.argumentDomain)
-        XCTAssertEqual(UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain) as NSDictionary,
-                       launchArguments as NSDictionary, "Reduce Motion stays overridden for the tests that follow")
+        XCTAssertEqual(launchArguments?.restore(), true, "Reduce Motion stays overridden for the tests that follow")
         window?.close()
         window = nil
         HostStyle.displayOptions = nil

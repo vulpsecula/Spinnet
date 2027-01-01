@@ -3,6 +3,29 @@ import XCTest
 
 /// A test must leave nothing in the user's Preferences folder.
 final class TestDefaultsGuardTests: XCTestCase {
+    func testNestedOverridesRestoreLaunchArgumentsWithoutChangingTheSavedPreference() {
+        let suite = TestDefaults.suite("Arguments")
+        let defaults = TestDefaults.open(suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = UUID().uuidString
+        defaults.set(false, forKey: key)
+        let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        do {
+            let outer = TestDefaults.Arguments(defaults)
+            defer { XCTAssertTrue(outer.restore()) }
+            outer.set(true, forKey: key)
+            XCTAssertTrue(defaults.bool(forKey: key))
+            XCTAssertEqual(defaults.persistentDomain(forName: suite)?[key] as? Bool, false)
+            let inner = TestDefaults.Arguments(defaults)
+            inner.set(false, forKey: key)
+            XCTAssertFalse(defaults.bool(forKey: key))
+            XCTAssertTrue(inner.restore())
+            XCTAssertTrue(defaults.bool(forKey: key))
+        }
+        XCTAssertFalse(defaults.bool(forKey: key))
+        XCTAssertEqual(defaults.volatileDomain(forName: UserDefaults.argumentDomain) as NSDictionary, original as NSDictionary)
+    }
+
     func testASuiteLivesInATemporaryFolderAndNotInTheUsersPreferences() {
         let suite = TestDefaults.suite("Guard")
         let defaults = TestDefaults.open(suite)

@@ -319,7 +319,7 @@ final class MenuAppearanceRenderingTests: XCTestCase {
 
         XCTAssertEqual(slider.nativeThumbTravel.lowerBound, expectedMinimum, accuracy: 0.001)
         XCTAssertEqual(slider.nativeThumbTravel.upperBound, expectedMaximum, accuracy: 0.001)
-        for (index, _) in MenuAppearanceConfiguration.Size.allCases.enumerated() {
+        for index in MenuAppearanceConfiguration.Size.allCases.indices {
             let expected = expectedMinimum
                 + (expectedMaximum - expectedMinimum) * CGFloat(index) / 2
             XCTAssertEqual(

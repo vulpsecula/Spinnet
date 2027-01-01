@@ -19,7 +19,7 @@ final class PluginViewPinsTests: XCTestCase {
     override func setUpWithError() throws {
         let suite = TestDefaults.suite("PluginViewPinsTests")
         defaults = TestDefaults.open(suite)
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        addTeardownBlock { TestDefaults.open(suite).removePersistentDomain(forName: suite) }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Plugins-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
         pins = PluginViewPins(defaults: defaults)

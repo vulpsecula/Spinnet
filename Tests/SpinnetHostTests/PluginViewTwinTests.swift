@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
@@ -164,12 +165,12 @@ final class PluginViewTwinTests: XCTestCase {
                                   detailHeight: CGFloat? = nil,
                                   configure: (PluginViewHarness, PluginViewModel) -> Void = { _, _ in }) throws {
         let previousAppearance = NSApplication.shared.appearance
-        let previousReduce = UserDefaults.standard.object(forKey: HostStyle.reduceMotionDefaultsKey)
+        let arguments = TestDefaults.Arguments()
         defer {
             NSApp.appearance = previousAppearance
-            UserDefaults.standard.set(previousReduce, forKey: HostStyle.reduceMotionDefaultsKey)
+            arguments.restore()
         }
-        if reduceMotion { UserDefaults.standard.set(true, forKey: HostStyle.reduceMotionDefaultsKey) }
+        if reduceMotion { arguments.set(true, forKey: HostStyle.reduceMotionDefaultsKey) }
         Self.enableAccessibility()
 
         var live: (window: NSWindow, controller: PluginViewViewController, model: PluginViewModel, harness: PluginViewHarness)?

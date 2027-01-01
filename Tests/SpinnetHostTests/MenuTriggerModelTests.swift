@@ -3,14 +3,8 @@ import XCTest
 @testable import SpinnetHost
 
 final class MenuTriggerModelTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults = UserDefaults.standard
-
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        suiteName = TestDefaults.suite("SpinnetHostTests.Trigger")
-        defaults = TestDefaults.open(suiteName)
-    }
+    private let suiteName = TestDefaults.suite("SpinnetHostTests.Trigger")
+    private lazy var defaults = TestDefaults.open(suiteName)
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)

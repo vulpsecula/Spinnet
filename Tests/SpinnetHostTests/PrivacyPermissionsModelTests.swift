@@ -4,14 +4,8 @@ import SpinnetCore
 @testable import SpinnetHost
 
 final class PrivacyPermissionsModelTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults = UserDefaults.standard
-
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        suiteName = TestDefaults.suite("SpinnetHostTests.Privacy")
-        defaults = TestDefaults.open(suiteName)
-    }
+    private let suiteName = TestDefaults.suite("SpinnetHostTests.Privacy")
+    private lazy var defaults = TestDefaults.open(suiteName)
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)

@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import XCTest
 @testable import SpinnetHost
@@ -68,9 +69,8 @@ final class HostComponentBehaviorTests: XCTestCase {
     }
 
     func testCapsulePressedAppearanceAndReduceMotion() throws {
-        let defaults = UserDefaults.standard
-        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
-        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        let defaults = TestDefaults.Arguments()
+        defer { defaults.restore() }
         let button = HostCapsuleButton(title: "Apply", action: {})
         let window = mount(button)
         defer { window.close() }
@@ -91,9 +91,8 @@ final class HostComponentBehaviorTests: XCTestCase {
     }
 
     func testHoverAndPressScales() throws {
-        let defaults = UserDefaults.standard
-        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
-        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        let defaults = TestDefaults.Arguments()
+        defer { defaults.restore() }
         defaults.set(false, forKey: HostStyle.reduceMotionDefaultsKey)
         try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "The system's Reduce Motion is on")
         XCTAssertEqual(HostPointerMotion.scale(hovered: true, pressed: false, round: false), 1.01)

@@ -4,7 +4,7 @@ import XCTest
 
 final class ClipboardHistoryPerformanceProbeTests: XCTestCase {
     func testReadingRetainedHistory() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["SPINNET_PERF_PROBE"] == "1")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SPINNET_PERF_PROBE"] == "1", "Run the performance group to enable this probe")
         for count in [100, 1_000, 5_000] {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: directory) }

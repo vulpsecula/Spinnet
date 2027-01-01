@@ -44,7 +44,7 @@ final class MarketplaceListingTests: XCTestCase {
         _ = NSApplication.shared
         let editor = HostConfigurationEditor(registry: PluginRegistry(), configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: [.empty, .empty])))
-        let controller = SettingsWindowController(editor: editor)
+        let controller = SettingsWindowController(editor: editor, defaults: TestDefaults.open())
         defer { controller.close() }
         let listing = PluginRepositoryListing(plugins: [
             PublishedPlugin(id: PluginID(rawValue: "com.example.published"), releaseTitle: "Published", version: "1.0.0")

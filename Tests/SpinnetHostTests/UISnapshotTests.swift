@@ -12,7 +12,7 @@ import SpinnetWindowing
 @MainActor
 final class UISnapshotTests: XCTestCase {
     private var directory: URL!
-    private var launchArguments: [String: Any]?
+    private var launchArguments: TestDefaults.Arguments?
     private var originalAppearance: NSAppearance?
     private var wasHeadless = HostScreenPresence.isHeadless
     private let launchLocale = HostLocalization.locale
@@ -29,12 +29,8 @@ final class UISnapshotTests: XCTestCase {
             HostLocalization.locale = Locale(identifier: language)
         }
         FlowingStageLayerView.isFrozen = true
-        // Other test processes can change the saved preference mid-capture.
-        // Pin looping gesture drawings to their still frame in this process.
-        var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        launchArguments = arguments
-        arguments[HostStyle.reduceMotionDefaultsKey] = true
-        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        launchArguments = TestDefaults.Arguments()
+        launchArguments?.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
         // Captured from the window server, a window must be drawn.
         if Self.capturesOnScreen { HostScreenPresence.isHeadless = false }
         if Self.dumpsAccessibility {
@@ -47,8 +43,7 @@ final class UISnapshotTests: XCTestCase {
 
     override func tearDown() async throws {
         guard let launchArguments else { return }
-        UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
-        UserDefaults.standard.setVolatileDomain(launchArguments, forName: UserDefaults.argumentDomain)
+        XCTAssertTrue(launchArguments.restore())
         FlowingStageLayerView.isFrozen = false
         HostScreenPresence.isHeadless = wasHeadless
         HostLocalization.locale = launchLocale
@@ -462,7 +457,7 @@ final class UISnapshotTests: XCTestCase {
             trigger.trackpadTrigger = .threeFingers
             trigger.mouseOpeningDelay = 0.2
             let granted = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
-                                                     accessibilityPermissionCheck: { true }, defaults: .standard)
+                                                     accessibilityPermissionCheck: { true }, defaults: TestDefaults.open())
             granted.refreshSystemPermissionStatus()
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
                 try writeOpenMenuPanel(trigger: trigger, privacy: granted,
@@ -1155,7 +1150,7 @@ final class UISnapshotTests: XCTestCase {
     func testActivationReminderWindow() throws {
         let suite = TestDefaults.suite("UISnapshotTests.activation")
         let defaults = TestDefaults.open(suite)
-        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        defer { defaults.removePersistentDomain(forName: suite) }
         let activation = ActivationModel(isOfficialBuild: false, store: RecordedActivationStore(), defaults: defaults,
                                          purchaseURL: URL(string: "https://example.com/buy"))
         try eachAppearance { appearance in

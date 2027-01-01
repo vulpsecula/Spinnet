@@ -1,3 +1,4 @@
+import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import SpinnetWindowing
@@ -11,12 +12,12 @@ extension XCTestCase {
         } ?? MenuAppearanceConfiguration.MenuFont.system.rawValue
     }
 
-    func makeController(emptySlotCount: Int = 0) throws -> SettingsWindowController {
+    func makeController(emptySlotCount: Int = 0, defaults: UserDefaults = TestDefaults.open()) throws -> SettingsWindowController {
         let editor = try makeEditor()
         for _ in 0..<emptySlotCount {
             try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         }
-        let controller = SettingsWindowController(editor: editor)
+        let controller = SettingsWindowController(editor: editor, defaults: defaults)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         return controller
     }

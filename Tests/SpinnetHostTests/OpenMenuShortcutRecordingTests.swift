@@ -7,14 +7,12 @@ import SpinnetWindowing
 
 @MainActor
 final class OpenMenuShortcutRecordingTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults = UserDefaults.standard
+    private let suiteName = TestDefaults.suite("SpinnetHostTests.ShortcutRecording")
+    private lazy var defaults = TestDefaults.open(suiteName)
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         _ = NSApplication.shared
-        suiteName = TestDefaults.suite("SpinnetHostTests.ShortcutRecording")
-        defaults = TestDefaults.open(suiteName)
     }
 
     override func tearDown() {

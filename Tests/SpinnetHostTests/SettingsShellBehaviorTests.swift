@@ -314,13 +314,11 @@ final class SettingsShellBehaviorTests: XCTestCase {
     }
 
     func testTurningOnFromTheCardPlaysOnceAndEndsAsOpenMenu() throws {
-        let defaults = UserDefaults.standard
-        let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
-        defer { defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain) }
+        let arguments = TestDefaults.Arguments()
+        defer { arguments.restore() }
         let systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for reduceMotion in [false, true] {
-            let arguments = original.merging([HostStyle.reduceMotionDefaultsKey: reduceMotion]) { $1 }
-            defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+            arguments.set(reduceMotion, forKey: HostStyle.reduceMotionDefaultsKey)
             let controller = try makeSettingsController()
             defer { controller.close() }
             let root = try XCTUnwrap(controller.window?.contentView)
